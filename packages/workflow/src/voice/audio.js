@@ -1,10 +1,11 @@
 import { execFile, spawn } from "node:child_process"
-import { constants } from "node:fs"
+import { constants, existsSync } from "node:fs"
 import { access, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
+import { localWSL } from "../wsl-desktop.js"
 import { voicePreferences } from "./preferences.js"
 import { playbackReference } from "./echo.js"
 import { speechGate } from "./speech-gate.js"
@@ -29,6 +30,7 @@ export async function openAudio({ confirm = false, signal, destination } = {}) {
     mac && !confirm ? microphonePermission(signal) : undefined,
   ])
   signal?.throwIfAborted()
+  if (!output && localWSL()) throw new Error("Open /voice → Set up Windows audio to check WSLg and install missing playback tools.")
   if (!output) throw new Error(mac ? "Voice playback needs afplay." : "Voice playback needs paplay, aplay or ffplay.")
 
   const controller = new AbortController()
@@ -134,6 +136,11 @@ export async function openAudio({ confirm = false, signal, destination } = {}) {
   }
 }
 
+function audioEnvironment() {
+  return !process.env.PULSE_SERVER && localWSL() && existsSync("/mnt/wslg/PulseServer")
+    ? { ...process.env, PULSE_SERVER: "unix:/mnt/wslg/PulseServer" } : process.env
+}
+
 async function executable(names) {
   // Relative PATH entries could select an executable from the current project.
   const locations = (process.env.PATH ?? "").split(path.delimiter).filter((item) => path.isAbsolute(item))
@@ -143,6 +150,10 @@ async function executable(names) {
       if (await access(file, constants.X_OK).then(() => stat(file)).then((info) => info.isFile(), () => false)) return file
     }
   }
+  if (names.includes("ffmpeg")) {
+    const { findFFmpeg } = await import("../plugins/ffmpeg/install.js")
+    return (await findFFmpeg().catch(() => undefined))?.ffmpeg
+  }
 }
 
 // Listing never starts capture. AVFoundation indices change when a camera
@@ -150,7 +161,7 @@ async function executable(names) {
 export async function microphones(signal) {
   const mac = process.platform === "darwin"
   const program = await executable(mac ? ["ffmpeg"] : ["pactl"])
-  const options = { signal, timeout: 12000, killSignal: "SIGKILL" }
+  const options = { env: audioEnvironment(), signal, timeout: 12000, killSignal: "SIGKILL" }
   if (mac) {
     if (!program) return []
     // FFmpeg lists to stderr and exits nonzero because no input is opened.
@@ -162,7 +173,7 @@ export async function microphones(signal) {
       ({ id: "mac:" + match[2], label: match[2], input: ":" + match[1] }))
     return entries.filter(item => /^[^\p{C}]{1,260}$/u.test(item.label) && entries.filter(other => other.id === item.id).length === 1)
   }
-  if (program && await executable(process.env.PULSE_SERVER ? ["ffmpeg", "parec"] : ["ffmpeg"])) {
+  if (program && await executable(audioEnvironment().PULSE_SERVER ? ["ffmpeg", "parec"] : ["ffmpeg"])) {
     const sources = await run(program, ["-f", "json", "list", "sources"], options)
       .then(result => JSON.parse(result.stdout)).catch(() => undefined)
     signal?.throwIfAborted()
@@ -197,7 +208,7 @@ async function recorder(mac, signal, microphone) {
         "-vn", ...(chain ? ["-af", chain] : []), "-ac", "1", "-ar", String(RATE), "-f", "s16le", "-flush_packets", "1", "pipe:1"] }
     }
   }
-  if (!mac && process.env.PULSE_SERVER && (!device || device.id.startsWith("pulse:"))) {
+  if (!mac && audioEnvironment().PULSE_SERVER && (!device || device.id.startsWith("pulse:"))) {
     const parec = await executable(["parec"])
     if (parec) return { file: parec, args: ["--raw", "--format=s16le", "--channels=1", "--rate=16000", "--latency-msec=40",
       ...(device ? ["--device", device.input] : [])] }
@@ -206,6 +217,7 @@ async function recorder(mac, signal, microphone) {
     const arecord = await executable(["arecord"])
     if (arecord) return { file: arecord, args: ["-q", ...(device ? ["-D", device.input] : []), "-t", "raw", "-f", "S16_LE", "-c", "1", "-r", String(RATE)] }
   }
+  if (localWSL()) throw new Error("Open /voice → Set up Windows audio to check WSLg and install missing microphone tools.")
   throw new Error(mac ? "Voice capture needs FFmpeg with AVFoundation support on your Mac." : "Voice capture needs FFmpeg with PulseAudio support, parec on a PulseAudio session, or arecord. For browser dictation use /voice.")
 }
 
@@ -249,7 +261,7 @@ async function microphonePermission(signal) {
 // Drain and discard between turns except during opted-in playback monitoring.
 // No preview or upload is possible until listen takes ownership of the turn.
 function capture(input, active, prompt) {
-  const child = spawn(input.file, input.args, { stdio: ["ignore", "pipe", "ignore"] })
+  const child = spawn(input.file, input.args, { env: audioEnvironment(), stdio: ["ignore", "pipe", "ignore"] })
   const state = { ready: false, odd: false }
   const stop = () => child.kill("SIGKILL")
   const timer = setTimeout(stop, prompt ? 45000 : 8000)
@@ -487,7 +499,7 @@ function detector(interrupting = false, reference) {
 async function playStream(player, chunks, rate, signal, monitor) {
   signal.throwIfAborted()
   const child = spawn(player, ["-nodisp", "-autoexit", "-loglevel", "error", "-f", "s16le", "-ar", String(rate),
-    "-probesize", "32", "-analyzeduration", "1", "-af", "highpass=f=85,highpass=f=85", "pipe:0"], { stdio: ["pipe", "ignore", "ignore"] })
+    "-probesize", "32", "-analyzeduration", "1", "-af", "highpass=f=85,highpass=f=85", "pipe:0"], { env: audioEnvironment(), stdio: ["pipe", "ignore", "ignore"] })
   const stop = () => child.kill("SIGKILL")
   monitor?.attach(child)
   const timeout = setTimeout(stop, 125000)
@@ -527,7 +539,7 @@ async function playback(output, bytes, signal, monitor) {
     const args = path.basename(output) === "ffplay" ? ["-nodisp", "-autoexit", "-loglevel", "error", file] : [file]
     await new Promise((resolve, reject) => {
       signal.throwIfAborted()
-      const child = spawn(output, args, { stdio: "ignore" })
+      const child = spawn(output, args, { env: audioEnvironment(), stdio: "ignore" })
       const stop = () => child.kill("SIGKILL")
       monitor?.attach(child)
       const timeout = setTimeout(stop, 125000)

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process"
 import { realpath, stat } from "node:fs/promises"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { wslHost } from "./supported-platform.js"
 
 export function localWSL(env = process.env, platform = process.platform, kernel) {
@@ -15,7 +16,7 @@ export function desktopOpener(env = process.env, platform = process.platform, ke
   if (env.DISPLAY || env.WAYLAND_DISPLAY) return "xdg-open"
 }
 
-const powershell = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+export const windowsShell = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 
 // Never interpolate a project path, clipboard text or a private link into a
 // command line. The Windows helper reads exactly one UTF-8 payload from stdin.
@@ -34,6 +35,22 @@ export const desktopActions = {
         else { [Console]::Write([Convert]::ToBase64String($data.ToArray())) }
       } finally { $data.Dispose(); $picture.Dispose() }
     }`,
+  audio: read + String.raw`
+    $setup = $value | ConvertFrom-Json
+    if ($setup.distro -notmatch '^[a-zA-Z0-9][a-zA-Z0-9._ -]{0,79}$' -or $setup.file -notmatch '^/[^"\x00-\x1f\\]+/setup-wsl[.]sh$') { throw 'Invalid WSL target' }
+    $arguments = '--distribution "' + $setup.distro + '" --cd / --exec /bin/sh "' + $setup.file + '" --window'
+    Start-Process -FilePath "$env:SystemRoot\System32\wsl.exe" -ArgumentList $arguments`,
+  networks: `
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $rows = @(foreach ($nic in Get-NetAdapter -ErrorAction Stop) {
+      $zt = $nic.InterfaceDescription -like 'ZeroTier*'
+      if ($nic.Status -ne 'Up' -or !($nic.HardwareInterface -or $zt)) { continue }
+      foreach ($ip in Get-NetIPAddress -InterfaceIndex $nic.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue) {
+        if ($ip.AddressState -ne 'Preferred' -or $ip.SkipAsSource) { continue }
+        [ordered]@{ name=$nic.Name; address=$ip.IPAddress; bits=$ip.PrefixLength; overlay=$zt }
+      }
+    })
+    ConvertTo-Json -InputObject $rows -Compress`,
   probe: `
     $roots = @($env:ProgramFiles, "$env:LOCALAPPDATA\\Programs")
     $godot = foreach ($root in $roots) {
@@ -55,12 +72,17 @@ export const desktopActions = {
     } | ConvertTo-Json -Compress`,
 }
 
+export function setupWindowsAudio() {
+  if (!localWSL()) throw new Error("Open NurelCode in a local WSL 2 session.")
+  return windowsAction("audio", JSON.stringify({ distro: process.env.WSL_DISTRO_NAME, file: fileURLToPath(new URL("./voice/setup-wsl.sh", import.meta.url)) }))
+}
+
 export function windowsAction(action, value = "", env = process.env) {
   if (!Object.hasOwn(desktopActions, action)) throw new Error("Unknown desktop action.")
   const code = "$ErrorActionPreference='Stop'; " + desktopActions[action]
   return new Promise((resolve, reject) => {
-    const child = execFile(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", code], {
-      cwd: "/", env, timeout: action === "probe" ? 10000 : 5000, maxBuffer: action === "image" ? 24 * 1024 * 1024 : 65536, killSignal: "SIGKILL",
+    const child = execFile(windowsShell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", code], {
+      cwd: "/", env, timeout: action === "networks" ? 15000 : action === "probe" ? 10000 : 5000, maxBuffer: action === "image" ? 24 * 1024 * 1024 : 65536, killSignal: "SIGKILL",
     }, (error, stdout) => {
       if (!error) return resolve(stdout.trim())
       const failure = new Error("Windows desktop unavailable. Check WSL interoperability or set NURELCODE_DESKTOP=linux.")

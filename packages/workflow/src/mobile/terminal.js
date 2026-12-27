@@ -1,7 +1,7 @@
 // Run with the launcher's Node. The terminal runtime cannot load the host's Node APIs.
 import { createInterface } from "node:readline"
 import { defaultInterface, readFirewall } from "../lan-share.js"
-import { pairPhone, phoneNetworks, phoneProjects } from "./phone.js"
+import { discoverPhoneNetworks, pairPhone, phoneProjects } from "./phone.js"
 
 const emit = (event) => process.stdout.write(JSON.stringify(event) + "\n")
 const lines = createInterface({ input: process.stdin })
@@ -12,7 +12,7 @@ process.stdout.on("error", () => lines.close())
 async function serve() {
   const [projects, route, firewall] = await Promise.all([phoneProjects(), defaultInterface(), readFirewall()])
   const blocked = firewall?.blocks === "all"
-  emit({ type: "choose", blocked, projects, networks: phoneNetworks(undefined, route) })
+  emit({ type: "choose", blocked, projects, networks: await discoverPhoneNetworks(route) })
   for await (const line of lines) {
     const input = JSON.parse(line)
     if (bridge) {

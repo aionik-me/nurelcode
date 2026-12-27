@@ -85,7 +85,7 @@ import { remoteFiles } from "./ui/files-remote.js"
 import { chatReferences, panelView, formatSize, DOCK_MIN } from "./ui/files-model.js"
 import { FileLinkDialog } from "./ui/file-links.jsx"
 import { linkElsewhere, linkOpened, linkOpenedHere, linkPanel, linkShareQuestion } from "./ui/file-links-model.js"
-import { desktopOpener, localWSL, windowsAction } from "./wsl-desktop.js"
+import { desktopOpener, localWSL, setupWindowsAudio, windowsAction } from "./wsl-desktop.js"
 import { openLocally, privateCopies } from "./open-locally.js"
 import { ChangesScreen } from "./ui/changes.jsx"
 import { TerminalDock, createTerminals } from "./ui/terminal.jsx"
@@ -3834,6 +3834,8 @@ export default {
           ...(local && voices.length ? [{ title: "Browse Connect voices", value: "connectVoices",
             description: voices.length + " available · preview before saving" + (selected ? " · " + selected.voice : "") }] : []),
           ...(device ? [{ title: "Browse Mac voices", value: "macVoices", description: preference.macVoice ?? "Preview installed voices · local Talk only" }] : []),
+          ...(local && localWSL() ? [{ title: "Set up Windows audio", value: "wslAudio",
+            description: "Check WSLg input and playback · confirm any package installation in Windows" }] : []),
           ...(local ? [{ title: "Microphone", value: "mic", description: preference.microphone?.replace(/^[^:]+:/, "") ?? "System default" }] : []),
           { title: "Live captions", value: "captions", description: preference.captions === false ? "Off · enable speech previews on Connect" : "On · send short speech previews to Connect" },
           ...(local ? [{ title: "Between turns", value: "releaseMic", description: preference.releaseMic ? "Release mic · switch to continuous" : "Keep mic open · switch to release" }] : []),
@@ -3848,6 +3850,10 @@ export default {
           { title: "While Main works", value: "cue", description: preference.acknowledgments ? "One short acknowledgment · turn off" : "Silent · turn on" },
         ], onSelect: async (item) => {
           try {
+            if (item.value === "wslAudio") {
+              await setupWindowsAudio()
+              return notify("Talk", "Follow the audio check in the Windows terminal, then start /talk.")
+            }
             if (item.value === "mic") {
               const { microphones } = await import("./voice/audio.js")
               const inputs = await microphones(preview.signal)

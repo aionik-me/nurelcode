@@ -13,6 +13,8 @@ Press **Esc** to keep working. Reopen **/phone** to see the pairing or press **s
 
 **LAN pairing uses unencrypted HTTP.** Only use it on a network you trust. Avoid guest or public Wi-Fi. Use ZeroTier or private HTTPS for sensitive work. The paired browser can read chats and direct Main.
 
+On Windows, `/phone` checks Windows network adapters from WSL 2. When WSL uses NAT, select the Windows address. The temporary listener accepts connections from the selected subnet and forwards only to the local pairing page. If Windows blocks the connection, check private-network access and WSL localhost forwarding. See [Windows setup](../guide/windows.md).
+
 Opening the menu starts no listener. Once selected, the bridge listens on that IPv4 address and accepts peers in its subnet. NurelCode never joins networks, changes firewall rules or switches interfaces automatically. If the QR opens a page that cannot connect, check that both devices share a subnet and that Wi-Fi client isolation and firewall settings permit the connection.
 
 ## Troubleshooting pairing

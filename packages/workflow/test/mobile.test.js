@@ -744,3 +744,43 @@ test("paired dictation stays a draft and only the explicitly requested Main answ
   assert.equal((await dictate(cookie)).status, 503)
   assert.equal(calls.length, count)
 })
+
+test("phone discovery prefers reachable Windows adapters over WSL NAT and reuses mirrored addresses", async () => {
+  const { phoneNetworks, windowsNetworks } = await import("../src/mobile/phone.js")
+  const local = phoneNetworks({
+    eth0: [{ family: 4, address: "172.24.53.10", cidr: "172.24.53.10/20" }],
+    en0: [{ family: 4, address: "192.168.1.2", cidr: null, netmask: "255.255.255.0" }],
+    en1: [{ family: 4, address: "10.1.0.1", netmask: "255.0.255.0" }],
+  })
+  assert.equal(local.length, 2)
+  const wifi = { name: "Wi-Fi maison", address: "192.168.4.3", bits: 24 }
+  const rows = windowsNetworks(local, [wifi, wifi, { ...wifi, address: "8.8.8.8" }, { ...wifi, bits: 8 },
+    { name: "Ethernet", address: "192.168.1.2", bits: 24 }])
+  assert.deepEqual(rows, [
+    { name: "Windows · Wi-Fi maison", kind: "LAN", windows: true, address: wifi.address, cidr: wifi.address + "/24" },
+    { name: "en0", kind: "LAN", address: "192.168.1.2", cidr: "192.168.1.2/24" },
+  ])
+  assert.deepEqual(windowsNetworks(local, []), [])
+})
+
+test("a Windows relay serves the selected origin, keeps the WSL port local and closes with pairing", async t => {
+  const app = await project(t)
+  const outside = "http://192.168.4.3:52110"
+  let closed = false
+  const link = await mobileServer({ record: app.record, phone: "127.0.0.1/32", relay: async (port, proof) => {
+    const probe = await fetch(`http://127.0.0.1:${port}/nurel-phone-probe`)
+    assert.equal(probe.headers.get("x-nurel-bridge"), proof)
+    return { origin: outside, close: () => { closed = true } }
+  } })
+  t.after(() => link.stop())
+  assert.equal(new URL(link.url).origin, outside)
+  assert.equal(link.server.address().address, "127.0.0.1")
+  const local = "http://127.0.0.1:" + link.port
+  assert.equal((await fetch(local + new URL(link.url).pathname)).status, 403)
+  assert.equal((await fetch(local + "/nurel-phone-probe")).headers.get("x-nurel-bridge"), null)
+  const done = once(link.server, "close")
+  link.stop()
+  await done
+  assert.equal(closed, true)
+  await assert.rejects(mobileServer({ record: app.record, phone: "192.168.4.3/24", relay: async () => {} }), /local pairing listener/)
+})

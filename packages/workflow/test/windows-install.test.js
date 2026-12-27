@@ -39,6 +39,7 @@ exit "$RESPONSE"
   })
   if (!check) return t.skip("Install PowerShell Core to exercise the Windows bootstrap")
   assert.deepEqual(check, ["--distribution", "Ubuntu", "--cd", path.resolve(root), "--exec", "/bin/sh", "./bin/install-wsl", "--check"])
+  assert.deepEqual(await invoke(["-SetupAudio"]), [...check.slice(0, -2), "./packages/workflow/src/voice/setup-wsl.sh"])
   assert.deepEqual(await invoke(["-Verify"]), [...check.slice(0, -1), "--verify"])
   assert.deepEqual(await invoke(["-Distribution", "Test Lab", "-SkipProbe"]), ["--distribution", "Test Lab", ...check.slice(2, -1), "--skip-probe"])
   for (const name of ["Legacy", "Unknown", "docker-desktop"]) {

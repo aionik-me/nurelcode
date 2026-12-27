@@ -36,7 +36,8 @@ export async function openMobile(record, options, valid) {
   await once(bridge.server, "close")
 }
 
-export async function mobileServer({ record, port = 0, origin, phone, changed, valid = async () => true }) {
+export async function mobileServer({ record, port = 0, origin, phone, relay, changed, valid = async () => true }) {
+  if (relay && (phone !== "127.0.0.1/32" || origin)) throw new Error("A phone relay requires a local pairing listener.")
   if (origin !== undefined && (!origin.startsWith("https://") || new URL(origin).origin !== origin)) throw new Error("Use an exact HTTPS origin without a path or trailing slash")
   const workspace = record.workspace
   const host = browserHost(record)
@@ -64,18 +65,34 @@ export async function mobileServer({ record, port = 0, origin, phone, changed, v
     turn = undefined
     voice?.abort()
   }
+  const proof = relay && randomBytes(16).toString("hex")
+  let bridge
   const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, (req, res) => {
+    if (relay && !bridge) {
+      if (req.url !== "/nurel-phone-probe" || req.method !== "GET") return fail(res, 403)
+      return res.writeHead(200, { "X-Nurel-Bridge": proof, "Cache-Control": "no-store" }).end()
+    }
     answer(req, res).catch(() => res.headersSent ? res.destroy() : fail(res, 503))
   })
   server.maxConnections = 64
   let timer
   server.once("close", () => {
     clearTimeout(timer)
+    bridge?.close()
     void thumbs.close()
   })
   server.listen(port, address)
   await once(server, "listening")
-  const base = new URL(origin ?? `http://${address}:${server.address().port}`)
+  if (relay) {
+    try {
+      bridge = await relay(server.address().port, proof, stop)
+      if (!server.listening) throw new Error("Phone relay disconnected.")
+    } catch (error) {
+      stop()
+      throw error
+    }
+  }
+  const base = new URL(bridge?.origin ?? origin ?? `http://${address}:${server.address().port}`)
   const cookie = `Path=${prefix}; HttpOnly; SameSite=Strict${origin ? "; Secure" : ""}`
   if (phone) timer = setTimeout(stop, Math.max(0, cutoff - Date.now())).unref()
   return { server, code, port: server.address().port, url: base.origin + prefix, cutoff, stop,

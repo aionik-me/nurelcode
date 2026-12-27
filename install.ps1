@@ -2,9 +2,11 @@
 [CmdletBinding(DefaultParameterSetName = 'Setup')]
 param(
     [Parameter(ParameterSetName = 'Setup')]
+    [Parameter(ParameterSetName = 'Audio')]
     [Parameter(ParameterSetName = 'Check')]
     [Parameter(ParameterSetName = 'Verify')]
     [ValidateNotNullOrEmpty()][string]$Distribution,
+    [Parameter(ParameterSetName = 'Audio', Mandatory)][switch]$SetupAudio,
     [Parameter(ParameterSetName = 'Setup')][switch]$SkipProbe,
     [Parameter(ParameterSetName = 'Check', Mandatory)][switch]$Check,
     [Parameter(ParameterSetName = 'Verify', Mandatory)][switch]$Verify,
@@ -56,6 +58,11 @@ if ($selected -like 'docker-desktop*' -or $selected.StartsWith('-')) {
     throw 'Choose a regular Linux distribution such as Ubuntu with -Distribution Ubuntu.'
 }
 Write-Output "NurelCode on WSL 2 ($selected)"
+if ($SetupAudio) {
+    & $wsl --distribution $selected --cd $PSScriptRoot --exec /bin/sh ./packages/workflow/src/voice/setup-wsl.sh
+    if ($LASTEXITCODE -ne 0) { throw 'Talk setup stopped. See the audio check above.' }
+    return
+}
 $linux = @('--distribution', $selected, '--cd', $PSScriptRoot, '--exec', '/bin/sh', './bin/install-wsl')
 if ($Check) { $linux += '--check' }
 if ($Verify) { $linux += '--verify' }

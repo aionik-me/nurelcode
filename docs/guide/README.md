@@ -122,7 +122,18 @@ status, read [packages/workflow/README.md](../../packages/workflow/README.md).
 
 ## Switch installations or uninstall
 
-For a fresh install, use `./install`. For an existing install on an older release history,
+For a fresh install, use `./install`. If you already use NurelCode, run
+`nurelcode update --check`. Install beta.238 on the original repository before
+the public switch. Once the public release is available, `nurelcode update`
+or `/update` offers a one-time switch for managed launchers. Finish active
+work first, then exit and reopen with `nurelcode`. The command name stays the
+same. Later updates use the normal fast-forward path.
+
+If you missed beta.238 and Git reports unrelated histories, keep your existing
+checkout and use `./install` in a fresh clone. Keep a copy of your model registry
+before switching. Never rebase the old checkout onto the public repository.
+
+For an existing install on an older release history that supports migration,
 finish active sessions and stop any project hosts before switching. Run these commands
 in a shell on the machine where NurelCode is installed.
 

@@ -9,19 +9,19 @@ import { nurelFolders } from "./folders.js"
 import { gitBinary, gitEnvironment } from "./git-binary.js"
 import { withLock } from "./lock.js"
 import { findLaunchers, launcherScript } from "./shortcut.js"
-import { releaseOnMain, updateRoot } from "./update.js"
+import { publicBase, releaseOnMain, updateRoot } from "./update.js"
 
 const run = promisify(execFile)
 const repository = "https://github.com/aionik-me/nurelcode.git"
-const first = "b7eeb078f0fb4fccb5121402230101bc185f8b12"
+export const previousBase = "b7eeb078f0fb4fccb5121402230101bc185f8b12"
 const entry = (root) => path.join(root, "packages/workflow/src/entry.js")
 
-export async function installation(command, options, { root = updateRoot({}), home = homedir(), searchPath, source = repository, ancestor = first } = {}) {
+export async function installation(command, options, { root = updateRoot({}), home = homedir(), searchPath, source = repository, ancestor = previousBase } = {}) {
   const launchers = await findLaunchers(entry(root), { home, searchPath })
   if (!launchers.length) return "No managed launchers for this installation on PATH or in the default bin folders.\n"
   const migrate = command === "migrate"
-  if (migrate && await git(root, ["merge-base", "--is-ancestor", ancestor, "HEAD"]).then(() => true, () => false))
-    return "Already on the new release history. Use nurelcode update.\n"
+  if (migrate && (await contains(root, publicBase) || await contains(root, ancestor)))
+    return "This installation uses nurelcode update. Run nurelcode update --check to preview the next release.\n"
   const plan = [migrate ? `Switch to a fresh tagged installation from ${source}` : "Remove these managed commands",
     ...launchers.map((item) => `  ${item.file}`), "Keep the current checkout, runtime, settings, credentials, sessions and projects."].join("\n")
   if (options.check) return plan + "\n"
@@ -33,16 +33,26 @@ export async function installation(command, options, { root = updateRoot({}), ho
       await switchCommands(launchers, [])
       return "Removed managed commands. Run ./install in the checkout to restore them.\n"
     }
-    const parent = path.join(nurelFolders({ HOME: home }).data, "installs")
-    await mkdir(parent, { recursive: true, mode: 0o700 })
-    const target = await mkdtemp(path.join(parent, "release-"))
-    const prepared = await prepare(root, target, source, ancestor, launchers).catch(async (error) => {
-      await rm(target, { recursive: true, force: true })
-      throw error
-    })
-    await switchCommands(launchers, prepared.scripts)
-    return `Installed ${prepared.tag} at ${target}. Restart NurelCode. Future releases use nurelcode update.\n`
+    const prepared = await installRelease({ root, home, source, ancestor, launchers })
+    return `Installed ${prepared.tag} at ${prepared.target}. Restart NurelCode. Future releases use nurelcode update.\n`
   }, { timeoutMs: 2000, operation: "nurelcode " + command })
+}
+
+function contains(root, commit) {
+  return git(root, ["merge-base", "--is-ancestor", commit, "HEAD"]).then(() => true, () => false)
+}
+
+// The caller holds the old checkout's update lock through verification and the launcher switch.
+export async function installRelease({ root, home = homedir(), source, ancestor, launchers, expected }) {
+  const parent = path.join(nurelFolders({ HOME: home }).data, "installs")
+  await mkdir(parent, { recursive: true, mode: 0o700 })
+  const target = await mkdtemp(path.join(parent, "release-"))
+  const prepared = await prepare(root, target, source, ancestor, launchers, expected).catch(async (error) => {
+    await rm(target, { recursive: true, force: true })
+    throw error
+  })
+  await switchCommands(launchers, prepared.scripts)
+  return { tag: prepared.tag, target }
 }
 
 async function git(cwd, args) {
@@ -51,10 +61,12 @@ async function git(cwd, args) {
 
 // Only check out a release on the new main lineage. The old checkout may have
 // edits, worktrees and local tags that must never be reset or pushed upstream.
-async function prepare(root, target, source, ancestor, launchers) {
+async function prepare(root, target, source, ancestor, launchers, expected) {
   await git(target, ["clone", "--no-local", "--no-checkout", "--single-branch", "--branch", "main", source, "."])
   const release = await releaseOnMain(target, "origin/main")
   if (release.state) throw new Error(release.reason)
+  if (expected && (release.tag !== expected.tag || release.commit !== expected.commit))
+    throw new Error("The release changed during installation. Check for updates again.")
   await git(target, ["merge-base", "--is-ancestor", ancestor, release.commit])
   await git(target, ["checkout", "-B", "main", release.commit])
   const version = JSON.parse(await readFile(path.join(target, "package.json"), "utf8")).version
@@ -67,7 +79,7 @@ async function prepare(root, target, source, ancestor, launchers) {
     await writeFile(copied, await readFile(registry), { flag: "wx", mode: 0o600 })
   const managed = (item) => item.runtime.startsWith(path.join(root, ".nurel/runtime") + path.sep)
   const env = { ...process.env }
-  for (const key of ["NURELCODE_REGISTRY", "NURELCODE_RUNTIME", "NURELCODE_OPENCODE"]) delete env[key]
+  for (const key of ["NURELCODE_UPDATE_CHECKOUT", "NURELCODE_REGISTRY", "NURELCODE_RUNTIME", "NURELCODE_OPENCODE"]) delete env[key]
   const execute = (args, extra) => run(process.execPath, args, { cwd: target, env: { ...env, ...extra }, timeout: 300000 })
   const pinned = launchers.some(managed) && (await execute(["--input-type=module", "-e",
     'import { pinRuntime, privateBinary } from "./packages/workflow/src/runtime.js"; await pinRuntime(); console.log(privateBinary())'])).stdout.trim().split("\n").at(-1)

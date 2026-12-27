@@ -1891,7 +1891,7 @@ export default {
         // A look closed before it answered says nothing: the user asked nothing of it yet.
         if (updateShown.count || lifecycle.disposed || update().check) return
         const lines = updateLines(result, { summary: false })
-        if (result.state === "updated") return notify("NurelCode updated", `${lines[0]} /restart starts it on this session.`, "success", 20000)
+        if (result.state === "updated") return notify("NurelCode updated", result.migration ? `${lines[0]} Finish work, exit and reopen with nurelcode.` : `${lines[0]} /restart starts it on this session.`, "success", 20000)
         notify(UPDATE_COMMAND.title, [lines[0], ...result.next ? [result.next] : []].join("\n"), result.state === "failed" ? "error" : result.state === "refused" ? "warning" : "info", 15000)
       }
       readEvents(child.stdout, (event) => {

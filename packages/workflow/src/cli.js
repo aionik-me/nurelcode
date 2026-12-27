@@ -290,7 +290,7 @@ async function updateCommand(values) {
   if (["refused", "failed"].includes(result.state)) process.exitCode = 1
   if (values.json) return emit({ type: "result", ...result })
   const lines = updateLines(result, { summary: result.state !== "updated" })
-  const text = `${[...lines, ...result.state === "updated" ? ["Restart NurelCode to use it."] : []].join("\n")}\n`
+  const text = `${[...lines, ...result.state === "updated" && !result.migration ? ["Restart NurelCode to use it."] : []].join("\n")}\n`
   if (process.exitCode) process.stderr.write(text)
   else process.stdout.write(text)
 }

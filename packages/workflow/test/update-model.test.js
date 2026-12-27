@@ -23,3 +23,12 @@ test("an update the user chose shows its progress, then offers the restart; one 
   const current = updateView({ progress: [], check: true, result: { state: "current", from } }, from.version)
   assert.deepEqual([current.offer, current.restart, current.lines[0]], [false, false, "NurelCode 0.7.0-beta.119 (aaaaaaa) is already up to date."])
 })
+
+test("/update explains a launcher switch and never restarts from the old checkout", () => {
+  const plan = { migration: true, from, to, commits: ["Switch launcher"] }
+  const preview = updateView({ result: { ...plan, state: "available" } }, from.version)
+  assert.equal(preview.offer, true)
+  assert.match(preview.lines.at(-1), /Reopen with nurelcode/)
+  const switched = updateView({ result: { ...plan, state: "updated", changes: [] } }, from.version)
+  assert.equal(switched.restart, false)
+})

@@ -29,6 +29,8 @@ const LISTED = 20
 const DAY = 24 * 60 * 60 * 1000
 const RELEASE_TAG = /^refs\/tags\/nurelcode-v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/
 const RELEASE_PREFIX = "nurelcode-v"
+// The public source snapshot has no private parents. Never merge the two histories.
+export const publicBase = "262765910b5293f7f08d8d05f1111e7e17ec5321"
 
 // The checkout this NurelCode runs from. NURELCODE_UPDATE_CHECKOUT names another, which checks use
 // for a scratch clone; it must still be a NurelCode checkout of its own.
@@ -68,8 +70,12 @@ async function updateLocked(root, { check, to: wanted, report, interactive, fetc
   const upstream = await git(root, ["rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"]).then((out) => out.trim(), () => undefined)
   const from = { version: await versionAt(root, head), commit: head }
   if (!upstream) return refused("origin has no main branch to update from", `Check the remote with git -C ${root} remote -v; NurelCode releases are on the main branch.`)
-  if (head !== upstream && !await ancestor(root, head, upstream)) return await ancestor(root, upstream, head)
-    ? { state: "current", from, ahead: await count(root, `${upstream}..${head}`) } : diverged(root, head, upstream)
+  if (head !== upstream && !await ancestor(root, head, upstream)) {
+    if (await ancestor(root, upstream, head)) return { state: "current", from, ahead: await count(root, `${upstream}..${head}`) }
+    if (await ancestor(root, publicBase, upstream) && !await ancestor(root, publicBase, head))
+      return switchHistory(root, from, upstream, { wanted, check, report })
+    return diverged(root, head, upstream)
+  }
   const release = await releaseOnMain(root, upstream, wanted)
   if (release.state) return release
   const unreleased = !wanted && upstream !== release.commit ? { unreleased: await count(root, `${release.commit}..${upstream}`) } : {}
@@ -319,6 +325,39 @@ export async function releaseOnMain(root, upstream, wanted) {
   if (!tag && wanted !== undefined) return refused(`${wanted} is not a NurelCode release on origin/main`, `Name one of its release tags (git -C ${root} tag --merged origin/main --list '${RELEASE_PREFIX}*'), or run nurelcode update for the newest.`)
   if (!tag) return refused("origin/main has no NurelCode release yet (no nurelcode-v* tag)", "Wait for a release, then run nurelcode update again.")
   return { tag, commit: (await git(root, ["rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`])).trim() }
+}
+
+async function switchHistory(root, from, upstream, { wanted, check, report }) {
+  const { installRelease, previousBase } = await import("./installation.js")
+  const source = (await git(root, ["config", "--get", "remote.origin.url"])).trim()
+  const tag = `refs/tags/${RELEASE_PREFIX}${from.version}`
+  const original = RELEASE_TAG.test(tag) && await git(root, ["rev-parse", "--verify", `${tag}^{commit}`]).then((out) => out.trim(), () => undefined)
+  const manual = "Keep this checkout. Install from a fresh clone of https://github.com/aionik-me/nurelcode with ./install."
+  if (!/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)aionik-me\/nurelcode(?:\.git)?\/?$/.test(source)
+    || original !== from.commit || !await ancestor(root, previousBase, from.commit))
+    return refused("only a tagged NurelCode installation from the official repository can switch release histories automatically", manual)
+  const release = await releaseOnMain(root, upstream)
+  if (release.state) return release
+  const to = { ...release, version: await versionAt(root, release.commit) }
+  if (wanted && wanted !== to.tag && wanted !== to.version)
+    return refused("switching release histories requires the latest release", "Run nurelcode update without --to.")
+  if (to.tag !== RELEASE_PREFIX + to.version || compareVersions(to.version, from.version) <= 0 || !await ancestor(root, publicBase, to.commit))
+    return refused("no newer verified release on the public history", "Check again when a new release is tagged.")
+  const node = await nodeProblem(root, to.commit, to.version)
+  if (node) return refused(node, "Install a newer Node.js and run nurelcode update again.")
+  const { findLaunchers } = await import("./shortcut.js")
+  const launchers = await findLaunchers(path.join(root, "packages/workflow/src/entry.js"))
+  if (!launchers.length) return refused("no managed launchers for this checkout", manual)
+  const plan = { from, to, migration: true, more: 0, commits: [
+    "Install the public release separately and keep the old checkout and settings.",
+    ...launchers.map((item) => `Switch ${item.file}`),
+  ] }
+  if (check) return { state: "available", ...plan }
+  report({ type: "plan", ...plan })
+  report({ type: "progress", text: "Checking the new installation before switching launchers…" })
+  return installRelease({ root, source, ancestor: publicBase, launchers, expected: to }).then(
+    ({ target }) => ({ state: "updated", ...plan, changes: [`Switched launchers to ${target}`, "Finish active work, exit and reopen with nurelcode"] }),
+    (error) => failed(plan, error.message, "Keep the previous checkout and retry nurelcode update after resolving the error."))
 }
 
 async function diverged(root, head, upstream) {

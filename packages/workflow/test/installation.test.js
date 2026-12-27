@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, symlink, unlink, writeFile } from "n
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
-import { installation } from "../src/installation.js"
+import { installation, installRelease } from "../src/installation.js"
 import { launcherScript, readLauncher } from "../src/shortcut.js"
 import { removeLast } from "./fixtures/remove-last.js"
 
@@ -78,6 +78,11 @@ test("migration refuses unrelated or untagged history and a broken candidate, th
   await git("tag", "nurelcode-v1.0.1")
   await writeFile(file, "process.exit(1)")
   await git("commit", "-am", "unreleased")
+  await assert.rejects(installRelease({ ...box, source, ancestor, launchers: [], expected: {
+    tag: "nurelcode-v1.0.1", commit: ancestor,
+  } }), /release changed/)
+  assert.equal(await readFile(box.main, "utf8"), box.original)
+  assert.deepEqual(await readdir(path.join(box.home, ".local/share/nurelcode/installs")), [])
   assert.match(await migrate(ancestor), /1.0.1/)
   const updated = await readFile(box.main, "utf8")
   assert.equal(await readFile(box.short, "utf8"), updated)

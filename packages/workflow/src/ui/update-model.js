@@ -23,7 +23,7 @@ export function updateView(update, running) {
   const result = update.result
   const stale = result.state === "current" && result.from.version !== running
   // The command-line hint that ends an available release's lines is the dialog's own question here.
-  if (result.state === "available") return { lines: [...updateLines(result).slice(0, -1), "", "Update now? NurelCode keeps this session and offers a restart when done."], offer: true, restart: false }
+  if (result.state === "available") return { lines: [...updateLines(result).slice(0, -1), "", result.migration ? "Switch launchers now? Reopen with nurelcode after work finishes." : "Update now? NurelCode keeps this session and offers a restart when done."], offer: true, restart: false }
   return { lines: [...updateLines(result), ...stale ? [`This NurelCode still runs ${running}: restart it to use ${result.from.version}.`] : []],
-    offer: false, restart: result.state === "updated" || stale }
+    offer: false, restart: !result.migration && (result.state === "updated" || stale) }
 }

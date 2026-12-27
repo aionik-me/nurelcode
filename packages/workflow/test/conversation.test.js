@@ -44,10 +44,26 @@ test("Talk doesn't play a superseded reply or repeat an uncertain submission", a
   let current = true
   options.answer = () => current ? "Answer one." : "An unrelated reply."
   options.speech.reply = async () => { current = false; return Buffer.alloc(0) }
-  await converse(options)
+  assert.match(await converse(options), /conversation changed/i)
   assert.deepEqual(calls, ["Question 3", "closed"])
   const second = setup()
   second.options.send = async () => { second.calls.push("attempt"); throw new Error("Delivery uncertain") }
   await assert.rejects(converse(second.options), /Delivery uncertain/)
   assert.deepEqual(second.calls, ["attempt", "closed"])
 })
+
+for (const mode of ["stream", "local"]) {
+  test(`Talk ends quietly when a reply changes before ${mode} playback`, async () => {
+    const { options, calls } = setup()
+    let answer = "The first answer."
+    options.answer = () => answer
+    options.audio.playStream = options.audio.speakLocal = async () => calls.push("stale playback")
+    options.speech.reply = async (line, signal, format, play) => {
+      answer = "A new answer."
+      if (mode === "stream") return play([Buffer.alloc(256)], 24000)
+      throw Object.assign(new Error("Playback unavailable"), { transient: true, voiceStage: "speech" })
+    }
+    assert.match(await converse(options), /conversation changed/i)
+    assert.deepEqual(calls, ["Question 3", "closed"])
+  })
+}

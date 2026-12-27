@@ -6,6 +6,8 @@ import { talkBrief } from "../mobile/voice.js"
 const cues = ["One moment.", "Let me think.", "Give me a second.", "I'm on it.", "Just a moment."]
 let nextCue = Math.floor(Math.random() * cues.length)
 
+class SupersededReply extends Error {}
+
 // Speak only the final answer to this turn, on the route chosen at startup.
 export async function converse({ signal, audio, speech, ready, send, answer, show, notice = () => {}, target = "Main", acknowledgments = true, captions = true }) {
   const check = () => {
@@ -116,7 +118,7 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
       const speaking = (phase = "Speaking") => {
         sound.throwIfAborted()
         check()
-        if (answer(receipt) !== reply) throw new Error("The conversation changed. Check the latest response.")
+        if (answer(receipt) !== reply) throw new SupersededReply("The conversation changed. Check the latest response.")
         turns.speaking(line)
         show(audio.bargeIn ? phase + " · Talk to interrupt" : phase, interrupt)
       }
@@ -142,6 +144,9 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
       await delay(100, undefined, { signal })
       if (audio.releaseMic) show("Opening microphone")
     }
+  } catch (error) {
+    if (error instanceof SupersededReply) return error.message
+    throw error
   } finally {
     audio.close()
   }

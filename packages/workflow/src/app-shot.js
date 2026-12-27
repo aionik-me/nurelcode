@@ -98,7 +98,7 @@ export async function shootApp({ workspace, registry, context, url, args, native
   const asked = args.overlays ?? "both"
   // A shot holds at most 8 pictures, as many as the vision helper reads at once.
   const overlays = asked === "both" && frames === 8 ? "as-is" : asked
-  const options = { waitMs: args.wait_ms, width: args.width, height: args.height, frames, intervalMs: args.interval_ms ?? 500, actions: args.actions ?? [], hide: args.hide ?? [], pairTap,
+  const options = { checkInstances: checkout !== workspace, waitMs: args.wait_ms, width: args.width, height: args.height, frames, intervalMs: args.interval_ms ?? 500, actions: args.actions ?? [], hide: args.hide ?? [], pairTap,
     scale: args.scale ?? 1, region: args.region, overlays, phone, sceneHide: project.selectors, probe: "probe" in args ? args.probe : project.probe, ready: args.ready }
   // NurelCode's own browser, installed once the user allows it in the runtime's prompt when no browser here starts.
   const ran = motion?.plan && await withBrowser(context, async (browser) => (await import("./motion-run.js")).runMotion({ url, plan: motion.plan, web: motion.web, browser,

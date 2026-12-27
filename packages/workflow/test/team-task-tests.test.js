@@ -645,3 +645,30 @@ test("a coder receives the sample pair for excess speed and the timing of a reve
   assert.match(verdicts[0].line, /rate.*per second from .* ms to .* ms/)
   assert.match(verdicts[1].line, /out-of-order.*flap.down.*started/)
 })
+
+test("repeated diagnostic previews across distinct builds advise the coder and notify Main once", async t => {
+  const { previewProgress } = await import("../src/preview-progress.js")
+  const { readInbox } = await import("../src/team-mail.js")
+  const { task, store } = await coderTask(t, { prompt: "Build a browser game with a controllable vehicle." })
+  const main = await store.actor(task.coordinator)
+  const inspect = (version, question = "Isolate the occlusion", path = "/") => previewProgress(store, task,
+    { path, question, actions: [{ type: "down", key: "w" }, { type: "wait", ms: version * 100 }] },
+    { commit: String(version).repeat(40), tree: String(version).repeat(40) },
+    { id: "view-1000000000000-12345678", fields: { viewport: { width: 800, height: 450 } } })
+  assert.match((await inspect(1, "Check layout", "/title")).movement, /opposing keys/)
+  for (const version of [2, 3, 4]) assert.equal((await inspect(version, "Check layout", "/title")).recovery, undefined)
+  for (const version of [1, 1, 2, 2, 3]) {
+    const hint = await inspect(version)
+    assert.equal(hint.movement, undefined)
+    assert.equal(hint.recovery, undefined)
+  }
+  assert.deepEqual((await readInbox(store, main)).messages, [])
+  assert.match((await inspect(4)).recovery, /draw counts/)
+  const [message] = (await readInbox(store, main)).messages
+  assert.equal(message.urgent, true)
+  assert.match(message.body, /4 different builds/)
+  assert.match(message.body, /view-1000000000000-12345678/)
+  assert.doesNotMatch(message.body, /Isolate the occlusion/)
+  await inspect(5)
+  assert.deepEqual((await readInbox(store, main)).messages, [])
+})

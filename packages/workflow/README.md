@@ -3655,6 +3655,17 @@ gateway route such as `@vision`, refine the draft and capture it again.
 A preview cannot satisfy the test gate. Main receives shot IDs and interface
 notes for follow-up work after independent review and integration.
 
+Managed previews and reviews sample the first twelve WebGL2 instanced draws
+of each kind for undersized attribute buffers. Repair reported count mismatches
+before judging the frame. Check movement separately with opposing inputs
+and `expect.travel` using the camera basis at the start of each input.
+
+When the same route, viewport and input sequence recur across four different
+builds among the last eight previews, repeated diagnostic signals prompt the
+coder to measure the problem. Main gets one progress notice per task review
+round and can assign an independent reproduction on separate paths. The notice
+keeps the coder running and leaves the normal approval process in place.
+
 For a visual change, give each owner the same reference and include the
 change and the parts to preserve in the task's Acceptance section. Use
 `workflow_image_check` with ordered shot IDs in `ids` and the visible

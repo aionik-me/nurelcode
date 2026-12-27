@@ -373,7 +373,11 @@ async function previewTask({ store, task, claim, check, machine, env, registry, 
   const owner = await shotTask(workspace, { sessionID: task.sessionID, directory, taskID: task.id })
   const recorded = await recordShot(workspace, shot.id, { source: "preview", ...owner, agent: task.agent, session: task.sessionID, message: context.messageID,
     call: context.callID, candidate: head, serve: served.serve, ...shot.fields, ...served.warning ? { warning: served.warning } : {} })
-  return { status: "preview", commit: head.commit, shot: shot.id, images: recorded.images, ...shot.result, ...served.warning ? { warning: served.warning } : {} }
+  const { previewProgress } = await import("./preview-progress.js")
+  const guidance = await previewProgress(store, task, args, head, shot).catch(() => ({
+    recovery: "Automatic preview tracking unavailable. If this defect recurs, send the shot ID and a measured reproduction to Main.",
+  }))
+  return { status: "preview", commit: head.commit, shot: shot.id, images: recorded.images, ...guidance, ...shot.result, ...served.warning ? { warning: served.warning } : {} }
 }
 
 // What the coder reads back: the outcome, how long each command took, the failing tests the

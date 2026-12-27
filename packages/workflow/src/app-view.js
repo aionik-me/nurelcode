@@ -110,7 +110,7 @@ function isLocal(address) {
 // recorded, its captures with their pictures; fixed keeps the timed frames while the trace is
 // recorded. A page without the subject's state() gets the timed frames, and motion says why.
 // Without trace nothing of this loads or runs.
-export async function viewApp(url, { browser, waitMs = 2500, width = 1280, height = 800, timeoutMs, frames = 1, intervalMs = 500, actions = [], hide = [], scale = 1, region, pairTap = false, phone = false,
+export async function viewApp(url, { browser, waitMs = 2500, width = 1280, height = 800, timeoutMs, frames = 1, intervalMs = 500, actions = [], hide = [], scale = 1, region, pairTap = false, phone = false, checkInstances = false,
   overlays = "as-is", sceneHide = [], probe, ready, trace, signal = trace?.signal } = {}) {
   signal?.throwIfAborted()
   const steps = checkActions(actions)
@@ -134,7 +134,7 @@ export async function viewApp(url, { browser, waitMs = 2500, width = 1280, heigh
   if (scripted > Math.max(0, limit - 10000)) throw new Error(`The scripted waits and frame intervals (${scripted} ms) do not fit in the ${limit} ms time limit`)
   const deadline = Date.now() + limit
   const within = (ms) => { if (Date.now() + ms > deadline) throw new Error(`The view ran past its ${limit} ms time limit; nothing was captured`) }
-  return openPage(url, { browser, width, height, scale, touch, deadline, reserveMs: scripted + (trace ? trace.budget : 0), ready, signal }, async (session) => {
+  return openPage(url, { browser, width, height, scale, touch, checkInstances, deadline, reserveMs: scripted + (trace ? trace.budget : 0), ready, signal }, async (session) => {
     const page = session.page
     const stayed = session.stayed
     const started = session.started
@@ -237,7 +237,7 @@ const QUIET_BROWSER = Object.freeze(["--no-first-run", "--no-default-browser-che
  * reason anything failed. viewApp takes its frames this way, and the motion collector
  * (src/motion-run.js) samples a page's own state.
  */
-export async function openPage(url, { browser, width = 1280, height = 800, scale = 1, touch = false, deadline, reserveMs = 0, ready, signal }, use) {
+export async function openPage(url, { browser, width = 1280, height = 800, scale = 1, touch = false, checkInstances = false, deadline, reserveMs = 0, ready, signal }, use) {
   signal?.throwIfAborted()
   const profile = await mkdtemp(path.join(tmpdir(), "nurel-view-"))
   // This temporary profile never needs the user's keychain. On macOS, its
@@ -338,6 +338,10 @@ export async function openPage(url, { browser, width = 1280, height = 800, scale
     await page("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: touch })
     // Mobile pages often choose controls once at startup.
     if (touch) await page("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 })
+    if (checkInstances) {
+      const { inspectInstances } = await import("./webgl-instances.js")
+      await page("Page.addScriptToEvaluateOnNewDocument", { source: `(${inspectInstances.toString()})(window.WebGL2RenderingContext?.prototype)` })
+    }
     const opened = Date.now()
     const loaded = socket.once(sessionId, "Page.loadEventFired")
     const navigation = await page("Page.navigate", { url }).catch(async (error) => {

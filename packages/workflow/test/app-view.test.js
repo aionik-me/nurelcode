@@ -844,3 +844,40 @@ test("a parallel UI checkout reports absent planned models and HTML returned in 
   assert.deepEqual(fixed.fields.failedRequests, [])
   assert.doesNotMatch(fixed.result.description, /Verify delivery/)
 })
+
+test("managed WebGL2 previews catch undersized instanced buffers while preserving bindings", { skip: !browser }, async t => {
+  const url = await site(t, `<canvas></canvas><script>
+    const gl = document.querySelector('canvas').getContext('webgl2')
+    if (!gl) document.title = 'unavailable'
+    else {
+      const program = gl.createProgram()
+      for (const [type, source] of [
+        [gl.VERTEX_SHADER, 'layout(location=0) in vec2 p; layout(location=1) in float x; void main(){gl_Position=vec4(p.x+x,p.y,0.,1.); gl_PointSize=1.;}'],
+        [gl.FRAGMENT_SHADER, 'precision mediump float; out vec4 color; void main(){color=vec4(1.);}']]) {
+        const shader = gl.createShader(type)
+        gl.shaderSource(shader, '#version 300 es\\n'+source)
+        gl.compileShader(shader)
+        gl.attachShader(program,shader)
+      }
+      gl.linkProgram(program)
+      gl.useProgram(program)
+      const buffer = gl.createBuffer()
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+      gl.bufferData(gl.ARRAY_BUFFER,24,gl.STATIC_DRAW)
+      gl.enableVertexAttribArray(0)
+      gl.vertexAttribPointer(0,2,gl.FLOAT,false,12,0)
+      gl.enableVertexAttribArray(1)
+      gl.vertexAttribPointer(1,1,gl.FLOAT,false,12,8)
+      gl.vertexAttribDivisor(1,2)
+      gl.bindBuffer(gl.ARRAY_BUFFER,null)
+      gl.drawArraysInstanced(gl.POINTS,0,1,4)
+      gl.drawArraysInstanced(gl.POINTS,0,1,5)
+      document.title = gl.getParameter(gl.ARRAY_BUFFER_BINDING) === null ? 'restored' : 'changed'
+    }
+  </script>`)
+  const view = await viewApp(url, { browser, checkInstances: true, waitMs: 50 })
+  if (view.title === "unavailable") return t.skip("WebGL2 unavailable")
+  assert.equal(view.title, "restored")
+  assert.deepEqual(view.consoleErrors.filter(line => line.includes("attribute slot")).map(line => line.split(".")[0]),
+    ["WebGL error: requested 5 instances but attribute slot 1 holds 4"])
+})

@@ -486,6 +486,11 @@ Playthroughs
   motion. Missing or ambiguous markers fail the check. Verify world-space
   forces and contacts separately with simulator measurements.
 
+  Managed previews sample early WebGL2 instanced draws for buffer overruns.
+  If a diagnostic preview recurs across builds, Main gets a progress notice
+  to arrange independent testing. A successful capture alone cannot verify
+  steering. Compare opposing inputs from equivalent starts at several headings.
+
   For a chase camera or moving viewpoint, add expect.travel. Declare the
   intended direction from the task before coding the controls. For example,
   test a rightward move into a target area with this expectation

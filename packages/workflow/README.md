@@ -988,7 +988,11 @@ room filled the context: main's is continued once, after the runtime compacts th
 session (see below); stops at `max_tokens` are counted in the agent's timing
 details.
 
-The thinking cap each role gets (coordinator 32768, coder 16384, reviewer 65536,
+Main can think up to 65536 tokens by default on reasoning models with at least
+131072 context and 81920 advertised output, subject to provider limits. Short
+turns can finish immediately. Explicit settings and Connect policy still apply.
+
+The thinking cap each role gets (coordinator 32768 or 65536, coder 16384, reviewer 65536,
 council 32768, summary 8192) is sent only to servers a launch found to take one
 per request: Radiance (`thinking_token_budget`, whose own cap, such as Ornith's
 65536, also limits the default), llama.cpp from b9616 (`thinking_budget_tokens`)

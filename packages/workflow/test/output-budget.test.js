@@ -79,9 +79,9 @@ test("a gateway role asks for what its thinking and one large file take, within 
   const { sample, changed, provider, gatewayRegistry, KEY } = await import("./fixtures/nurel-gateway.js")
   const doc = changed({ glm: { state: "ready", caps: { tools: true, vision: false, embeddings: false } } }, { ...sample.roles, main: ["glm"] })
   const main = connectModels(doc).find((entry) => entry.model.id === "@main").model
-  const cap = 32768 + 32768
+  const cap = 65536 + 32768
   assert.deepEqual([main.gateway.serves, main.reasoning, main.serverOutput], ["glm", undefined, 524288])
-  assert.deepEqual(outputBudget(main, "coordinator", provider()), { maxTokens: cap, thinking: 32768 })
+  assert.deepEqual(outputBudget(main, "coordinator", provider()), { maxTokens: cap, thinking: 65536 })
   assert.equal(thinks(main, provider()), true)
   assert.equal(thinks(main), undefined, "read without its server, nothing says")
   assert.equal(thinks({ ...main, reasoning: false }, provider()), false, "the registry's word wins")
@@ -453,4 +453,19 @@ test("a server-limited model's request reaches its server with the default cap, 
     await (await send(`http://127.0.0.1:${server.address().port}/v1/chat/completions`, { method: "POST", headers: { "x-nurel-generation": reference, "x-nurel-agent": agent },
       body: JSON.stringify({ model: "qwen36-fold", stream: true, max_tokens: 32000, messages: [{ role: "user", content: "Write the page." }] }) })).text()
   assert.deepEqual(seen, [32768 + 32768, 16384 + 32768, 200000, 150000])
+})
+
+test("Main gets extended thinking only with confirmed room and retains user and placement limits", () => {
+  const model = { ...ornith, serverOutput: 81920 }
+  const budget = outputBudget(model, "coordinator")
+  assert.equal(budget.thinking, 65536)
+  assert.equal(budget.maxTokens, 81920)
+  assert.equal(outputBudget({ ...model, serverOutput: 81919 }, "coordinator").thinking, 32768)
+  assert.equal(outputBudget({ ...model, context: 100000 }, "coordinator").thinking, 32768)
+  assert.equal(outputBudget({ ...model, generation: { thinkingTokens: 12000 } }, "coordinator").thinking, 12000)
+  assert.equal(outputBudget({ ...model, gateway: { thinking: { ceilings: { budget: 32768 } } } }, "coordinator").thinking, 32768)
+  assert.equal(outputBudget({ ...qwen, serverOutput: 81920 }, "coordinator").thinking, 16384)
+  assert.equal(outputBudget(model, "coder").thinking, 16384)
+  const nearEnd = fitOutput({}, budget, { context: 262144, size: 720000 })
+  assert.ok(nearEnd.thinking_token_budget < nearEnd.max_tokens && nearEnd.max_tokens < 22000)
 })

@@ -2221,7 +2221,11 @@ carried reasoning (recorded at once), or when it has named effort levels.
 reasoning: false says it does not. A model nothing says anything about is
 budgeted as generously as one that thinks.
 
-The thinking cap (coordinator 32768, coder 16384, reviewer 65536, council 32768,
+Main can think up to 65536 tokens by default on reasoning models with at least
+131072 context and 81920 advertised output, subject to provider limits. Short
+turns can finish immediately. Explicit settings and Connect policy still apply.
+
+The thinking cap (coordinator 32768 or 65536, coder 16384, reviewer 65536, council 32768,
 summary 8192) is sent only to a server that takes one per request, as each
 launch reads from the server: Radiance (thinking_token_budget; its own cap, such
 as 65536, also limits the default), llama.cpp from build b9616
@@ -3443,6 +3447,8 @@ While Main is busy the button reads Talk /btw. This opens a separate,
 read-only side conversation on Main’s model. The target stays fixed even
 if Main finishes. In the focused /btw panel, t starts or stops Talk.
 Wait for Listening to start. Over SSH, approve access on your Mac.
+On Windows, choose Set up Windows audio in /voice. Check WSLg input and
+playback and confirm any missing distribution tools in the Windows terminal.
 FFmpeg reduces background noise when its filters are available.
 In a noisy room, click Send now after speaking in a local terminal.
 Local playback streams with ffplay and a compatible Connect voice.

@@ -49,7 +49,6 @@ export const outputReserve = (context) => Math.max(2048, Math.ceil(context / 50)
  */
 export function outputBudget(model, role, provider) {
   if (!Object.hasOwn(OUTPUT_ROLES, role)) throw new Error(`Unknown output role ${role}; use ${Object.keys(OUTPUT_ROLES).join(", ")}`)
-  const defaults = OUTPUT_ROLES[role]
   const own = model.generation?.roles?.[role] ?? {}
   const maxSetting = own.maxOutputTokens ?? model.generation?.maxOutputTokens
   const thinkingSetting = own.thinkingTokens ?? model.generation?.thinkingTokens
@@ -60,6 +59,13 @@ export function outputBudget(model, role, provider) {
   // and a native cap field would make it stand aside (src/thinking-continuity.js): it gets none.
   const field = reasons === true && thinkingSetting !== "server" && provider?.kind !== "nurel" ? THINKING_FIELDS[model.thinking?.source] : undefined
   const server = model.thinking?.server
+  // More headroom for Main is a ceiling, never a target. Require a measured
+  // output allowance for both reasoning and a full answer, even on long jobs.
+  const context = model.context ?? 32768
+  const large = role === "coordinator" && !manual && maxSetting === undefined && thinkingSetting === undefined
+    && reasons === true && context >= 131072 && model.serverOutput >= 65536 + OUTPUT_ROLES.coordinator.answer
+    && (server ?? Infinity) >= 65536 && (model.gateway?.thinking?.ceilings?.budget ?? Infinity) >= 65536
+  const defaults = large ? { ...OUTPUT_ROLES[role], thinking: 65536 } : OUTPUT_ROLES[role]
   // Where no request can lower it, the server's own cap is what applies, and the budget holds it.
   const thinking = reasons !== true ? 0 : Number.isSafeInteger(thinkingSetting) ? thinkingSetting
     : field ? Math.min(defaults.thinking, server ?? defaults.thinking) : server ?? defaults.thinking
@@ -68,7 +74,6 @@ export function outputBudget(model, role, provider) {
   // to cap the thinking of a model that thinks, or may, a summary asks for no max_tokens, and its
   // request already leaves room.
   if (maxSetting === "server" || reasons !== false && !field && !manual && role === "summary" && !Number.isSafeInteger(maxSetting)) return { maxTokens: undefined, thinking, ...capped }
-  const context = model.context ?? 32768
   const share = thinking + defaults.answer
   if (Number.isSafeInteger(maxSetting) || manual) {
     const maxTokens = Number.isSafeInteger(maxSetting) ? maxSetting : Math.min(model.output, role === "summary" ? summaryRoom(context) : Infinity)

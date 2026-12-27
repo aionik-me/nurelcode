@@ -870,14 +870,14 @@ export function taskLimits(task, record, ceiling, unread, checkpointStop) {
 export function salvageNote(record, from) {
   const title = `task ${from.id} (${clip(from.title, 200)})`
   const at = record.commit ? record.commit.slice(0, 12) : from.branch
-  const outside = record.outside?.length ? ` ${record.outside.length} of its files are outside your paths and were left out: ${record.outside.slice(0, 5).join(", ")}.` : ""
+  const outside = record.outside?.length ? ` ${record.outside.length} of its files are outside your paths and were left out: ${record.outside.slice(0, 5).join(", ")}. If any are required, message Main before rebuilding missing files.` : ""
   if (record.error) return `This task continues ${title}, whose work is on branch ${from.branch}${record.commit ? ` at commit ${at}` : ""}. It did not come into your worktree (${record.error}): read what you need with git show ${at}:PATH and redo it here.${outside}`
   // A record from before carries went file by file has no rejected list.
   const rejected = record.rejected ?? []
   const redo = rejected.length ? ` ${rejected.length} of its files did not come in, as ${rejected.length === 1 ? "it no longer applies" : "they no longer apply"} here, and your worktree keeps its own version: ${rejected.slice(0, 20).map((item) => `${item.file} (${clip(item.reason, 200)})`).join(", ")}${rejected.length > 20 ? `, and ${rejected.length - 20} more (git diff --stat ${at} shows where your worktree differs from that work)` : ""}. Read what you need with git show ${at}:PATH and redo it here.` : ""
   if (record.status === "failed") return `This task continues ${title}, whose work is on branch ${from.branch}: none of it came into your worktree.${redo}${outside}`
   if (!record.files?.length) return `This task continues ${title}, which left no committed work within your paths.${outside}`
-  return `This task continues ${title}: ${record.status === "partial" ? "part of its" : "its"} committed work is already in your worktree, uncommitted (${record.files.length} file${record.files.length === 1 ? "" : "s"}: ${record.files.slice(0, 10).join(", ")}${record.files.length > 10 ? ", …" : ""}).${redo} Check it, finish the task, then commit.${outside}`
+  return `This task continues ${title}: ${record.status === "partial" || record.outside?.length ? "part of its" : "its"} committed work is already in your worktree, uncommitted (${record.files.length} file${record.files.length === 1 ? "" : "s"}: ${record.files.slice(0, 10).join(", ")}${record.files.length > 10 ? ", …" : ""}).${redo} Check it, finish the task, then commit.${outside}`
 }
 
 function clip(text, length) {

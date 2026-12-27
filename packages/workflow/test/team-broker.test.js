@@ -704,6 +704,20 @@ for (const [name, runner] of [["released its claim once its coder stopped", { st
     assert.deepEqual((await setup.broker.cancel(setup.coordinator, setup.task.id)).saved, result.saved, "a repeated cancel keeps what was saved")
   })
 
+test("a narrower continuation tells Main about omitted files without widening write access", async t => {
+  const setup = await leftInterrupted(t, { status: "interrupted", nativeStop: confirmedStop, pid: spawnSync(process.execPath, ["-e", ""]).pid })
+  await writeFile(path.join(setup.task.worktree, "src/api/required.js"), "export const required = true\n")
+  await setup.broker.cancel(setup.coordinator, setup.task.id, released)
+  const next = await setup.broker.start(setup.coordinator, { agent: "glm-coder", title: "Finish accounts", prompt: "Finish the account API", paths: ["src/api/account.js"], continueFrom: setup.task.id })
+  await setup.broker.wait(next.id)
+  const store = setup.broker.store
+  const record = await store.records("salvage").read(`${next.id}.json`)
+  assert.deepEqual([record.status, record.files, record.outside], ["partial", ["src/api/account.js"], ["src/api/required.js"]])
+  await assert.rejects(readFile(path.join(next.worktree, "src/api/required.js")), { code: "ENOENT" })
+  const inbox = await readInbox(store, await store.actor(setup.coordinator))
+  assert.equal(inbox.messages.filter(item => item.urgent && item.body.includes(setup.task.id) && item.body.includes("excluded 1 file.")).length, 1)
+})
+
 test("a new main session's task that continues a task it released brings in the work the release saved", async (t) => {
   const setup = await leftInterrupted(t, { status: "interrupted", nativeStop: confirmedStop, pid: spawnSync(process.execPath, ["-e", ""]).pid })
   const result = await setup.broker.cancel(setup.coordinator, setup.task.id, released)

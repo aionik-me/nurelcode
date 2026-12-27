@@ -1351,10 +1351,17 @@ async function openBroker(options) {
     await saveStranded(from).catch(() => undefined)
     const result = await salvageWork(store.workspace, from, task).catch((error) => ({ files: [], outside: [], rejected: [], error: error.message }))
     // applied: every file of its work came in; partial: some did not apply; failed: none came in.
-    const status = !result.error && !result.rejected.length ? "applied" : result.files.length ? "partial" : "failed"
+    const status = !result.error && !result.rejected.length && !result.outside.length ? "applied" : result.files.length ? "partial" : "failed"
     await records.write(`${task.id}.json`, { ...record, status, files: result.files, outside: result.outside, rejected: result.rejected,
       commit: result.commit ?? null, error: result.error ?? null, at: now() })
     const count = (items) => `${items.length} file${items.length === 1 ? "" : "s"}`
+    if (result.outside.length) {
+      const detail = `Continuation of ${from.id} on ${task.id} brought in ${count(result.files)}. The new paths excluded ${count(result.outside)}. ${result.rejected.length} patches failed. If required files are missing, continue from the original task with all required permitted paths. Keep the original branch for recovery and use normal review before merging.`
+      await logTeam(store.directory, { type: "note", task: task.id, from: "root", detail }).catch(() => undefined)
+      return sendMail(store, await store.actor(task.coordinator), { to: "coordinator", intent: "finding", urgent: true, body: `Automatic team notice: ${detail}` }, {
+        noticeTask: task.id, deliveryKey: createHash("sha256").update(`partial-continuation:${task.id}`).digest("hex"),
+      }).catch(error => store.records("failure-notice-errors").write(`${task.id}.json`, { taskID: task.id, at: now(), detail: error.message.slice(0, 2000) }).catch(() => {}))
+    }
     const names = `${result.rejected.slice(0, 5).map((item) => item.file).join(", ")}${result.rejected.length > 5 ? ", …" : ""}`
     const one = result.rejected.length === 1
     const detail = {

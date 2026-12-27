@@ -258,6 +258,8 @@ test("the gallery toolbar covers the viewport edge while scrolling, even with cu
     const value = pageValue(session)
     assert.equal(await value("document.querySelector('article.shot .ask').textContent"), "Sunset without text")
     assert.match(await value("document.querySelector('article.shot .more').textContent"), /Report any lettering/)
+    // content-visibility can defer the card’s first layout past page load.
+    await waitFor(() => value("document.querySelector('article.shot')?.innerText.length > 0"))
     assert.match(await value("document.querySelector('article.shot').innerText"), /No formal image check/)
     assert.doesNotMatch(await value("document.querySelector('article.shot').innerText"), /no problems reported/)
     await value(`document.documentElement.dataset.finish = 'battlements'

@@ -1,0 +1,160 @@
+import { setTimeout as delay } from "node:timers/promises"
+import { voiceTurns } from "./turn.js"
+import { talkBrief } from "../mobile/voice.js"
+
+// Rotate across turns, including a return from /btw. No extra model call.
+const cues = ["One moment.", "Let me think.", "Give me a second.", "I'm on it.", "Just a moment."]
+let nextCue = Math.floor(Math.random() * cues.length)
+
+// Speak only the final answer to this turn, on the route chosen at startup.
+export async function converse({ signal, audio, speech, ready, send, answer, show, notice = () => {}, target = "Main", acknowledgments = true, captions = true }) {
+  const check = () => {
+    signal.throwIfAborted()
+    if (!ready()) throw new Error("Chat changed or needs your attention. Resume with /talk.")
+  }
+  const turns = voiceTurns()
+  let misses = 0
+  let outages = 0
+  try {
+    show("Opening microphone")
+    while (!signal.aborted) {
+      check()
+      const draft = new AbortController()
+      let finish
+      let pendingPreview = false
+      let caption
+      const preview = captions && audio.captions !== false ? bytes => {
+        if (pendingPreview || draft.signal.aborted || signal.aborted) return
+        pendingPreview = true
+        const current = AbortSignal.any([signal, draft.signal, AbortSignal.timeout(1800)])
+        // Best effort only. A partial can never submit a turn, hold up the
+        // final transcript or overwrite captions from a subsequent turn.
+        void speech.transcribe({ bytes, mime: "audio/wav" }, current, { allowSilence: true, preview: true })
+          .then(text => {
+            if (current.aborted || !ready() || !turns.accepts(text, true)) return
+            caption = text
+            show("You · draft", undefined, finish, caption)
+          }).catch(() => {}).finally(() => { pendingPreview = false })
+      } : undefined
+      const bytes = await Promise.resolve(audio.listen({ signal, preview, show: (phase, sendNow) => {
+        finish = sendNow
+        if (caption) return
+        if (phase !== "Listening") return show(phase, undefined, finish)
+        show(misses ? "No clear words · listening again" : "Listening · pause to send")
+      } })).finally(() => draft.abort())
+      check()
+      if (!bytes) return "Microphone closed. Start Talk again."
+      show("Transcribing", undefined, undefined, caption)
+      const text = await Promise.resolve(speech.transcribe({ bytes, mime: "audio/wav" }, signal, { allowSilence: true })).catch(error => {
+        signal.throwIfAborted()
+        if (!error.transient || error.voiceStage !== "transcriptions" || ++outages >= 3) throw error
+        notice("Transcription unavailable. Nothing sent to chat. Please repeat your last turn.")
+      })
+      if (text === undefined) continue
+      outages = 0
+      check()
+      if (text.length > 12000) return "Spoken turn too long. Start /talk again with a shorter message."
+      if (!turns.accepts(text)) {
+        misses++
+        if (misses >= 3) return "No clear speech in three turns. Nothing sent. Check your microphone input."
+        continue
+      }
+      misses = 0
+      if (audio.releaseMic) await audio.pause?.()
+      check()
+      show(`Sending to ${target}`, undefined, undefined, text)
+      const receipt = await send(text)
+      if (!receipt) throw new Error("Check the chat before repeating your request.")
+      const waiting = () => show(`${target} working · mic paused`)
+      waiting()
+      const start = Date.now()
+      const pending = new AbortController()
+      let renewed = start
+      let cue
+      let playing = false
+      let reply
+      try {
+        while (reply === undefined) {
+          signal.throwIfAborted()
+          reply = answer(receipt)
+          if (reply !== undefined) break
+          // Tool and agent work can take minutes. Keep the receipt until it
+          // completes or Talk is stopped, without accepting new input.
+          if (Date.now() - renewed >= 60000) {
+            await audio.renew?.()
+            renewed = Date.now()
+            waiting()
+          }
+          if (acknowledgments && !cue && Date.now() - start >= 1800) {
+            // Main keeps running. A fast answer cancels a cue still in synthesis.
+            const sound = AbortSignal.any([signal, pending.signal, AbortSignal.timeout(5000)])
+            const interrupt = () => pending.abort()
+            const phrase = cues[nextCue]
+            nextCue = (nextCue + 1) % cues.length
+            cue = speak(phrase, speech, audio, sound, () => {
+              playing = true
+              show("Thinking", interrupt)
+            })
+              .catch(() => {}).finally(() => { if (!signal.aborted) waiting() })
+          }
+          await delay(Date.now() - start < 10000 ? 180 : 600, undefined, { signal })
+        }
+      } finally {
+        if (!playing || reply === undefined) pending.abort()
+        await cue
+      }
+      check()
+      const line = talkBrief(reply)
+      if (!line) {
+        notice(`No complete spoken answer from ${target}. Check chat for details.`)
+        continue
+      }
+      const skip = new AbortController()
+      const sound = AbortSignal.any([signal, skip.signal])
+      const interrupt = () => skip.abort()
+      show("Preparing reply", interrupt)
+      const speaking = (phase = "Speaking") => {
+        sound.throwIfAborted()
+        check()
+        if (answer(receipt) !== reply) throw new Error("The conversation changed. Check the latest response.")
+        turns.speaking(line)
+        show(audio.bargeIn ? phase + " · Talk to interrupt" : phase, interrupt)
+      }
+      try {
+        await speak(line, speech, audio, sound, speaking, true)
+      } catch (error) {
+        signal.throwIfAborted()
+        if (!skip.signal.aborted) {
+          if (!error.transient || error.voiceStage !== "speech") throw error
+          // Connect failed before playback. Keep the reply on this device.
+          if (audio.speakLocal) {
+            speaking("Speaking · Mac voice")
+            await audio.speakLocal(line, { signal: sound, interruptible: true }).catch(() => {
+              if (!sound.aborted) notice("Playback unavailable. The answer is in chat.")
+            })
+          } else {
+            check()
+            if (answer(receipt) === reply) notice("Playback unavailable. The answer is in chat.")
+          }
+        }
+      }
+      // Give the output device a moment to drain before opening the mic again.
+      await delay(100, undefined, { signal })
+      if (audio.releaseMic) show("Opening microphone")
+    }
+  } finally {
+    audio.close()
+  }
+}
+
+async function speak(line, speech, audio, signal, before, interruptible = false) {
+  const wav = await speech.reply(line, signal, "wav", audio.playStream && ((chunks, rate) => {
+    signal.throwIfAborted()
+    before()
+    return audio.playStream(chunks, rate, { signal, interruptible })
+  }))
+  if (!wav) return
+  signal.throwIfAborted()
+  before()
+  await audio.play(wav, { signal, interruptible })
+}

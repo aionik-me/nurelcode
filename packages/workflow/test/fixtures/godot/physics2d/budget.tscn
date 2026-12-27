@@ -1,0 +1,222 @@
+[gd_scene format=3]
+
+[sub_resource type="RectangleShape2D" id="central"]
+size = Vector2(3000, 3000)
+
+[sub_resource type="RectangleShape2D" id="small"]
+size = Vector2(40, 40)
+
+[node name="Crowded" type="Node2D"]
+
+[node name="Central" type="RigidBody2D" parent="."]
+freeze = true
+
+[node name="Probe" type="CollisionShape2D" parent="Central"]
+position = Vector2(-1525, 0)
+shape = SubResource("small")
+
+[node name="Shape" type="CollisionShape2D" parent="Central"]
+shape = SubResource("central")
+
+[node name="Collider00" type="StaticBody2D" parent="."]
+position = Vector2(1516, -1280)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider00"]
+shape = SubResource("small")
+
+[node name="Collider01" type="StaticBody2D" parent="."]
+position = Vector2(1514, -1200)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider01"]
+shape = SubResource("small")
+
+[node name="Collider02" type="StaticBody2D" parent="."]
+position = Vector2(1512, -1120)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider02"]
+shape = SubResource("small")
+
+[node name="Collider03" type="StaticBody2D" parent="."]
+position = Vector2(1510, -1040)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider03"]
+shape = SubResource("small")
+
+[node name="Collider04" type="StaticBody2D" parent="."]
+position = Vector2(1516, -960)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider04"]
+shape = SubResource("small")
+
+[node name="Collider05" type="StaticBody2D" parent="."]
+position = Vector2(1514, -880)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider05"]
+shape = SubResource("small")
+
+[node name="Collider06" type="StaticBody2D" parent="."]
+position = Vector2(1512, -800)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider06"]
+shape = SubResource("small")
+
+[node name="Collider07" type="StaticBody2D" parent="."]
+position = Vector2(1510, -720)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider07"]
+shape = SubResource("small")
+
+[node name="Collider08" type="StaticBody2D" parent="."]
+position = Vector2(1516, -640)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider08"]
+shape = SubResource("small")
+
+[node name="Collider09" type="StaticBody2D" parent="."]
+position = Vector2(1514, -560)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider09"]
+shape = SubResource("small")
+
+[node name="Collider10" type="StaticBody2D" parent="."]
+position = Vector2(1512, -480)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider10"]
+shape = SubResource("small")
+
+[node name="Collider11" type="StaticBody2D" parent="."]
+position = Vector2(1510, -400)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider11"]
+shape = SubResource("small")
+
+[node name="Collider12" type="StaticBody2D" parent="."]
+position = Vector2(1516, -320)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider12"]
+shape = SubResource("small")
+
+[node name="Collider13" type="StaticBody2D" parent="."]
+position = Vector2(1514, -240)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider13"]
+shape = SubResource("small")
+
+[node name="Collider14" type="StaticBody2D" parent="."]
+position = Vector2(1512, -160)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider14"]
+shape = SubResource("small")
+
+[node name="Collider15" type="StaticBody2D" parent="."]
+position = Vector2(1510, -80)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider15"]
+shape = SubResource("small")
+
+[node name="Collider16" type="StaticBody2D" parent="."]
+position = Vector2(1516, 0)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider16"]
+shape = SubResource("small")
+
+[node name="Collider17" type="StaticBody2D" parent="."]
+position = Vector2(1514, 80)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider17"]
+shape = SubResource("small")
+
+[node name="Collider18" type="StaticBody2D" parent="."]
+position = Vector2(1512, 160)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider18"]
+shape = SubResource("small")
+
+[node name="Collider19" type="StaticBody2D" parent="."]
+position = Vector2(1510, 240)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider19"]
+shape = SubResource("small")
+
+[node name="Collider20" type="StaticBody2D" parent="."]
+position = Vector2(1516, 320)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider20"]
+shape = SubResource("small")
+
+[node name="Collider21" type="StaticBody2D" parent="."]
+position = Vector2(1514, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider21"]
+shape = SubResource("small")
+
+[node name="Collider22" type="StaticBody2D" parent="."]
+position = Vector2(1512, 480)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider22"]
+shape = SubResource("small")
+
+[node name="Collider23" type="StaticBody2D" parent="."]
+position = Vector2(1510, 560)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider23"]
+shape = SubResource("small")
+
+[node name="Collider24" type="StaticBody2D" parent="."]
+position = Vector2(1516, 640)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider24"]
+shape = SubResource("small")
+
+[node name="Collider25" type="StaticBody2D" parent="."]
+position = Vector2(1514, 720)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider25"]
+shape = SubResource("small")
+
+[node name="Collider26" type="StaticBody2D" parent="."]
+position = Vector2(1512, 800)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider26"]
+shape = SubResource("small")
+
+[node name="Collider27" type="StaticBody2D" parent="."]
+position = Vector2(1510, 880)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider27"]
+shape = SubResource("small")
+
+[node name="Collider28" type="StaticBody2D" parent="."]
+position = Vector2(1516, 960)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider28"]
+shape = SubResource("small")
+
+[node name="Collider29" type="StaticBody2D" parent="."]
+position = Vector2(1514, 1040)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider29"]
+shape = SubResource("small")
+
+[node name="Collider30" type="StaticBody2D" parent="."]
+position = Vector2(1512, 1120)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider30"]
+shape = SubResource("small")
+
+[node name="Collider31" type="StaticBody2D" parent="."]
+position = Vector2(1510, 1200)
+
+[node name="Shape" type="CollisionShape2D" parent="Collider31"]
+shape = SubResource("small")
+
+[node name="Collider32" type="StaticBody2D" parent="."]
+
+[node name="Shape" type="CollisionShape2D" parent="Collider32"]
+shape = SubResource("small")
+
+[node name="Near" type="StaticBody2D" parent="."]
+position = Vector2(-1510, 0)
+
+[node name="Shape" type="CollisionShape2D" parent="Near"]
+shape = SubResource("small")

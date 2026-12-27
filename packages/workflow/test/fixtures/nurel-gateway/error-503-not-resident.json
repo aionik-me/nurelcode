@@ -1,0 +1,10 @@
+{
+ "error": {
+  "message": "deepseek is not resident; current layout none serves: nothing; 'nurel-host apply' changes it",
+  "type": "server_error",
+  "code": "not_resident"
+ },
+ "resident": {
+  "aliases": []
+ }
+}

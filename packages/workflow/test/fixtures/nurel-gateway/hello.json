@@ -1,0 +1,8 @@
+{
+ "schema": "nurel.connect/v1",
+ "gateway": {
+  "id": "nurel-system",
+  "name": "nurel (system)"
+ },
+ "auth": "bearer key per user (Authorization or x-api-key)"
+}

@@ -1,0 +1,727 @@
+{
+  "version": 1,
+  "about": "Shared by src/assets.js (test/assets.test.js) and nurel_bpy's twin: each case's manifest gives these targets, and segmentsFor(radius_m, targets[asset]) these segment counts.",
+  "cases": [
+    {
+      "name": "a hero plane in its hangar with props and pickups, default view and allowance",
+      "manifest": {
+        "version": 1,
+        "assets": [
+          {
+            "id": "plane",
+            "file": "public/models/plane.glb",
+            "role": "hero",
+            "size_m": 8,
+            "distance_m": 10,
+            "movers": [
+              {
+                "name": "propeller",
+                "pivot": "center",
+                "axis": "z"
+              },
+              {
+                "name": "aileron_l",
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ],
+                "axis": "x"
+              },
+              {
+                "name": "aileron_r",
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ],
+                "axis": "x"
+              },
+              {
+                "name": "elevator",
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ],
+                "axis": "x"
+              },
+              {
+                "name": "rudder",
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ],
+                "axis": "y"
+              }
+            ]
+          },
+          {
+            "id": "hangar",
+            "file": "public/models/hangar.glb",
+            "role": "set",
+            "size_m": 30
+          },
+          {
+            "id": "crate",
+            "file": "public/models/crate.glb",
+            "role": "prop",
+            "size_m": 1,
+            "instances": 12
+          },
+          {
+            "id": "coin",
+            "file": "public/models/coin.glb",
+            "role": "pickup",
+            "size_m": 0.3,
+            "instances": 40,
+            "phase": "blockout"
+          }
+        ]
+      },
+      "targets": {
+        "plane": {
+          "id": "plane",
+          "role": "hero",
+          "phase": "base",
+          "size_m": 8,
+          "distance_m": 10,
+          "instances": 1,
+          "fov": 50,
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "ppm": 85.78,
+          "px": 686.242,
+          "feature_m": 0.035,
+          "tris": 15000,
+          "prims": 9,
+          "atlas": 1024,
+          "maps": 1,
+          "decodedMB": 5.333333333333333,
+          "ceiling": {
+            "tris": 30000,
+            "prims": 18,
+            "decodedMB": 10.666666666666666
+          },
+          "movers": [
+            {
+              "name": "propeller",
+              "pivot": "center",
+              "axis": "z"
+            },
+            {
+              "name": "aileron_l",
+              "pivot": [
+                0,
+                0,
+                0
+              ],
+              "axis": "x"
+            },
+            {
+              "name": "aileron_r",
+              "pivot": [
+                0,
+                0,
+                0
+              ],
+              "axis": "x"
+            },
+            {
+              "name": "elevator",
+              "pivot": [
+                0,
+                0,
+                0
+              ],
+              "axis": "x"
+            },
+            {
+              "name": "rudder",
+              "pivot": [
+                0,
+                0,
+                0
+              ],
+              "axis": "y"
+            }
+          ],
+          "assumptions": [
+            "1 instance",
+            "weight 1",
+            "base phase",
+            "1 texture map (only the varying channel)"
+          ]
+        },
+        "hangar": {
+          "id": "hangar",
+          "role": "set",
+          "phase": "base",
+          "size_m": 30,
+          "distance_m": 60,
+          "instances": 1,
+          "fov": 50,
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "ppm": 14.297,
+          "px": 428.901,
+          "feature_m": 0.21,
+          "tris": 15000,
+          "prims": 8,
+          "atlas": 1024,
+          "maps": 1,
+          "decodedMB": 5.333333333333333,
+          "ceiling": {
+            "tris": 30000,
+            "prims": 16,
+            "decodedMB": 10.666666666666666
+          },
+          "movers": [],
+          "assumptions": [
+            "seen from 60 m (2 × its size, the set default)",
+            "1 instance",
+            "weight 1",
+            "base phase",
+            "1 texture map (only the varying channel)"
+          ]
+        },
+        "crate": {
+          "id": "crate",
+          "role": "prop",
+          "phase": "base",
+          "size_m": 1,
+          "distance_m": 8,
+          "instances": 12,
+          "fov": 50,
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "ppm": 107.225,
+          "px": 107.225,
+          "feature_m": 0.028,
+          "tris": 1376,
+          "prims": 1,
+          "atlas": 256,
+          "maps": 1,
+          "decodedMB": 0.3333333333333333,
+          "ceiling": {
+            "tris": 2752,
+            "prims": 2,
+            "decodedMB": 0.6666666666666666
+          },
+          "movers": [],
+          "assumptions": [
+            "seen from 8 m (8 × its size, the prop default)",
+            "weight 1",
+            "base phase",
+            "1 texture map (only the varying channel)"
+          ]
+        },
+        "coin": {
+          "id": "coin",
+          "role": "pickup",
+          "phase": "blockout",
+          "size_m": 0.3,
+          "distance_m": 2.4,
+          "instances": 40,
+          "fov": 50,
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "ppm": 357.418,
+          "px": 107.225,
+          "feature_m": 0.008,
+          "tris": 200,
+          "prims": 1,
+          "atlas": 256,
+          "maps": 1,
+          "decodedMB": 0.3333333333333333,
+          "ceiling": {
+            "tris": 400,
+            "prims": 2,
+            "decodedMB": 0.6666666666666666
+          },
+          "movers": [],
+          "assumptions": [
+            "seen from 2.4 m (8 × its size, the pickup default)",
+            "weight 1",
+            "1 texture map (only the varying channel)"
+          ]
+        }
+      },
+      "scene": {
+        "tris": 54512,
+        "decodedMB": 11.333333333333334,
+        "allowance": {
+          "tris": 150000,
+          "decodedMB": 128
+        }
+      },
+      "assumptions": [
+        "viewport 1280×800 at a 50° vertical field of view (the manifest names none)",
+        "scene allowance 150,000 triangles and 128 MB decoded texture (web defaults; the manifest names none)"
+      ],
+      "segments": [
+        {
+          "asset": "plane",
+          "radius_m": 0.05,
+          "segments": 7
+        },
+        {
+          "asset": "plane",
+          "radius_m": 0.2,
+          "segments": 27
+        },
+        {
+          "asset": "plane",
+          "radius_m": 0.5,
+          "segments": 48
+        },
+        {
+          "asset": "plane",
+          "radius_m": 2,
+          "segments": 48
+        },
+        {
+          "asset": "crate",
+          "radius_m": 0.1,
+          "segments": 17
+        },
+        {
+          "asset": "coin",
+          "radius_m": 0.15,
+          "segments": 48
+        },
+        {
+          "asset": "hangar",
+          "radius_m": 1.5,
+          "segments": 34
+        }
+      ]
+    },
+    {
+      "name": "a phone scene whose floors push it over its allowance, so shares scale",
+      "manifest": {
+        "version": 1,
+        "viewport": {
+          "width": 390,
+          "height": 844,
+          "fov": 60
+        },
+        "scene": {
+          "tris": 60000,
+          "decodedMB": 64
+        },
+        "assets": [
+          {
+            "id": "runner",
+            "file": "game/runner.glb",
+            "role": "character",
+            "size_m": 1.8,
+            "phase": "detail",
+            "weight": 2
+          },
+          {
+            "id": "rock",
+            "file": "game/rock.glb",
+            "role": "prop",
+            "size_m": 1,
+            "instances": 350,
+            "distance_m": 40
+          },
+          {
+            "id": "mountains",
+            "file": "game/mountains.gltf",
+            "role": "background",
+            "size_m": 500
+          }
+        ]
+      },
+      "targets": {
+        "runner": {
+          "id": "runner",
+          "role": "character",
+          "phase": "detail",
+          "size_m": 1.8,
+          "distance_m": 14.4,
+          "instances": 1,
+          "fov": 60,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "ppm": 50.759,
+          "px": 91.366,
+          "feature_m": 0.059,
+          "tris": 7243,
+          "prims": 3,
+          "atlas": 256,
+          "maps": 3,
+          "decodedMB": 1,
+          "ceiling": {
+            "tris": 14486,
+            "prims": 6,
+            "decodedMB": 2
+          },
+          "movers": [],
+          "assumptions": [
+            "seen from 14.4 m (8 × its size, the character default)",
+            "1 instance",
+            "3 texture maps (up to three channels at detail)"
+          ]
+        },
+        "rock": {
+          "id": "rock",
+          "role": "prop",
+          "phase": "base",
+          "size_m": 1,
+          "distance_m": 40,
+          "instances": 350,
+          "fov": 60,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "ppm": 18.273,
+          "px": 18.273,
+          "feature_m": 0.164,
+          "tris": 150,
+          "prims": 1,
+          "atlas": 64,
+          "maps": 1,
+          "decodedMB": 0.020833333333333332,
+          "ceiling": {
+            "tris": 300,
+            "prims": 2,
+            "decodedMB": 0.041666666666666664
+          },
+          "movers": [],
+          "assumptions": [
+            "weight 1",
+            "base phase",
+            "1 texture map (only the varying channel)"
+          ]
+        },
+        "mountains": {
+          "id": "mountains",
+          "role": "background",
+          "phase": "base",
+          "size_m": 500,
+          "distance_m": 15000,
+          "instances": 1,
+          "fov": 60,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "ppm": 0.049,
+          "px": 24.364,
+          "feature_m": 61.566,
+          "tris": 257,
+          "prims": 1,
+          "atlas": 64,
+          "maps": 1,
+          "decodedMB": 0.020833333333333332,
+          "ceiling": {
+            "tris": 514,
+            "prims": 2,
+            "decodedMB": 0.041666666666666664
+          },
+          "movers": [],
+          "assumptions": [
+            "seen from 15000 m (30 × its size, the background default)",
+            "1 instance",
+            "weight 1",
+            "base phase",
+            "1 texture map (only the varying channel)"
+          ]
+        }
+      },
+      "scene": {
+        "tris": 60000,
+        "decodedMB": 1.0416666666666665,
+        "allowance": {
+          "tris": 60000,
+          "decodedMB": 64
+        }
+      },
+      "assumptions": [
+        "the shares put the floors over the 60,000-triangle allowance, so every asset above its floor was scaled to 97% of its share"
+      ],
+      "segments": [
+        {
+          "asset": "runner",
+          "radius_m": 0.1,
+          "segments": 8
+        },
+        {
+          "asset": "rock",
+          "radius_m": 0.5,
+          "segments": 14
+        },
+        {
+          "asset": "mountains",
+          "radius_m": 40,
+          "segments": 6
+        }
+      ]
+    },
+    {
+      "name": "an authorized 80k-triangle hero",
+      "manifest": {
+        "version": 1,
+        "assets": [
+          {
+            "id": "plane",
+            "file": "public/models/plane.glb",
+            "role": "hero",
+            "size_m": 8,
+            "limits": {
+              "tris": 80000,
+              "reason": "the user asked for a high-detail plane"
+            }
+          },
+          {
+            "id": "crate",
+            "file": "public/models/crate.glb",
+            "role": "prop",
+            "size_m": 1,
+            "instances": 10
+          }
+        ]
+      },
+      "targets": {
+        "plane": {
+          "id": "plane",
+          "role": "hero",
+          "phase": "base",
+          "size_m": 8,
+          "distance_m": 16,
+          "instances": 1,
+          "fov": 50,
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "ppm": 53.613,
+          "px": 428.901,
+          "feature_m": 0.056,
+          "tris": 80000,
+          "prims": 4,
+          "atlas": 1024,
+          "maps": 1,
+          "decodedMB": 5.333333333333333,
+          "ceiling": {
+            "tris": 80000,
+            "prims": 8,
+            "decodedMB": 10.666666666666666
+          },
+          "movers": [],
+          "limitsOverride": {
+            "tris": 80000,
+            "reason": "the user asked for a high-detail plane"
+          },
+          "assumptions": [
+            "seen from 16 m (2 × its size, the hero default)",
+            "1 instance",
+            "weight 1",
+            "base phase",
+            "1 texture map (only the varying channel)"
+          ]
+        },
+        "crate": {
+          "id": "crate",
+          "role": "prop",
+          "phase": "base",
+          "size_m": 1,
+          "distance_m": 8,
+          "instances": 10,
+          "fov": 50,
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "ppm": 107.225,
+          "px": 107.225,
+          "feature_m": 0.028,
+          "tris": 1500,
+          "prims": 1,
+          "atlas": 256,
+          "maps": 1,
+          "decodedMB": 0.3333333333333333,
+          "ceiling": {
+            "tris": 3000,
+            "prims": 2,
+            "decodedMB": 0.6666666666666666
+          },
+          "movers": [],
+          "assumptions": [
+            "seen from 8 m (8 × its size, the prop default)",
+            "weight 1",
+            "base phase",
+            "1 texture map (only the varying channel)"
+          ]
+        }
+      },
+      "scene": {
+        "tris": 95000,
+        "decodedMB": 5.666666666666666,
+        "allowance": {
+          "tris": 150000,
+          "decodedMB": 128
+        }
+      },
+      "assumptions": [
+        "viewport 1280×800 at a 50° vertical field of view (the manifest names none)",
+        "scene allowance 150,000 triangles and 128 MB decoded texture (web defaults; the manifest names none)"
+      ],
+      "segments": [
+        {
+          "asset": "plane",
+          "radius_m": 0.3,
+          "segments": 25
+        }
+      ]
+    },
+    {
+      "name": "rounding ties at ppm 6.5 (raw exactly k + 0.5 rounds half up, as floor(x + 0.5) in both twins), their neighbours one ulp below and above, and the clamped ends",
+      "manifest": {
+        "version": 1,
+        "viewport": {
+          "width": 64,
+          "height": 65,
+          "fov": 90
+        },
+        "scene": {
+          "tris": 150000,
+          "decodedMB": 128
+        },
+        "assets": [
+          {
+            "id": "post",
+            "file": "public/models/post.glb",
+            "role": "prop",
+            "size_m": 2,
+            "distance_m": 5
+          }
+        ]
+      },
+      "targets": {
+        "post": {
+          "id": "post",
+          "role": "prop",
+          "phase": "base",
+          "size_m": 2,
+          "distance_m": 5,
+          "instances": 1,
+          "fov": 90,
+          "viewport": {
+            "width": 64,
+            "height": 65
+          },
+          "ppm": 6.5,
+          "px": 13,
+          "feature_m": 0.462,
+          "tris": 1500,
+          "prims": 1,
+          "atlas": 64,
+          "maps": 1,
+          "decodedMB": 0.020833333333333332,
+          "ceiling": {
+            "tris": 3000,
+            "prims": 2,
+            "decodedMB": 0.041666666666666664
+          },
+          "movers": [],
+          "assumptions": [
+            "1 instance",
+            "weight 1",
+            "base phase",
+            "1 texture map (only the varying channel)"
+          ]
+        }
+      },
+      "scene": {
+        "tris": 1500,
+        "decodedMB": 0.020833333333333332,
+        "allowance": {
+          "tris": 150000,
+          "decodedMB": 128
+        }
+      },
+      "assumptions": [],
+      "segments": [
+        {
+          "asset": "post",
+          "radius_m": 0.001,
+          "segments": 6
+        },
+        {
+          "asset": "post",
+          "radius_m": 0.538678268926415,
+          "segments": 6
+        },
+        {
+          "asset": "post",
+          "radius_m": 0.6366197723675813,
+          "segments": 6
+        },
+        {
+          "asset": "post",
+          "radius_m": 0.6366197723675814,
+          "segments": 7
+        },
+        {
+          "asset": "post",
+          "radius_m": 0.6366197723675815,
+          "segments": 7
+        },
+        {
+          "asset": "post",
+          "radius_m": 4.554279910014236,
+          "segments": 47
+        },
+        {
+          "asset": "post",
+          "radius_m": 4.652221413455402,
+          "segments": 48
+        },
+        {
+          "asset": "post",
+          "radius_m": 4.750162916896569,
+          "segments": 48
+        },
+        {
+          "asset": "post",
+          "radius_m": 100,
+          "segments": 48
+        }
+      ]
+    }
+  ],
+  "refused": [
+    {
+      "name": "1,001 props whose floors exceed the 150,000-triangle allowance",
+      "manifest": {
+        "version": 1,
+        "assets": [
+          {
+            "id": "crate",
+            "file": "public/models/crate.glb",
+            "role": "prop",
+            "size_m": 1,
+            "instances": 1001
+          }
+        ]
+      },
+      "needs": 150150
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "version": "nurel.panel/v1",
+  "escalate_on": [
+    "logic",
+    "temporal"
+  ],
+  "cases": [
+    {
+      "case": "scene-0",
+      "project": "group-0",
+      "prompt": "4260ff0095a741186bacb9360dabb4cba781bb3320418e07c86420edd0f8b090",
+      "base": "548c5898cd78c12b3539bcaeeb9f327b5fab14dbf084247c497a68a02e8bce08",
+      "alternate": "01706872baf9e9652867edd1e6127ec3651aec2c2297cd1fe7425cd863f70af5",
+      "tokens": 6000,
+      "ms": 20000
+    },
+    {
+      "case": "scene-1",
+      "project": "group-0",
+      "prompt": "868e5eaca790fa4c520f268fc348ed8ed1a73f646c2628bd2fa4c318c0994baf",
+      "base": "548c5898cd78c12b3539bcaeeb9f327b5fab14dbf084247c497a68a02e8bce08",
+      "alternate": "01706872baf9e9652867edd1e6127ec3651aec2c2297cd1fe7425cd863f70af5",
+      "tokens": 6000,
+      "ms": 20000
+    },
+    {
+      "case": "scene-2",
+      "project": "group-1",
+      "prompt": "47e6d0c1ab5fc63f267719b5c1e82f0fc7e6ee07de44e1a59a93f9887de38f95",
+      "base": "548c5898cd78c12b3539bcaeeb9f327b5fab14dbf084247c497a68a02e8bce08",
+      "alternate": "01706872baf9e9652867edd1e6127ec3651aec2c2297cd1fe7425cd863f70af5",
+      "tokens": 6000,
+      "ms": 20000
+    },
+    {
+      "case": "scene-3",
+      "project": "group-1",
+      "prompt": "dcb61e4d845310f0c7eecfeeb934028d703f35f5e162389567d0801764cc1587",
+      "base": "548c5898cd78c12b3539bcaeeb9f327b5fab14dbf084247c497a68a02e8bce08",
+      "alternate": "01706872baf9e9652867edd1e6127ec3651aec2c2297cd1fe7425cd863f70af5",
+      "tokens": 6000,
+      "ms": 20000
+    },
+    {
+      "case": "scene-4",
+      "project": "group-2",
+      "prompt": "3b6606f243cf306b87b5bbbedebb1429a313de4db1ee80f77de69030f3a71e5c",
+      "base": "548c5898cd78c12b3539bcaeeb9f327b5fab14dbf084247c497a68a02e8bce08",
+      "alternate": "01706872baf9e9652867edd1e6127ec3651aec2c2297cd1fe7425cd863f70af5",
+      "tokens": 6000,
+      "ms": 20000
+    },
+    {
+      "case": "scene-5",
+      "project": "group-2",
+      "prompt": "f744b6d4f1d5d0eb94f8f3c153f21c8a522ffb72a8fb7a64bb35f06fa76be360",
+      "base": "548c5898cd78c12b3539bcaeeb9f327b5fab14dbf084247c497a68a02e8bce08",
+      "alternate": "01706872baf9e9652867edd1e6127ec3651aec2c2297cd1fe7425cd863f70af5",
+      "tokens": 6000,
+      "ms": 20000
+    },
+    {
+      "case": "scene-6",
+      "project": "group-3",
+      "prompt": "9b71d608ca05141af0cad7af49022a66827906745cfb2c85b96cf8eb7fad5401",
+      "base": "548c5898cd78c12b3539bcaeeb9f327b5fab14dbf084247c497a68a02e8bce08",
+      "alternate": "01706872baf9e9652867edd1e6127ec3651aec2c2297cd1fe7425cd863f70af5",
+      "tokens": 6000,
+      "ms": 20000
+    },
+    {
+      "case": "scene-7",
+      "project": "group-3",
+      "prompt": "650545ef3b9e99173cd9ac59f0e29021d8812272dd87b82fde1d6d847fddafbd",
+      "base": "548c5898cd78c12b3539bcaeeb9f327b5fab14dbf084247c497a68a02e8bce08",
+      "alternate": "01706872baf9e9652867edd1e6127ec3651aec2c2297cd1fe7425cd863f70af5",
+      "tokens": 6000,
+      "ms": 20000
+    }
+  ]
+}

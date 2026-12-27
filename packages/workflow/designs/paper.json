@@ -1,0 +1,51 @@
+{
+  "glyphs": {
+    "border": "thin",
+    "spinner": ["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"],
+    "bar": ["▮", "▯"],
+    "spark": "▁▂▃▄▅▆▇█",
+    "line": "─", "dash": "┄", "head": "▸", "back": "◂", "lane": "│", "packet": "●", "ellipsis": "…",
+    "slot": { "busy": "▮", "read": "▣", "free": "▯" },
+    "logo": "◤◢",
+    "chart": "braille",
+    "tiers": {
+      "box": {
+        "spinner": ["┤", "┘", "┴", "└", "├", "┌", "┬", "┐"],
+        "bar": ["│", "·"],
+        "slot": {"busy": "│", "read": "╎", "free": "·"},
+        "logo": "¶",
+        "chart": "ascii"
+      },
+      "basic": {
+        "border": "..''-|||",
+        "spinner": ["-", "\\", "|", "/"],
+        "bar": ["|", "·"],
+        "slot": {"busy": "|", "read": ":", "free": "·"},
+        "logo": "¶",
+        "packet": "•",
+        "line": "-",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "chart": "ascii"
+      },
+      "ascii": {
+        "border": "..''-|||",
+        "spinner": ["-", "\\", "|", "/"],
+        "bar": ["|", "."],
+        "slot": {"busy": "|", "read": ":", "free": "."},
+        "logo": "[=]",
+        "packet": "o",
+        "line": "-",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "ellipsis": ".",
+        "chart": "ascii"
+      }
+    }
+  },
+  "motion": "full"
+}

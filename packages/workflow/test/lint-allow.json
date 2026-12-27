@@ -1,0 +1,428 @@
+[
+ {
+  "rule": "then-parse",
+  "file": "src/background.js",
+  "text": "const claimed = (id) => readFile(path.join(claims, `${id}.json`), \"utf8\").then(",
+  "reason": "the parse runs in an inner promise with its own handler: a corrupt claim reads as unreadable"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/background.js",
+  "text": "void extendTimer(job.id, selected.timeoutMs, limit.signal).then((due) => {",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/cache-layout-store.js",
+  "text": "void evictStale(folder, { keep: [\"rollout.json\"] })",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "spawn-error",
+  "file": "src/cli.js",
+  "text": "const spawned = spawn(named, argv, { cwd: workspace, env, stdio: [input, recording ? \"pipe",
+  "reason": "startRuntime returns the child, whose caller listens: child.once(\"error\") beside its spawn event"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/cli.js",
+  "text": "refusals(failures).then((messages) => { for (const message of messages) process.stderr.wri",
+  "reason": "refusals reads failure files with a catch for each; its .finally removes the folder either way"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/comms-runtime.js",
+  "text": "void poll()",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/comms-runtime.js",
+  "text": "state.timer = schedule(() => { void poll() }, 2000)",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/companion.js",
+  "text": "write({ ...fields, id, op })",
+  "reason": "write here is the line writer of this connection, not the async write of another function in the file"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/connector.js",
+  "text": "server.timer = timers.set(() => { void now(host) }, outcome === \"ready\" ? healthyMs : serv",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/council-hooks.js",
+  "text": "return command.replace(new RegExp(`(?<![^\\\\s'\"\\`=:;|&<>()])${escaped}(?![^\\\\s/'\"\\`:;|&<>()",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "plugin-sync-spawn",
+  "file": "src/git-binary.js",
+  "text": "const run = spawnSync(git, [\"--version\"], { encoding: \"utf8\", timeout: 10000 })",
+  "reason": "asked once per process (cached) with a 10 s bound: whether /usr/bin/git answers, about 10 ms"
+ },
+ {
+  "rule": "ended-states",
+  "file": "src/goal-focus.js",
+  "text": "const TERMINAL = new Set([\"merged\", \"cancelled\", \"timed-out\", \"rejected\", \"failed\"])",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/goal-tools.js",
+  "text": "const cited = (quoted.length ? quoted : [reason]).map(normal).filter((text) => text.length",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/host.js",
+  "text": "void hostEnded(record).then((ended) => {",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "plugin-sync-spawn",
+  "file": "src/keys.js",
+  "text": "const result = spawnSync(\"security\", [\"find-generic-password\", \"-a\", account, \"-s\", name, ",
+  "reason": "the Keychain read is synchronous by design (keys are needed before the first request), bounded at 5 s and killed with SIGKILL"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/lessons.js",
+  "text": "void evictStale(folder)",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "plugin-sync-spawn",
+  "file": "src/lock.js",
+  "text": "const ioreg = () => execFileSync(\"/usr/sbin/ioreg\", [\"-rd1\", \"-c\", \"IOPlatformExpertDevice",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "plugin-sync-spawn",
+  "file": "src/lock.js",
+  "text": ": process.platform === \"darwin\" ? execFileSync(\"/usr/sbin/sysctl\", [\"-n\", \"kern.bootsessio",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/memory-guard.js",
+  "text": "state.timer = !state.stopped && (running || woken) ? setTimeout(look,",
+  "reason": "look catches every failure of a look (it reschedules itself); a timer cannot hold its promise"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/memory-guard.js",
+  "text": "if (!state.timer && !state.stopped) state.timer = setTimeout(look, settings.intervalMs).un",
+  "reason": "look catches every failure of a look (it reschedules itself); a timer cannot hold its promise"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/model-sync-plugin.js",
+  "text": "void schedule()",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "spawn-error",
+  "file": "src/nurel-leases.js",
+  "text": "try { spawn(\"sh\", [\"-c\", script], { detached: true, stdio: \"ignore\" }).unref() } catch {}",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "then-parse",
+  "file": "src/nurel-leases.js",
+  "text": "const registry = once(() => options.registry ? readFile(options.registry, \"utf8\").then(JSO",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/production-risk.js",
+  "text": "return new RegExp(`^${source.replace(/\\.\\*\\//g, \"(?:.*/)?\")}$`).test(file)",
+  "reason": "compiles a user-declared glob: every other character is escaped first"
+ },
+ {
+  "rule": "spawn-error",
+  "file": "src/ssh-session.js",
+  "text": "const child = spawn(\"ssh\", args, { stdio: [\"inherit\", isatty(1) ? \"pipe\" : \"inherit\", \"pip",
+  "reason": "terminalKeeper().spawn returns the child; every caller waits with finished(), which listens for error"
+ },
+ {
+  "rule": "plugin-sync-spawn",
+  "file": "src/ssh-session.js",
+  "text": "const saved = isatty(0) ? spawnSync(\"stty\", [\"-g\"], { stdio: [\"inherit\", \"pipe\", \"ignore\"]",
+  "reason": "stty runs only in nurelcode ssh/remote's own process (terminalKeeper), never in the runtime"
+ },
+ {
+  "rule": "plugin-sync-spawn",
+  "file": "src/ssh-session.js",
+  "text": "if (saved) spawnSync(\"stty\", [saved], { stdio: [\"inherit\", \"ignore\", \"ignore\"] })",
+  "reason": "stty runs only in nurelcode ssh/remote's own process (terminalKeeper), never in the runtime"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/storyboard.js",
+  "text": "return { see: shot.must_see.map((item, index) => ({ item, ...answer(new RegExp(`^SEE\\\\s*${",
+  "reason": "interpolates a number (index + 1)"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/storyboard.js",
+  "text": "const read = features(member.look).map((feature, index) => ({ feature, ...answer(new RegEx",
+  "reason": "interpolates a number (index + 1)"
+ },
+ {
+  "rule": "spawn-error",
+  "file": "src/team-approval.js",
+  "text": "const diff = spawn(gitBinary(), [\"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"core.fsmonitor=f",
+  "reason": "both children go to exited(child, stop), which settles on their error event"
+ },
+ {
+  "rule": "spawn-error",
+  "file": "src/team-approval.js",
+  "text": "const patch = spawn(gitBinary(), [\"-c\", \"core.hooksPath=/dev/null\", \"patch-id\", \"--verbati",
+  "reason": "both children go to exited(child, stop), which settles on their error event"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/team-artifacts.js",
+  "text": "const compiled = new RegExp(`^${escaped.endsWith(\" .*\") ? escaped.slice(0, -3) + \"( .*)?\" ",
+  "reason": "compiles a runtime Wildcard pattern: escaped above, with its own * and ?"
+ },
+ {
+  "rule": "ended-states",
+  "file": "src/team-broker.js",
+  "text": "if ([\"merged\", \"cancelled\", \"timed-out\", \"rejected\", \"failed\"].includes(task.state)) retur",
+  "reason": "team-broker.js is its owner's to change; listed for it in the sweep report"
+ },
+ {
+  "rule": "ended-states",
+  "file": "src/team-integration-queue.js",
+  "text": "const ENDED = new Set([\"merged\", \"cancelled\", \"timed-out\", \"rejected\", \"failed\"])",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/team-plugin.js",
+  "text": "stop()",
+  "reason": "stop here is the synchronous one of its scope, not the async stop elsewhere in the file"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/team-review-runner.js",
+  "text": "timer.id = setTimeout(() => void look(), Math.max(1, Math.min(2147483647, at - now())",
+  "reason": "look catches its one await (the deadline) and arm is synchronous: neither rejects"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/team-review-runner.js",
+  "text": "arm()",
+  "reason": "look catches its one await (the deadline) and arm is synchronous: neither rejects"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/test-tiers.js",
+  "text": "globs.set(pattern, new RegExp(`^${body}$`))",
+  "reason": "compiles a project's glob: every other character is escaped first"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/transfer.js",
+  "text": "return new RegExp(`^${pattern.replace(/[.+^${}()|[\\]\\\\]/g, \"\\\\$&\").replace(/\\*/g, \".*\").re",
+  "reason": "compiles an exclude glob: every other character is escaped first"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "const timer = setInterval(() => { void sample() }, 1500)",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "const stale = (error) => { toast(error.message, \"error\"); void chooseGoal() }",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "action={view().offer ? { label: \"Update now\", run: () => { void runUpdate(false); openUpda",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "void sampleSpeeds()",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "const timer = setInterval(() => { void runProbe() }, 5000)",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "if (showing(\"mission\")) return untrack(() => void runProbe())",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "void applyLook(option.value)",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "bridge: () => { void refreshBridge() },",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "onSelect={(option) => setTimeout(() => { void chooseEarlier(option.value) }, 0)} />)",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "void runProbe()",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "const bridgeDone = (message) => { rt.dialog.close(); setScreenNote({ text: message, varian",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "...holders().map((holder) => ({ text: earlierNotice(holder, keys.print(\"nurel.earlier\")), ",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/tui-app.jsx",
+  "text": "run() { void chooseEarlier() },",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/ui/files.jsx",
+  "text": "void change(paths.map((from) => ({ op: \"move\", path: from, to: many ? path.posix.join(to |",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/ui/files.jsx",
+  "text": "void change(paths.map((from) => ({ op: \"copy\", path: from, to: from, free: true })), (done",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/ui/files.jsx",
+  "text": "if (event.ctrl && event.name === \"n\") return later(() => { void newFile() })",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/ui/files.jsx",
+  "text": "[localKey(\"^n\"), \"new file\", () => { void newFile() }], [localKey(\"^f\"), \"new folder\", new",
+  "reason": "a terminal-UI action started by a key, a dialog or a timer: the TUI process (opentui's CliRenderer) reports a rejection on its console and goes on; not proven never to reject"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/ui/files.jsx",
+  "text": "const git = change() ? `${change().status === \"added\" ? \"new\" : change().status}${change()",
+  "reason": "change() here is a signal of the file view, not the async change action"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/ui/services.jsx",
+  "text": "<Show when={forward()}><Detail label=\"forward\" text={`${forward()}   then open ${selected(",
+  "reason": "forward() is a signal, not the async forward action"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/ui/syntax.js",
+  "text": "const quoted = (quote, prefix = \"\") => new RegExp(String.raw`${prefix}${quote}[^${quote}\\\\",
+  "reason": "builds a highlighter from its own regular expression parts (quote characters, tag names, other patterns' sources)"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/ui/syntax.js",
+  "text": "rules: [[new RegExp(`(?:${open.source})(?:${close.source})`), kind], [new RegExp(`(?:${ope",
+  "reason": "builds a highlighter from its own regular expression parts (quote characters, tag names, other patterns' sources)"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/ui/syntax.js",
+  "text": "const rawText = (name) => [[new RegExp(`<\\\\/(?=${name})`), \"punctuation\", \"\"], [new RegExp",
+  "reason": "builds a highlighter from its own regular expression parts (quote characters, tag names, other patterns' sources)"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/plugins/godot/docs.js",
+  "text": "const entries = (tag) => [...xml.matchAll(new RegExp(`<${tag}\\\\s([^>]*?)\\\\s*(?:/>|>([\\\\s\\\\",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "then-parse",
+  "file": "src/plugins/godot/install.js",
+  "text": "const record = await readFile(path.join(target.folder, RECORD), \"utf8\").then(JSON.parse, (",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "then-parse",
+  "file": "src/plugins/ffmpeg/install.js",
+  "text": "const record = await readFile(path.join(target.folder, RECORD), \"utf8\").then(JSON.parse, (",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "then-parse",
+  "file": "src/plugins/browser/container.js",
+  "text": "const info = await run(runtime, [\"info\", \"--format\", \"{{json .}}\"], { env, timeoutMs: 1500",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "then-parse",
+  "file": "src/plugins/browser/install.js",
+  "text": "const record = await readFile(path.join(target.folder, RECORD), \"utf8\").then(JSON.parse, (",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "then-parse",
+  "file": "src/plugins/blender/install.js",
+  "text": "const record = await readFile(path.join(target.folder, RECORD), \"utf8\").then(JSON.parse, (",
+  "reason": "owned by another change in flight (see the sweep report); left to its owner"
+ },
+ {
+  "rule": "plugin-sync-spawn",
+  "file": "src/engine/v1/server.js",
+  "text": "const printed = spawnSync(process.execPath, cli.version(), { encoding: \"utf8\", timeout: 10",
+  "reason": "the runtime's version, asked once with a 10 s bound when NurelCode starts, before any session streams"
+ },
+ {
+  "rule": "floating-promise",
+  "file": "src/engine/v1/sessions.js",
+  "text": "queueMicrotask(() => { void sample(context) })",
+  "reason": "the function catches every failure inside it, so its promise never rejects"
+ },
+ {
+  "rule": "plugin-sync-spawn",
+  "file": "src/processes.js",
+  "text": "return psIdentity(execFileSync(\"ps\", psArguments(pid),",
+  "reason": "read once a process for its own start time (the lock's mark), bounded at 2 s; every later read is asynchronous"
+ },
+ {
+  "rule": "regexp-escape",
+  "file": "src/plugins/godot/docs.js",
+  "text": "const starts = words.map((word) => new RegExp(",
+  "reason": "each word is split out of the query at every character but a-z, 0-9, @ and _, so none of them can hold a pattern character"
+ }
+]

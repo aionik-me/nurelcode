@@ -1,0 +1,51 @@
+{
+  "glyphs": {
+    "border": "double",
+    "spinner": ["▖", "▘", "▝", "▗"],
+    "bar": ["●", "·"],
+    "spark": "▁▂▃▄▅▆▇█",
+    "line": "═", "dash": "╍", "head": "▶", "back": "◀", "lane": "║", "packet": "●", "ellipsis": "…",
+    "slot": { "busy": "■", "read": "▣", "free": "□" },
+    "logo": "▟▙",
+    "chart": "blocks",
+    "tiers": {
+      "box": {
+        "spinner": ["C", "O"],
+        "slot": {"busy": "■", "read": "●", "free": "□"},
+        "logo": "C··",
+        "chart": "ascii"
+      },
+      "basic": {
+        "border": "••••=|••",
+        "spinner": ["C", "O"],
+        "bar": ["•", "·"],
+        "slot": {"busy": "@", "read": "o", "free": "·"},
+        "logo": "C··",
+        "packet": "•",
+        "line": "=",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "chart": "ascii"
+      },
+      "ascii": {
+        "border": "@@@@=|@@",
+        "spinner": ["C", "O"],
+        "bar": ["o", "."],
+        "slot": {"busy": "@", "read": "o", "free": "."},
+        "logo": "C..",
+        "packet": "o",
+        "line": "=",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "ellipsis": ".",
+        "chart": "ascii"
+      }
+    }
+  },
+  "motion": "full",
+  "finish": "neon"
+}

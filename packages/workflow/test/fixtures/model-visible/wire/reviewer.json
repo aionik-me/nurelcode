@@ -1,0 +1,123 @@
+{
+ "system": [
+  {
+   "section": "agent prompt",
+   "sha256": "24f003caa561164c212feacdc0af25e9ebcb23a2f9a58ac89da85f6025ec7413"
+  }
+ ],
+ "tools": {
+  "glob": {
+   "description": "- Fast file pattern matching tool that works with any codebase size\n- Supports glob patterns like \"**/*.js\" or \"src/**/*.ts\"\n- Returns matching file paths\n- Use this tool when you need to find files by name patterns\n- When you are doing an open-ended search that may require multiple rounds of globbing and grepping, use the Task tool instead\n- You have the capability to call multiple tools in a single response. It is always better to speculatively perform multiple searches as a batch that are potentially useful.\n",
+   "parameters": [
+    "path",
+    "pattern"
+   ]
+  },
+  "grep": {
+   "description": "- Fast content search tool that works with any codebase size\n- Searches file contents using regular expressions\n- Supports full regex syntax (eg. \"log.*Error\", \"function\\s+\\w+\", etc.)\n- Filter files by pattern with the include parameter (eg. \"*.js\", \"*.{ts,tsx}\")\n- Returns file paths and line numbers with matching lines\n- Use this tool when you need to find files containing specific patterns\n- If you need to identify/count the number of matches within files, use the Bash tool with `rg` (ripgrep) directly. Do NOT use `grep`.\n- When you are doing an open-ended search that may require multiple rounds of globbing and grepping, use the Task tool instead\n",
+   "parameters": [
+    "include",
+    "path",
+    "pattern"
+   ]
+  },
+  "read": {
+   "description": "Read a file or directory from the local filesystem. If the path does not exist, an error is returned.\n\nUsage:\n- The filePath parameter should be an absolute path.\n- By default, this tool returns up to 2000 lines from the start of the file.\n- The offset parameter is the line number to start from (1-indexed).\n- To read later sections, call this tool again with a larger offset.\n- Use the grep tool to find specific content in large files or files with long lines.\n- If you are unsure of the correct file path, use the glob tool to look up filenames by glob pattern.\n- Contents are returned with each line prefixed by its line number as `<line>: <content>`. For example, if a file has contents \"foo\\n\", you will receive \"1: foo\\n\". For directories, entries are returned one per line (without line numbers) with a trailing `/` for subdirectories.\n- Any line longer than 2000 characters is truncated.\n- Call this tool in parallel when you know there are multiple files you want to read.\n- Avoid tiny repeated slices (30 line chunks). If you need more context, read a larger window.\n- This tool can read image files and PDFs and return them as file attachments.\n",
+   "parameters": [
+    "filePath",
+    "limit",
+    "offset"
+   ]
+  },
+  "workflow_image_check": {
+   "sha256": "09a3a809dd7c76d0f00577044c93e310943653c4c9fdc5f2ed1f6a00fba459d6",
+   "parameters": [
+    "compare",
+    "expect",
+    "ids"
+   ]
+  },
+  "workflow_image_find": {
+   "sha256": "aa9226c5a6bb4b0475a8846e904c911ae1691552dde4d1108aef40481a8dc09b",
+   "parameters": [
+    "limit",
+    "query"
+   ]
+  },
+  "workflow_image_view": {
+   "sha256": "bf9fd1b97322fb3dba1df786f5f5a1c836c1cbe859d14ffbc1a0ddceb911ec4a",
+   "parameters": [
+    "compare",
+    "crop",
+    "id",
+    "size"
+   ]
+  },
+  "workflow_inbox": {
+   "sha256": "882f80752a14d68b853d016cbeeb837889082da0eb736d4548b62d8d3881a049",
+   "parameters": [
+    "limit"
+   ]
+  },
+  "workflow_lessons": {
+   "sha256": "f01f39b2b0d7471ccb5e3e8d021f8b29bc339f6210c73150240a8bf42d6a8c97",
+   "parameters": [
+    "limit",
+    "query"
+   ]
+  },
+  "workflow_message": {
+   "sha256": "fb22ca904bc3127dcb3f1b7b087a61fc414160ed634683bfb13ecbe5d261cf1c",
+   "parameters": [
+    "body",
+    "cc",
+    "intent",
+    "re",
+    "to",
+    "urgent"
+   ]
+  },
+  "workflow_review_diff": {
+   "sha256": "c56ed44b10644a16afbba32368bb1435510c8495cf5f74f86697f7766f4fd599",
+   "parameters": [
+    "limit",
+    "offset",
+    "path",
+    "question"
+   ]
+  },
+  "workflow_review_verdict": {
+   "sha256": "fa5a58c43f5e8896b66ca076821db3f7535b3173fb008e4e7475a0fa6715842d",
+   "parameters": [
+    "approved",
+    "findings",
+    "issues",
+    "tier",
+    "tier_reason"
+   ]
+  },
+  "workflow_review_view": {
+   "sha256": "6fbadf149782ada41be3a4494c317c6a4ece941e7d88ca801314f2474e9b1bdd",
+   "parameters": [
+    "actions",
+    "expectations",
+    "frames",
+    "fresh",
+    "height",
+    "hide",
+    "interval_ms",
+    "journey_to",
+    "lens",
+    "overlays",
+    "path",
+    "question",
+    "region",
+    "scale",
+    "scenario",
+    "wait_ms",
+    "width"
+   ]
+  }
+ },
+ "chars": 17258
+}

@@ -1,0 +1,38 @@
+/** @jsxImportSource @opentui/solid */
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
+import { Portal } from "@opentui/solid"
+import { wrapCells } from "./cells.js"
+
+// Preview only. Editing the buffer here would let Enter submit a partial and
+// could overwrite the user's typed draft, pasted images or undo history.
+export function TalkTranscript(props) {
+  const editor = props.editor
+  if (editor.isDestroyed || !editor.parent) return
+  const parent = editor.parent
+  const [width, setWidth] = createSignal(editor.width)
+  const [occupied, setOccupied] = createSignal(Boolean(editor.plainText))
+  const resize = () => setWidth(editor.width)
+  editor.on("resize", resize)
+  onCleanup(() => editor.off("resize", resize))
+  onCleanup(props.rt.input.onEditorChange(editor, () => setOccupied(Boolean(editor.plainText))))
+  const rows = createMemo(() => wrapCells(props.text(), width() - 2).slice(-2))
+  // Leave a cell for the cursor. Restore the runtime's own hint only if
+  // it hasn't already replaced ours when the prompt changed modes.
+  createEffect(() => {
+    if (occupied() || editor.isDestroyed) return
+    const previous = editor.placeholder
+    const preview = " " + rows().at(-1)
+    editor.placeholder = preview
+    onCleanup(() => {
+      if (!editor.isDestroyed && editor.placeholder === preview) editor.placeholder = previous
+    })
+  })
+  // Longer captions and speech over an existing draft share the prompt's
+  // layout, immediately above the editable line.
+  const above = () => occupied() ? rows().join("\n") : rows().slice(0, -1).join("\n")
+  return <Show when={above()}>
+    <Portal mount={parent} ref={box => parent.insertBefore(box, editor)}>
+      <text fg={props.rt.colors.textMuted} wrapMode="none" selectable={false}>{above()}</text>
+    </Portal>
+  </Show>
+}

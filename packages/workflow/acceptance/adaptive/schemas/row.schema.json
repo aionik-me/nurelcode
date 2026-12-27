@@ -1,0 +1,264 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "case",
+    "initial",
+    "reasons",
+    "repair_prompt",
+    "same",
+    "alternate"
+  ],
+  "properties": {
+    "case": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._:-]{0,95}$"
+    },
+    "initial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "profile",
+        "prompt",
+        "verdict",
+        "hidden",
+        "tokens",
+        "ms",
+        "claims_done",
+        "status"
+      ],
+      "properties": {
+        "request": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._:-]{0,95}$"
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "prompt": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "critical",
+            "unknown"
+          ]
+        },
+        "hidden": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "critical",
+            "unknown"
+          ]
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "claims_done": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "timeout",
+            "missing",
+            "error"
+          ]
+        }
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "logic",
+          "protocol",
+          "render",
+          "temporal"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 32
+    },
+    "repair_prompt": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      ]
+    },
+    "same": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "profile",
+            "prompt",
+            "verdict",
+            "hidden",
+            "tokens",
+            "ms",
+            "claims_done",
+            "status"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._:-]{0,95}$"
+            },
+            "profile": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "prompt": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail",
+                "critical",
+                "unknown"
+              ]
+            },
+            "hidden": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail",
+                "critical",
+                "unknown"
+              ]
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "claims_done": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "timeout",
+                "missing",
+                "error"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "alternate": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "profile",
+            "prompt",
+            "verdict",
+            "hidden",
+            "tokens",
+            "ms",
+            "claims_done",
+            "status"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._:-]{0,95}$"
+            },
+            "profile": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "prompt": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail",
+                "critical",
+                "unknown"
+              ]
+            },
+            "hidden": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail",
+                "critical",
+                "unknown"
+              ]
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "claims_done": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "timeout",
+                "missing",
+                "error"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,1569 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nurel:connect:v1",
+  "title": "nurel connect v1",
+  "description": "What a harness reads from a nurel gateway (SPEC-v2.md section 8). The root is the connect doc; $defs also define the lease and event payloads.",
+  "$ref": "#/$defs/Connect",
+  "$defs": {
+    "Alias": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "Role": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "description": "Well-known: main, coder, reviewer, vision, image, embed, fast. Others allowed."
+    },
+    "Connect": {
+      "type": "object",
+      "required": [
+        "schema",
+        "rev",
+        "gateway",
+        "user",
+        "endpoints",
+        "models",
+        "roles",
+        "leases",
+        "refresh"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "nurel.connect/v1"
+        },
+        "rev": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Registry rev; also sent as X-Nurel-Rev on every response."
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "gateway": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "base_url"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Stable gateway id; a harness keys its cache on it."
+            },
+            "name": {
+              "type": "string"
+            },
+            "base_url": {
+              "type": "string",
+              "format": "uri",
+              "description": "The only URL a harness uses. No trailing slash."
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "user": {
+          "type": "object",
+          "required": [
+            "name",
+            "scopes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "scopes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "infer",
+                  "lease",
+                  "admin"
+                ]
+              }
+            },
+            "auth": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "scheme": {
+                  "const": "bearer"
+                },
+                "env": {
+                  "type": "string",
+                  "default": "NUREL_API_KEY",
+                  "description": "Suggested variable name for the key."
+                }
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Resource limits from the user's grants; absent = unlimited. The models list already contains only offers the user may use.",
+              "properties": {
+                "max_streams": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max_leases": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "priority": {
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high"
+                  ]
+                }
+              }
+            }
+          },
+          "description": "The person this key belongs to. One key per user, valid from any machine."
+        },
+        "endpoints": {
+          "type": "object",
+          "required": [
+            "openai"
+          ],
+          "additionalProperties": false,
+          "description": "Paths relative to gateway.base_url.",
+          "properties": {
+            "openai": {
+              "type": "string",
+              "examples": [
+                "/v1"
+              ]
+            },
+            "anthropic": {
+              "type": "string",
+              "examples": [
+                ""
+              ],
+              "description": "Base for /v1/messages; empty string = base_url itself."
+            },
+            "connect": {
+              "type": "string",
+              "examples": [
+                "/nurel/v1/connect"
+              ]
+            },
+            "events": {
+              "type": "string",
+              "examples": [
+                "/nurel/v1/events"
+              ]
+            },
+            "leases": {
+              "type": "string",
+              "examples": [
+                "/nurel/v1/leases"
+              ]
+            },
+            "mcp": {
+              "type": "string",
+              "examples": [
+                "/mcp"
+              ]
+            }
+          }
+        },
+        "models": {
+          "type": "array",
+          "description": "Offers this user may use (filtered by grants). Order = gateway preference.",
+          "items": {
+            "$ref": "#/$defs/Model"
+          }
+        },
+        "roles": {
+          "type": "object",
+          "description": "Role -> ordered aliases. The first ready alias is the default for that role.",
+          "propertyNames": {
+            "$ref": "#/$defs/Role"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/Alias"
+            }
+          }
+        },
+        "leases": {
+          "type": "object",
+          "required": [
+            "header",
+            "ttl_s"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "header": {
+              "const": "X-Nurel-Lease"
+            },
+            "agent_header": {
+              "const": "X-Nurel-Agent"
+            },
+            "ttl_s": {
+              "type": "integer",
+              "minimum": 30
+            },
+            "max_per_user": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "refresh": {
+          "type": "object",
+          "required": [
+            "max_age_s"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "etag": {
+              "type": "string"
+            },
+            "max_age_s": {
+              "type": "integer",
+              "minimum": 5
+            }
+          }
+        }
+      }
+    },
+    "Model": {
+      "type": "object",
+      "required": [
+        "alias",
+        "state",
+        "dialects",
+        "caps",
+        "concurrency"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "alias": {
+          "$ref": "#/$defs/Alias",
+          "description": "Send this as `model`."
+        },
+        "display": {
+          "type": "string"
+        },
+        "family": {
+          "type": "string",
+          "description": "Model family, so a harness can pick a different family for review."
+        },
+        "roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Role"
+          }
+        },
+        "state": {
+          "enum": [
+            "ready",
+            "busy",
+            "loading",
+            "standby",
+            "offline"
+          ],
+          "description": "standby = offered but not resident; a request returns 503 + Retry-After until an operator swaps it in."
+        },
+        "dialects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "openai",
+              "anthropic"
+            ]
+          }
+        },
+        "context": {
+          "type": "object",
+          "required": [
+            "window",
+            "max_output"
+          ],
+          "additionalProperties": false,
+          "description": "One request's budget on ONE real backend: input tokens + output tokens <= window, output <= max_output. For an offer these are the values of its largest-window pool member (a realizable placement, never maxima mixed across members). A lease gives the values of the backend it placed. Absent when no backend in the pool reports its context: treat as unknown. max_output equals window where the engine reports no separate output cap: a static ceiling, not a grant (input + output <= window still applies).",
+          "properties": {
+            "window": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Combined input + output tokens per request (llama.cpp per-slot n_ctx, SGLang context_length, Radiance n_ctx)."
+            },
+            "max_output": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Static output ceiling of the backend: no request's output (max_tokens) may exceed it, and every request is still subject to the joint limit input + output <= window, so with a non-empty prompt it cannot all be used. Equals window when the engine reports no separate output cap. An upper bound, not a per-request grant (Sol M3146/M3150 decision 3)."
+            },
+            "default_output": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Output the gateway reserves when a request sends no max_tokens: the offer's operator-set default_output. Absent = unknown (nothing reserved; the engine applies its own default, which engines do not report reliably). The gateway never adds max_tokens to a request."
+            }
+          }
+        },
+        "caps": {
+          "type": "object",
+          "required": [
+            "tools"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "tools": {
+              "type": "boolean"
+            },
+            "vision": {
+              "type": "boolean"
+            },
+            "json_schema": {
+              "type": "boolean"
+            },
+            "embeddings": {
+              "type": "boolean"
+            },
+            "reasoning": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "(connect kit v1.5) The reasoning-effort levels the engine behind this model honours, as the operator recorded them (state/reasoning.json; optionally pinned to the observed engine identity, withdrawn when it changes). Absent = unknown: send no effort. The gateway always sends source, efforts, off and aliases; an object without efforts (the older example shape) states no levels. The gateway never adds, maps or rewrites an effort; it passes the client's on unchanged. On a pool: present only when every member publishes the same object. Every name in efforts or aliases is accepted by the engine; any other name is refused by the engine (an error, not a fallback).",
+              "properties": {
+                "source": {
+                  "enum": [
+                    "config"
+                  ],
+                  "description": "Where the object comes from: config = the operator file, checked against the engine by probing (see SPEC-v2 sec. 8)."
+                },
+                "efforts": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+                  },
+                  "description": "The levels the engine accepts as sent (reasoning_effort), its own names, e.g. none, minimal, low, medium, high, xhigh, max."
+                },
+                "off": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+                  },
+                  "description": "The levels of efforts that turn thinking off. Empty: none does."
+                },
+                "aliases": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+                  },
+                  "description": "Further names the engine accepts, each -> the level of efforts it becomes (e.g. high -> xhigh). Empty: none."
+                },
+                "defaultEffort": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                  "description": "The level the engine applies when the request sends none (a level of efforts). Absent = unknown."
+                },
+                "thinkingBudget": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "The engine's thinking-token budget. Absent = unknown.",
+                  "properties": {
+                    "default": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Thinking tokens the engine allows a request that sets no budget."
+                    },
+                    "perRequest": {
+                      "type": "string",
+                      "pattern": "^[a-z_][a-z0-9_]{0,63}$",
+                      "description": "The request field that sets a per-request thinking budget (e.g. thinking_token_budget)."
+                    }
+                  }
+                },
+                "default": {
+                  "type": "boolean"
+                },
+                "preserved": {
+                  "type": "boolean",
+                  "description": "Prior reasoning is kept in the prompt by the server template."
+                }
+              }
+            }
+          }
+        },
+        "concurrency": {
+          "type": "object",
+          "required": [
+            "streams"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "streams": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Total parallel requests the pool admits without queueing."
+            },
+            "affinity": {
+              "enum": [
+                "slot",
+                "backend",
+                "none"
+              ],
+              "description": "Best affinity a lease can get: slot only on engines with addressable slots (llama.cpp family); backend for SGLang/Radiance/Ollama; none when the pool has no stable placement."
+            }
+          }
+        },
+        "perf": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Measured hints, may be absent.",
+          "properties": {
+            "decode_tps": {
+              "type": "number",
+              "minimum": 0
+            },
+            "prefill_tps": {
+              "type": "number",
+              "minimum": 0
+            },
+            "measured_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "sampling": {
+          "type": "object",
+          "description": "Recommended request defaults (temperature, top_p, ...). The gateway does not inject them."
+        },
+        "thinking": {
+          "type": "object",
+          "description": "Only in the thinking view (GET /nurel/v1/connect?view=thinking, kit v1.3); the default view is unchanged. Thinking continuity on this offer: what a request without X-Nurel-Thinking gets (default_mode, defaults) and what a request may ask for (modes, scopes, loops), always within ceilings. Absent: the offer has no thinking policy (off). Contract: HARNESS-INTEGRATION.md (thinking). Fold offers (fold-live kit v1.3i, connect-kit/THINKING.md): default_mode and defaults describe a request that sends X-Nurel-Thinking: v=2 and no mode; a request without the header gets the same relay under its v1 presentation (X-Nurel-Thinking: fold). The view gives defaults and ceilings, not a per-reply promise: each reply's X-Nurel-Thinking / X-Nurel-Thinking-Contract head says what ran, and a reply without that head was not supervised.",
+          "required": [
+            "v",
+            "header",
+            "default_mode",
+            "modes",
+            "ceilings",
+            "defaults"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "v": {
+              "type": "integer",
+              "minimum": 2,
+              "description": "Version of the thinking report (usage.nurel_thinking.v, the nurel-thinking SSE comments)."
+            },
+            "header": {
+              "const": "X-Nurel-Thinking",
+              "description": "Request header that selects the mode and knobs: mode=extend; budget=262144; folds=4; loop=tolerant; scope=answer; wall=3600."
+            },
+            "contract_header": {
+              "const": "X-Nurel-Thinking-Contract",
+              "description": "Response header: the mode and limits the response actually runs under."
+            },
+            "default_mode": {
+              "enum": [
+                "off",
+                "observe",
+                "guard",
+                "extend"
+              ],
+              "description": "Mode of a request that sends no X-Nurel-Thinking header (lease, project and user layers aside). On a fold offer: the mode of a request that sends X-Nurel-Thinking: v=2 and no mode (the v2 presentation); with no header at all the same relay answers under its v1 presentation (X-Nurel-Thinking: fold), which is not a v2 mode."
+            },
+            "modes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "off",
+                  "observe",
+                  "guard",
+                  "extend"
+                ]
+              },
+              "description": "Modes a request may select; extend appears only where its live gates passed."
+            },
+            "scopes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "all",
+                  "answer"
+                ]
+              },
+              "description": "max_tokens_scope: all = max_tokens bounds all work; answer = max_tokens bounds the answer, budget the thinking."
+            },
+            "loops": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "tolerant",
+                  "strict"
+                ]
+              }
+            },
+            "ceilings": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "budget": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Thinking tokens: a ceiling, not an amount a reply is guaranteed (the slot room can end thinking first)."
+                },
+                "folds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "wall": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Seconds of thinking from the start of the reply; the answer or conclusion request after it is not inside it."
+                },
+                "answer": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "description": "Operator ceilings: larger requested values are clamped (and noted). Ceilings, not promises: the reply's context room, the wall or a loop close can end thinking first, and folds is what a reply may use at most (a fold offer's reply past its fold profile's prompt bound runs with folds=0). An explicit 0 is a value (no folds), not an absent one."
+            },
+            "defaults": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "budget": {
+                  "description": "Thinking tokens a request runs with when it names no budget=: the offer's default, at most ceilings.budget (equal to it unless the operator sets a default; Sol M3146/M3150 decision 2). A request may ask more, up to the ceiling; the reply's contract says the budget that ran.",
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "folds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "wall": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "enum": [
+                    "all",
+                    "answer"
+                  ]
+                },
+                "loop": {
+                  "enum": [
+                    "tolerant",
+                    "strict"
+                  ]
+                },
+                "answer": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "description": "Phase 2b.1: the answer tokens a request gets without `answer=` (null: its max_tokens decides)."
+                },
+                "sustain": {
+                  "enum": [
+                    "on",
+                    "off"
+                  ],
+                  "description": "Phase 2c: sustain without `sustain=` (extend only)."
+                },
+                "recall": {
+                  "enum": [
+                    "on",
+                    "off"
+                  ],
+                  "description": "Phase 2c: recall without `recall=` (extend only)."
+                }
+              }
+            },
+            "memory": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "head_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pins_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tail_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "segment_tokens": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "pin": {
+                  "type": "string"
+                },
+                "version": {
+                  "enum": [
+                    1,
+                    2
+                  ],
+                  "description": "Phase 2b: 2 = result ledger, reference-aware elision and the low-gain guard; 1 = the phase 2 memory."
+                },
+                "min_gain": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.9,
+                  "description": "v2 low-gain guard: a fold that would elide less than this share of its text elides nothing."
+                },
+                "checkpoint": {
+                  "enum": [
+                    "off",
+                    "model"
+                  ],
+                  "description": "model: one short model turn at each fold lists results as PIN lines (charged)."
+                },
+                "hint": {
+                  "type": "boolean",
+                  "description": "Extend requests carry a one-line hint to write key results as PIN lines (charged to injected_tokens_ub)."
+                },
+                "strip_answer_pins": {
+                  "type": "boolean",
+                  "description": "Phase 2b.1: exact `PIN:` / `PIN-REF:` lines are removed from extend answers (reported as usage.nurel_thinking.answer_pins_stripped)."
+                },
+                "small_segments": {
+                  "type": "boolean",
+                  "description": "Phase 2b.1: true = the operator opted into segments below the 64k minimum fold (small_segments); false = segment_tokens is at least 65536."
+                },
+                "tail_share": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 0.5,
+                  "description": "Phase 2c: the verbatim tail's share of a fold's view (0.25)."
+                },
+                "scale": {
+                  "enum": [
+                    "fixed",
+                    "segment"
+                  ],
+                  "description": "Phase 2c: segment = head, pins and recall sizes grow with the segment (S/1024, S/64, S/64): folds at a max-context round."
+                },
+                "cap_share": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0.1,
+                  "maximum": 0.9,
+                  "description": "The hard cap on what a fold carries (the continuation's exact prompt tokens less the request's: head, pins, recall, tail, a cue) as a share of the segment; over it the memory is composed again at the measured characters per token and the ledger's pins are cut oldest first (usage.nurel_thinking.fold_overflows). Default 0.35 with scale segment; null = no cap (scale fixed unless set)."
+                }
+              },
+              "description": "Extend only: what a fold keeps verbatim (opening, pinned, result and referenced lines, latest tail); segment_tokens = an earlier fold point than the physical window, null = physical only."
+            },
+            "report": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "usage": {
+                  "type": "string"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "progress_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "proposal_default_effort": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "enum": [
+                    "none",
+                    "minimal",
+                    "low",
+                    "medium",
+                    "high",
+                    "xhigh",
+                    "max"
+                  ]
+                },
+                "status": {
+                  "const": "proposal"
+                }
+              },
+              "description": "PROPOSAL, not part of the contract yet: the offer's default reasoning effort. The field name awaits the user's decision; do not depend on it."
+            },
+            "marathon": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Phase 2b, extend only: the offer's operator-only marathon profile. A request selects it with profile=marathon, or by asking more budget, folds or wall than the normal ceilings; its knobs are clamped to these ceilings; scope is answer; one marathon runs per offer at a time (else 429 marathon_busy).",
+              "required": [
+                "ceilings"
+              ],
+              "properties": {
+                "ceilings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "budget": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "folds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "wall": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "answer": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "segment_tokens": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "memory": {
+                  "type": "object"
+                },
+                "progress_s": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "concurrency": {
+                  "const": 1
+                },
+                "natural_cap": {
+                  "type": "boolean",
+                  "description": "llama.cpp and Radiance (natural-length engines): true = each segment's grant is capped so its view ends at segment_tokens (the natural length stop is the fold point; a cut answer goes on in an answer continuation, a cut tool call is regenerated); false = full-room segments, folds only near the physical window."
+                },
+                "header": {
+                  "type": "string"
+                },
+                "small_segments": {
+                  "type": "boolean",
+                  "description": "Phase 2b.1: true = the operator opted into segments below the 64k minimum fold (small_segments); false = segment_tokens is at least 65536."
+                }
+              }
+            },
+            "segment": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Phase 2c, extend only: the per-request fold view (`segment=<tokens>` or `segment=max` in X-Nurel-Thinking). min: the floor (65536 unless the offer opted into small_segments); max: segment=max, a live-context fold point: fold_at = fold_at_frac (extend.rounds.fold_at_frac, default 0.9) of the slot, which is within the engine's KV pool; every thinking grant ends there less the answer reserve, and max is that point less the answer ceiling and 4096 (null: the slot is unknown or holds no segment of the minimum size beside the answer ceiling, and then there are no rounds either); default: the offer's segment_tokens.",
+              "properties": {
+                "min": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "default": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "fold_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "description": "segment=max: the live-context fold point (prompt + generated tokens), floor(fold_at_frac x slot); null when max is."
+                },
+                "fold_at_frac": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 1,
+                  "description": "The share of the slot segment=max folds at (per offer: extend.rounds.fold_at_frac, default 0.9)."
+                }
+              }
+            },
+            "sustain": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Phase 2c, extend only: `sustain=on` keeps one continuous chain: an early close of the reasoning is cut before any of its answer is sent and the same reasoning goes on after a cue that re-opens the chain's own unresolved item; the close is final at the budget, the wall, the progress stop or a limit (HARNESS-INTEGRATION.md 12).",
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "why": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default": {
+                  "enum": [
+                    "on",
+                    "off"
+                  ]
+                },
+                "cut": {
+                  "enum": [
+                    "abort",
+                    "stop",
+                    "drain"
+                  ],
+                  "description": "How a sustained close is cut: abort (SGLang, the owned rid), stop (the gate-qualified stop strings end the request at the close), drain (the answer start is read to its end and discarded; its tokens are charged). A request that offers tools is always drained: a tool call after the first answer text ends the sustain and goes out with that text, exactly once."
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "marathon_max": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "min_grant": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "low_segments": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "note": {
+                  "type": "boolean",
+                  "description": "A provenance line leads each cue (default false, as sweep)."
+                },
+                "cues": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "header": {
+                  "type": "string"
+                },
+                "min_tokens": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "description": "EOS held back for this many tokens on every continuation after a cue (the engine's min_tokens field, qualified by the SUSTAIN-MIN gate; the think closer still closes; a final close inside that window is answered by one answer request without it). Null: off or not qualified on this engine; never with tools offered (HARNESS-INTEGRATION.md 12)."
+                },
+                "long_cycle": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The live long-cycle check: a request whose last `window` units hold <= `distinct` distinct ones is cut and the chain goes on after a cue (SGLang; elsewhere it is seen and counted as a loop). Null: off (extend.loop.long_window 0).",
+                  "properties": {
+                    "window": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "distinct": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            },
+            "recall": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Phase 2c, extend only: `recall=on` brings earlier elided reasoning back at folds (and rereads at sustains), queried by the chain's unresolved items and the memory's open dependencies.",
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "default": {
+                  "enum": [
+                    "on",
+                    "off"
+                  ]
+                },
+                "spans": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "archive_chars": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "query": {
+                  "enum": [
+                    "items+deps",
+                    "items+tail"
+                  ]
+                }
+              }
+            },
+            "rounds": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Phase 2c, extend only: `rounds=N` = N rounds of a segment (segment=max by default): budget N x segment, folds N - 1, the wall sized from the measured decode rate. Ceilings per model.",
+              "properties": {
+                "max": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "segment_max": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "budget_max": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "wall_max": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "carried_est": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tok_s": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "description": "The decode rate the wall is sized from: measured at the fold depth (a live context near fold_at), where it is lowest (MiMo's speculative decode falls from ~110 to 32-40 tok/s past ~300k)."
+                },
+                "header": {
+                  "type": "string"
+                },
+                "fold_at_frac": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 1
+                },
+                "fold_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "features": {
+          "type": "object",
+          "description": "Only in the features view (GET /nurel/v1/connect?view=features, kit v1.4; with the thinking view: ?view=thinking,features); the default view is unchanged. Per-offer capabilities from live sources of truth. A feature is published only when its source says so now: absent (missing, stale or unbound source) means unknown, never no. Fields are only added within a v; ignore unknown keys and unknown features. A pool carries a feature only when every member that can serve now publishes it identically. Configuration availability is not per-reply application: a reply's own head (and, later, per_reply) says what happened to it.",
+          "required": [
+            "v"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "v": {
+              "const": 1
+            },
+            "history": {
+              "$ref": "#/$defs/FeatureHistory"
+            },
+            "tool_stream": {
+              "$ref": "#/$defs/FeatureToolStream"
+            },
+            "engine_progress": {
+              "$ref": "#/$defs/FeatureEngineProgress"
+            },
+            "cancel": {
+              "$ref": "#/$defs/FeatureCancel"
+            },
+            "advice": {
+              "$ref": "#/$defs/FeatureAdvice"
+            }
+          }
+        }
+      }
+    },
+    "FeatureHistory": {
+      "type": "object",
+      "description": "The gateway folds older history in the request body (hfold) on this offer: source config (state/history.json, mode fold; matched-off is not published). available: the entry's binding pins match the files the counter reads now; false (with reason) means every request is sent unchanged. Above trigger_tokens (the request's exact rendered count) a request MAY be folded: older reasoning dropped, long old tool results shortened, superseded write contents replaced; messages, user content and the system prompt are never removed or changed. It is not applied to every reply (min_saving, the slot fit, declines), and no reply says yet whether it was (per_reply null): never disable local compaction or watchdogs on this alone.",
+      "required": [
+        "v",
+        "source",
+        "mode",
+        "available"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "source": {
+          "enum": [
+            "config",
+            "router",
+            "engine_record",
+            "engine_report",
+            "observed",
+            "operator"
+          ],
+          "description": "Where the value comes from: config (a router state file the request path reads), router (this router build's own code), engine_record / engine_report (engine truth bound to the running process; phase B), observed (seen on this engine process's live traffic), operator (advice only)."
+        },
+        "mode": {
+          "const": "fold"
+        },
+        "engine": {
+          "type": "string",
+          "description": "The fold algorithm version, e.g. hfold-2.3."
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why available is false, e.g. binding mismatch: template."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The request paths it applies to (/v1/chat/completions); other paths are never transformed."
+        },
+        "trigger_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A request is considered for folding only when its exact prompt count exceeds this."
+        },
+        "grain_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Nominal epoch-grain parameter, converted through cpt to hfold's canonical history-size measure. Within an eligible append-only tool loop, the selected old span and its reduction remain fixed between epoch moves. Rendered-prefix equality and native prefix-cache hits depend on the request, the template and the engine's cache: not guaranteed. Keep sending full history."
+        },
+        "min_saving": {
+          "type": "number",
+          "description": "The folded span must be at least this fraction smaller, else the request is sent unchanged."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reserve": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reduces": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "keeps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Content the counter reads: text and inline image data URLs; anything else declines (the request is sent unchanged)."
+        },
+        "per_reply": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The reply header that will say whether a reply was folded; null: none exists yet."
+        }
+      }
+    },
+    "FeatureToolStream": {
+      "type": "object",
+      "description": "Tool-call argument values stream while they are generated (phase B: needs engine truth bound to the running process). Not published by this gateway build.",
+      "required": [
+        "v",
+        "source"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "source": {
+          "enum": [
+            "config",
+            "router",
+            "engine_record",
+            "engine_report",
+            "observed",
+            "operator"
+          ],
+          "description": "Where the value comes from: config (a router state file the request path reads), router (this router build's own code), engine_record / engine_report (engine truth bound to the running process; phase B), observed (seen on this engine process's live traffic), operator (advice only)."
+        }
+      }
+    },
+    "FeatureEngineProgress": {
+      "type": "object",
+      "description": "The engine's completion-token progress while a parser holds output (X-Nurel-Tokens: v=1). Generation liveness only: never useful work, output, a total or settled usage; absence of events means nothing. Phase B: not published by this gateway build.",
+      "required": [
+        "v",
+        "source"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "source": {
+          "enum": [
+            "config",
+            "router",
+            "engine_record",
+            "engine_report",
+            "observed",
+            "operator"
+          ],
+          "description": "Where the value comes from: config (a router state file the request path reads), router (this router build's own code), engine_record / engine_report (engine truth bound to the running process; phase B), observed (seen on this engine process's live traffic), operator (advice only)."
+        }
+      }
+    },
+    "FeatureCancel": {
+      "type": "object",
+      "description": "What a client disconnect makes the gateway do (source router: this build's code). It promises no per-request physical release of engine work: whether the engine stopped is engine truth (a later engine member).",
+      "required": [
+        "v",
+        "source"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "source": {
+          "enum": [
+            "config",
+            "router",
+            "engine_record",
+            "engine_report",
+            "observed",
+            "operator"
+          ],
+          "description": "Where the value comes from: config (a router state file the request path reads), router (this router build's own code), engine_record / engine_report (engine truth bound to the running process; phase B), observed (seen on this engine process's live traffic), operator (advice only)."
+        },
+        "queued": {
+          "type": "string",
+          "description": "dropped: a request still waiting is never dispatched (499 client_disconnect_queued)."
+        },
+        "streaming": {
+          "type": "string",
+          "description": "upstream_shutdown_attempted: once dispatched, the gateway attempts a shutdown of the upstream connection; an attempt, not a verified close."
+        },
+        "owned_abort": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lanes (fold, guard) in which, on a reply whose request id the gateway owns, it also attempts the engine's abort of that id once its dispatch is known (SGLang offers only). Attempted; the outcome is not reported."
+        },
+        "engine": {
+          "type": "object",
+          "description": "Phase B: the engine's own cancel behaviour, from an engine source."
+        }
+      }
+    },
+    "FeatureAdvice": {
+      "type": "object",
+      "description": "Operator advice (never a cap, never enforced). Not published by this gateway build.",
+      "required": [
+        "v",
+        "source"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "source": {
+          "enum": [
+            "config",
+            "router",
+            "engine_record",
+            "engine_report",
+            "observed",
+            "operator"
+          ],
+          "description": "Where the value comes from: config (a router state file the request path reads), router (this router build's own code), engine_record / engine_report (engine truth bound to the running process; phase B), observed (seen on this engine process's live traffic), operator (advice only)."
+        }
+      }
+    },
+    "LeaseRequest": {
+      "type": "object",
+      "required": [
+        "agent",
+        "model"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Harness-unique agent id, e.g. session-uuid/coder-2."
+        },
+        "model": {
+          "type": "string",
+          "description": "An alias, or @role (e.g. @coder) to let the gateway choose."
+        },
+        "mode": {
+          "enum": [
+            "exclusive",
+            "shared"
+          ],
+          "default": "exclusive"
+        },
+        "group": {
+          "type": "string",
+          "description": "Shared leases with the same group take turns on one slot (coders of one team)."
+        },
+        "need": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "context": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Input + output tokens the session expects to reach."
+            },
+            "caps": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "tools",
+                  "vision",
+                  "json_schema"
+                ]
+              }
+            },
+            "avoid_family": {
+              "type": "string"
+            }
+          }
+        },
+        "resume": {
+          "type": "string",
+          "description": "Previous lease id: keep that placement if still possible."
+        }
+      }
+    },
+    "Lease": {
+      "type": "object",
+      "required": [
+        "id",
+        "agent",
+        "model",
+        "affinity",
+        "expires_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "model": {
+          "$ref": "#/$defs/Alias",
+          "description": "The pool or alias the lease was placed on. Requests with the lease may name it (pinned) or the @role the lease was taken for: a request naming @role follows that role's current choice and re-places the lease when the role switches (X-Nurel-Lease-State: moved)."
+        },
+        "mode": {
+          "enum": [
+            "exclusive",
+            "shared"
+          ]
+        },
+        "affinity": {
+          "enum": [
+            "slot",
+            "backend",
+            "none"
+          ],
+          "description": "What the gateway could actually give (may be weaker than asked)."
+        },
+        "placement": {
+          "type": "string",
+          "description": "Opaque placement token for logs. Not a URL, not parseable."
+        },
+        "moved": {
+          "type": "boolean",
+          "description": "true when resume could not keep the previous placement (prompt cache is cold)."
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "context": {
+          "type": "object",
+          "required": [
+            "window",
+            "max_output"
+          ],
+          "additionalProperties": false,
+          "description": "Exact budget on the placed backend: input + output <= window and output <= max_output (a static ceiling). Absent when the placed backend does not report its context.",
+          "properties": {
+            "window": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Combined input + output tokens per request (llama.cpp per-slot n_ctx, SGLang context_length, Radiance n_ctx)."
+            },
+            "max_output": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Static output ceiling of the backend: no request's output (max_tokens) may exceed it, and every request is still subject to the joint limit input + output <= window, so with a non-empty prompt it cannot all be used. Equals window when the engine reports no separate output cap. An upper bound, not a per-request grant (Sol M3146/M3150 decision 3)."
+            },
+            "default_output": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Output the gateway reserves when a request sends no max_tokens: the offer's operator-set default_output. Absent = unknown (nothing reserved; the engine applies its own default, which engines do not report reliably). The gateway never adds max_tokens to a request."
+            }
+          }
+        }
+      }
+    },
+    "Event": {
+      "type": "object",
+      "required": [
+        "type",
+        "rev"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "connect.changed",
+            "lease.moved",
+            "lease.expired",
+            "lease.deleted",
+            "role.changed"
+          ]
+        },
+        "rev": {
+          "type": "integer"
+        },
+        "lease": {
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "state",
+            "resync",
+            "choice",
+            "availability"
+          ],
+          "description": "connect.changed: state | resync. role.changed: choice (the person's or operator's binding changed) | availability (a model went down or came back)."
+        },
+        "agent": {
+          "type": "string"
+        },
+        "affinity": {
+          "enum": [
+            "slot",
+            "backend"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "role.changed: the alias/pool @role used before (null: nothing could serve)."
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "role.changed: the alias/pool @role uses now (null: nothing can serve)."
+        },
+        "context": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "role.changed: the budget a request on this role gets now: {window, max_output, default_output?}; sent when the target or its budget changes. null only when the role has no target (to: null) or the target reports no window.",
+          "required": [
+            "window",
+            "max_output"
+          ],
+          "properties": {
+            "window": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_output": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "default_output": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "description": "One SSE event; the SSE event name equals type. connect.changed: re-read /nurel/v1/connect (reason state | resync). lease.* and role.changed: only to that user (deleted, expired, moved: placement changed, cold prompt cache)."
+    },
+    "Error": {
+      "type": "object",
+      "required": [
+        "error"
+      ],
+      "description": "Gateway-generated error, OpenAI-shaped on /v1/* (except /v1/messages) and /nurel/v1/*; on /v1/messages the Anthropic shape {\"type\":\"error\",\"error\":{type,message,code}}. Retry hints are the Retry-After header (seconds); X-Nurel-Rev carries the registry rev. Errors from the engine itself (after the request was sent) pass through unchanged. Messages never contain backend URLs or addresses.",
+      "properties": {
+        "type": {
+          "const": "error",
+          "description": "Anthropic shape only."
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "message",
+            "type",
+            "code"
+          ],
+          "properties": {
+            "message": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "description": "OpenAI/Anthropic error class, e.g. invalid_request_error, authentication_error, permission_error, not_found_error, server_error, api_error."
+            },
+            "code": {
+              "type": "string",
+              "description": "Gateway code: what to do next. 401 unauthorized; 403 forbidden; 404 model_not_found (re-read connect); 400 invalid_request | capability | context_length_exceeded (the engine's own count of this prompt plus the required output exceeds the window of every entry that could take it: shorten or compact it, or lower min_tokens; never retry as sent) | bad_request; 409 lease_invalid (take a new lease); 429 lease_limit; 503 + Retry-After: queue_timeout, queue_capacity, slots_leased, fenced, loading, not_ready, not_resident, not_loaded, unreachable, health_stale, suspended, generation, pool_empty; 502 upstream_error (request was sent; never retried by the gateway)."
+            }
+          }
+        },
+        "resident": {
+          "type": "object",
+          "description": "On not_resident: which aliases are loaded instead.",
+          "properties": {
+            "aliases": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "role": {
+          "type": "object",
+          "description": "On an @role request refused because a model that is up (an entry, or a member of a pool entry) lacks a capability the request needs (tools, vision) or, by its engine's own count, is too small for this prompt (code context_length_exceeded): the role, the request's needed capabilities and every role entry the key can see, in chain order, with its own refusal code (capability = up but lacking) and, for an entry no single model of which has every needed capability, lacks. Status and code are those of the first compatible unavailable entry, else 400 context_length_exceeded when an entry was too small, else 400 capability.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "needs": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "tools",
+                  "vision"
+                ]
+              }
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "alias",
+                  "code"
+                ],
+                "properties": {
+                  "alias": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "lacks": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "tools",
+                        "vision"
+                      ]
+                    }
+                  },
+                  "window": {
+                    "type": "integer",
+                    "description": "An entry that is up but too small for this prompt by its engine's own count: its window (input + output tokens)."
+                  },
+                  "prompt_tokens": {
+                    "type": "integer",
+                    "description": "That engine's own count of this exact prompt (with window and exact)."
+                  },
+                  "exact": {
+                    "const": true,
+                    "description": "prompt_tokens is the serving engine's count, never an estimate."
+                  }
+                }
+              }
+            },
+            "required_output": {
+              "type": "integer",
+              "description": "When an entry was too small by count: the output tokens the request requires, max(1, min_tokens); prompt_tokens + required_output > window."
+            }
+          }
+        }
+      }
+    }
+  }
+}

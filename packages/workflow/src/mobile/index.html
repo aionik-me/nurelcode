@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-finish="<!--finish-->">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>NurelCode</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="client.js"></script>
+</head>
+<body>
+<header>
+  <div class="identity"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5l12 14h6V5M9 19v-5M15 5v5"/></svg>NurelCode</div><div id="project"></div></div>
+  <output id="link">Connecting</output>
+  <button id="lock" aria-label="Disconnect browser" title="Disconnect browser" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></button>
+</header>
+<main>
+  <form id="pair" hidden>
+    <div class="art" aria-hidden="true"><!--main--></div>
+    <div id="verify" hidden><h1>Verify your phone</h1><strong id="number"></strong></div>
+    <div id="manual">
+    <h1>Pair your browser</h1>
+    <p>Scan the QR in <code>/phone</code> or enter your one-time code from NurelCode to control Main.</p>
+    <label for="code">Pairing code</label>
+    <input id="code" type="password" required autocomplete="one-time-code" placeholder="Paste code" maxlength="64">
+    <button class="primary">Connect to project →</button>
+    </div>
+    <p id="problem" role="alert"></p>
+  </form>
+  <div id="app" hidden>
+    <div class="context">
+      <strong id="label">Conversations</strong>
+      <div id="switcher"><button id="browse" aria-label="Search conversations" aria-controls="library" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button><select id="sessions" aria-label="Main session"></select><button id="new" aria-label="New chat" title="New chat">＋</button></div>
+    </div>
+    <div id="notice" role="status" hidden></div>
+    <div id="stale" hidden><p>This chat is unavailable. Copy any draft you want to keep before choosing another session.</p><button id="discard">Choose another chat</button></div>
+    <div id="uncertain" hidden><p>Delivery uncertain. Check your chats before sending again.</p><button id="resolve">I checked</button></div>
+    <aside id="library" aria-label="Conversations" hidden>
+      <button id="start" class="primary">＋ New chat</button>
+      <input id="find" type="search" placeholder="Find a chat" aria-label="Find a chat">
+      <div id="recent"></div>
+    </aside>
+    <section id="mission" hidden>
+      <h1>Mission control</h1>
+      <div id="board"></div>
+      <button id="direct" class="primary">Message Main →</button>
+    </section>
+    <section id="chat" hidden>
+      <details id="turn">
+        <summary id="pulse"><b>Main</b><span id="activity" role="status"></span><small id="metrics"></small></summary>
+        <div id="steps"></div>
+      </details>
+      <small id="earlier" hidden>Showing recent messages · Full history in the terminal</small>
+      <div id="messages" role="log" tabindex="0" aria-label="Conversation"></div>
+      <div class="compose-tools">
+        <button id="latest" hidden>Latest ↓</button>
+        <div id="voice" hidden>
+          <div id="voice-note" role="status" aria-live="polite" hidden></div>
+          <div class="voice-actions" role="group" aria-label="Voice controls">
+            <button type="button" id="dictate"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/></svg><span id="dictate-label">Dictate</span></button>
+            <button type="button" id="read-replies" aria-pressed="false" title="Hear a brief summary of each new answer from Main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></svg>Speak summary</button>
+            <button type="button" id="play-reply" hidden>Play reply</button>
+            <button type="button" id="skip-reply" hidden>Skip reply</button>
+            <button type="button" id="voice-stop" hidden>Stop</button>
+          </div>
+        </div>
+        <form id="composer">
+          <textarea rows="1" id="draft" maxlength="12000" aria-label="Message Main" placeholder="Message Main…" required></textarea>
+          <button type="button" id="live-conversation" hidden title="Automatically send spoken turns to Main and hear replies" aria-label="Talk to Main · Live conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 016 0v6a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3m-3 0h6"/></svg></button>
+          <button id="send" class="primary" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+        </form>
+      </div>
+    </section>
+    <section id="gallery" hidden>
+      <h1>Gallery <span id="count"></span></h1>
+      <div id="filters"><input id="search" type="search" placeholder="Find a creation…" aria-label="Search gallery"><select id="kind" aria-label="Media type"><option value="">All media</option><option value="video">Videos</option><option value="image">Images</option><option value="render">Renders</option><option value="app">Screens</option><option value="godot">Games</option></select></div>
+      <div class="actions"><button id="findings" aria-pressed="false" hidden>Needs attention</button><button id="all-shots" hidden aria-pressed="false">Show all captures</button></div>
+      <div id="grid"></div><button id="more" hidden>Show more</button>
+      <button id="arrivals" class="primary" hidden>↑ New captures</button>
+    </section>
+    <nav aria-label="Project">
+      <button data-tab="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9l-6 4v-4H3V5a1 1 0 0 1 1-1ZM8 9h8M8 13h4"/></svg>Chat</button>
+      <button data-tab="mission"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v9H3zM14 4h7v5h-7zM3 17h7v3H3zM14 13h7v7h-7z"/></svg>Mission</button>
+      <button data-tab="gallery"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="9" r="1.25"/></svg>Gallery</button>
+    </nav>
+  </div>
+</main>
+<dialog id="detail" aria-label="Capture preview"><div class="bar"><button id="previous" aria-label="Previous item">←</button><button id="next" aria-label="Next item">→</button><button id="compare" aria-pressed="false" hidden>Compare</button><button id="close" aria-label="Close preview">×</button></div><div id="preview"></div></dialog>
+</body>
+</html>

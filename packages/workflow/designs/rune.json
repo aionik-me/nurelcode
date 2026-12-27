@@ -1,0 +1,63 @@
+{
+  "glyphs": {
+    "border": "╱╲╲╱─│├┤",
+    "spinner": ["○", "◎", "●", "◎"],
+    "bar": ["▰", "▱"],
+    "spark": "▁▂▃▄▅▆▇█",
+    "line": "─",
+    "dash": "╌",
+    "head": "▶",
+    "back": "◀",
+    "lane": "│",
+    "packet": "◆",
+    "ellipsis": "…",
+    "slot": {"busy": "◆", "read": "◈", "free": "◇"},
+    "logo": "╱◉╲",
+    "chart": "braille",
+    "banner": ["◈", "◈"],
+    "tiers": {
+      "box": {
+        "spinner": ["╱", "│", "╲", "─"],
+        "bar": ["■", "□"],
+        "slot": {"busy": "◊", "read": "●", "free": "○"},
+        "logo": "╱●╲",
+        "packet": "◊",
+        "banner": ["◊", "◊"],
+        "chart": "ascii"
+      },
+      "basic": {
+        "border": "/\\\\/-|++",
+        "banner": ["+", "+"],
+        "spinner": ["+", "×", "+", "×"],
+        "bar": ["#", "-"],
+        "slot": {"busy": "×", "read": "+", "free": "·"},
+        "logo": "/×\\",
+        "packet": "×",
+        "line": "-",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "chart": "ascii"
+      },
+      "ascii": {
+        "border": "/\\\\/-|++",
+        "banner": ["+", "+"],
+        "spinner": ["+", "x", "+", "x"],
+        "bar": ["#", "-"],
+        "slot": {"busy": "x", "read": "+", "free": "."},
+        "logo": "/x\\",
+        "packet": "x",
+        "line": "-",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "ellipsis": ".",
+        "chart": "ascii"
+      }
+    }
+  },
+  "motion": "full",
+  "finish": "stone"
+}

@@ -1,0 +1,256 @@
+{
+  "protocol": "nurel.adaptive/v1",
+  "mode": "shadow",
+  "job": {
+    "run_id": "fixture-001",
+    "scope": {
+      "gateway": "demo",
+      "user": "tester",
+      "partition": "demo-account",
+      "project": "scene",
+      "origin": "4d60935329041e3d1b4fe23e4176dd769a0bedf3788f0c853b1da9ca5cf149a5",
+      "epoch": "take-1",
+      "timeline_revision": 4,
+      "subject": "rider",
+      "lifetime": "generation-6",
+      "shot": "shot-a"
+    },
+    "task_digest": "b9ce06a01002b74d199af6ebe3f5fb94ceba07ec633822e44fec47b29b9edb7d",
+    "prompt_digest": "d5c35dc42880af8ea51f2aed62e8aa32127127a3354052e17726ff172b2e38a5",
+    "tools_digest": "2c376c48818d1e9d791523400a030abfb2024b38a9815f2cb4460beafaea46e3",
+    "checks_digest": "68f05093bc600659c0aecd265fad80c71a658cc857e91cdfeeee782eb670c200",
+    "checks": [
+      "behavior",
+      "preservation"
+    ],
+    "lane": "code",
+    "dialect": "openai",
+    "start": "verify",
+    "event": "evt-37",
+    "start_us": 0,
+    "end_us": 0,
+    "max_step_us": 500000,
+    "anchors_us": [],
+    "encoder_manifest": "299747e01d5a006c7b4a7e7f01433c6ef62ecffc33d30251b161a34d6ab55bdc",
+    "budget": {
+      "calls": 2,
+      "tokens": 52000,
+      "observations": 4,
+      "duration_ms": 180000
+    },
+    "history_images": 0,
+    "history_image_tokens": 0
+  },
+  "current": {
+    "gateway": "demo",
+    "user": "tester",
+    "partition": "demo-account",
+    "project": "scene",
+    "origin": "4d60935329041e3d1b4fe23e4176dd769a0bedf3788f0c853b1da9ca5cf149a5",
+    "epoch": "take-1",
+    "timeline_revision": 4,
+    "subject": "rider",
+    "lifetime": "generation-6",
+    "shot": "shot-a"
+  },
+  "policy": {
+    "version": "prototype-1",
+    "primary": "@coder",
+    "initial_profile": "demo-fast-medium",
+    "retry": "selective",
+    "escalation_profile": "demo-review-high",
+    "escalate_on": [
+      "logic",
+      "temporal",
+      "render"
+    ]
+  },
+  "snapshot": {
+    "doc": {
+      "schema": "nurel.connect/v1",
+      "rev": 43,
+      "gateway": {
+        "id": "demo",
+        "name": "Fixture",
+        "base_url": "https://example.invalid"
+      },
+      "user": {
+        "name": "tester",
+        "scopes": [
+          "infer"
+        ]
+      },
+      "endpoints": {
+        "openai": "/v1",
+        "anthropic": "",
+        "connect": "/nurel/v1/connect"
+      },
+      "roles": {
+        "coder": [
+          "demo-fast",
+          "demo-review"
+        ],
+        "vision": [
+          "demo-review"
+        ]
+      },
+      "models": [
+        {
+          "alias": "demo-fast",
+          "state": "ready",
+          "dialects": [
+            "openai",
+            "anthropic"
+          ],
+          "context": {
+            "window": 65536,
+            "max_output": 24576
+          },
+          "caps": {
+            "tools": true,
+            "vision": true,
+            "reasoning": {
+              "source": "config",
+              "efforts": [
+                "low",
+                "medium",
+                "high",
+                "none"
+              ],
+              "off": [
+                "none"
+              ],
+              "aliases": {}
+            }
+          },
+          "concurrency": {
+            "streams": 2
+          }
+        },
+        {
+          "alias": "demo-review",
+          "state": "ready",
+          "dialects": [
+            "openai",
+            "anthropic"
+          ],
+          "context": {
+            "window": 65536,
+            "max_output": 24576
+          },
+          "caps": {
+            "tools": true,
+            "vision": true,
+            "reasoning": {
+              "source": "config",
+              "efforts": [
+                "low",
+                "medium",
+                "high",
+                "none"
+              ],
+              "off": [
+                "none"
+              ],
+              "aliases": {}
+            }
+          },
+          "concurrency": {
+            "streams": 2
+          }
+        }
+      ],
+      "leases": {
+        "header": "X-Nurel-Lease",
+        "ttl_s": 300
+      },
+      "refresh": {
+        "max_age_s": 60
+      }
+    },
+    "partition": "demo-account",
+    "etag": "2007b6aaa5ffbc9a21916ba9e49afa4c7416b9a3da9e78ece8f93d9d79d9af98",
+    "refreshed_ms": 0,
+    "changed": false
+  },
+  "profiles": [
+    {
+      "gateway": "demo",
+      "user": "tester",
+      "partition": "demo-account",
+      "alias": "demo-fast",
+      "profile": "demo-fast-medium",
+      "identity": {
+        "alias": "demo-fast",
+        "backend": "engine-1",
+        "model": "demo-fast",
+        "checkpoint": "sample",
+        "revision": "fixture-2",
+        "tokenizer": "tok",
+        "vision_processor": "patch-32",
+        "engine": "demo",
+        "engine_version": "2",
+        "quantization": "bf16",
+        "adapter": "base",
+        "adapter_revision": "-",
+        "chat_template_sha256": "3543f4f169ed3b4c0b3c139f493188dae7f950528d2272f7b88e762eb25e5343"
+      },
+      "direct": true,
+      "dialect": "openai",
+      "lanes": [
+        "code"
+      ],
+      "media": "user",
+      "requested": "medium",
+      "effective": "medium",
+      "max_images": 12,
+      "output": 4096,
+      "input_limit": 8192,
+      "encoder_manifest": "299747e01d5a006c7b4a7e7f01433c6ef62ecffc33d30251b161a34d6ab55bdc",
+      "lease": null,
+      "rev": 43,
+      "etag": "2007b6aaa5ffbc9a21916ba9e49afa4c7416b9a3da9e78ece8f93d9d79d9af98",
+      "enabled": true
+    },
+    {
+      "gateway": "demo",
+      "user": "tester",
+      "partition": "demo-account",
+      "alias": "demo-review",
+      "profile": "demo-review-high",
+      "identity": {
+        "alias": "demo-review",
+        "backend": "engine-1",
+        "model": "demo-review",
+        "checkpoint": "sample",
+        "revision": "fixture-2",
+        "tokenizer": "tok",
+        "vision_processor": "patch-32",
+        "engine": "demo",
+        "engine_version": "2",
+        "quantization": "bf16",
+        "adapter": "base",
+        "adapter_revision": "-",
+        "chat_template_sha256": "8cda49b83908a04971a3df1c942501297b852db7d1c4a1422fcffd84e5129c2b"
+      },
+      "direct": true,
+      "dialect": "openai",
+      "lanes": [
+        "code"
+      ],
+      "media": "user",
+      "requested": "high",
+      "effective": "high",
+      "max_images": 12,
+      "output": 4096,
+      "input_limit": 8192,
+      "encoder_manifest": "299747e01d5a006c7b4a7e7f01433c6ef62ecffc33d30251b161a34d6ab55bdc",
+      "lease": null,
+      "rev": 43,
+      "etag": "2007b6aaa5ffbc9a21916ba9e49afa4c7416b9a3da9e78ece8f93d9d79d9af98",
+      "enabled": true
+    }
+  ],
+  "elapsed_ms": 10,
+  "events": []
+}

@@ -1,0 +1,238 @@
+{
+  "nurelcode": {
+    "label": "Dungeon Depths",
+    "group": "Adventure",
+    "design": "dungeon",
+    "about": "torchlit crypt halls, keys and hearts",
+    "cast": {"main": "knight", "coder": "slime", "reviewer": "skull", "council": ["sage", "wizard", "fairy"]}
+  },
+  "defs": {
+    "bg": "#110e18",
+    "panel": "#17131f",
+    "element": "#201a2a",
+    "border": "#4a4159",
+    "borderHi": "#8f72c4",
+    "subtle": "#2b2438",
+    "text": "#ece5d8",
+    "muted": "#a79eb5",
+    "primary": "#b597ff",
+    "secondary": "#e9c45c",
+    "accent": "#f26d6d",
+    "error": "#ff8a70",
+    "warning": "#f2a641",
+    "success": "#8db866",
+    "info": "#7fbfe6",
+    "addedBg": "#1b2a1a",
+    "removedBg": "#331720"
+  },
+  "theme": {
+    "primary": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "secondary": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "accent": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "error": {
+      "dark": "error",
+      "light": "error"
+    },
+    "warning": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "success": {
+      "dark": "success",
+      "light": "success"
+    },
+    "info": {
+      "dark": "info",
+      "light": "info"
+    },
+    "text": {
+      "dark": "text",
+      "light": "text"
+    },
+    "textMuted": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "background": {
+      "dark": "bg",
+      "light": "bg"
+    },
+    "backgroundPanel": {
+      "dark": "panel",
+      "light": "panel"
+    },
+    "backgroundElement": {
+      "dark": "element",
+      "light": "element"
+    },
+    "border": {
+      "dark": "border",
+      "light": "border"
+    },
+    "borderActive": {
+      "dark": "borderHi",
+      "light": "borderHi"
+    },
+    "borderSubtle": {
+      "dark": "subtle",
+      "light": "subtle"
+    },
+    "diffAdded": {
+      "dark": "success",
+      "light": "success"
+    },
+    "diffRemoved": {
+      "dark": "error",
+      "light": "error"
+    },
+    "diffContext": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "diffHunkHeader": {
+      "dark": "info",
+      "light": "info"
+    },
+    "diffHighlightAdded": {
+      "dark": "success",
+      "light": "success"
+    },
+    "diffHighlightRemoved": {
+      "dark": "error",
+      "light": "error"
+    },
+    "diffAddedBg": {
+      "dark": "addedBg",
+      "light": "addedBg"
+    },
+    "diffRemovedBg": {
+      "dark": "removedBg",
+      "light": "removedBg"
+    },
+    "diffContextBg": {
+      "dark": "panel",
+      "light": "panel"
+    },
+    "diffLineNumber": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "diffAddedLineNumberBg": {
+      "dark": "addedBg",
+      "light": "addedBg"
+    },
+    "diffRemovedLineNumberBg": {
+      "dark": "removedBg",
+      "light": "removedBg"
+    },
+    "markdownText": {
+      "dark": "text",
+      "light": "text"
+    },
+    "markdownHeading": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "markdownLink": {
+      "dark": "info",
+      "light": "info"
+    },
+    "markdownLinkText": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "markdownCode": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "markdownBlockQuote": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "markdownEmph": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "markdownStrong": {
+      "dark": "text",
+      "light": "text"
+    },
+    "markdownHorizontalRule": {
+      "dark": "border",
+      "light": "border"
+    },
+    "markdownListItem": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "markdownListEnumeration": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "markdownImage": {
+      "dark": "info",
+      "light": "info"
+    },
+    "markdownImageText": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "markdownCodeBlock": {
+      "dark": "text",
+      "light": "text"
+    },
+    "syntaxComment": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "syntaxKeyword": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "syntaxFunction": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "syntaxVariable": {
+      "dark": "text",
+      "light": "text"
+    },
+    "syntaxString": {
+      "dark": "success",
+      "light": "success"
+    },
+    "syntaxNumber": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "syntaxType": {
+      "dark": "info",
+      "light": "info"
+    },
+    "syntaxOperator": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "syntaxPunctuation": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "selectedListItemText": {
+      "dark": "bg",
+      "light": "bg"
+    },
+    "backgroundMenu": {
+      "dark": "element",
+      "light": "element"
+    }
+  }
+}

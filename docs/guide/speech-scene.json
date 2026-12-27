@@ -1,0 +1,16 @@
+{
+    "cast": {
+        "Mara": {
+            "voice": "mara",
+            "seed": 207
+        }
+    },
+    "lines": [
+        {
+            "id": "harbor",
+            "actor": "Mara",
+            "instructions": "Quiet, confident, with a short pause between sentences.",
+            "text": "Meet me by the harbor at sunrise. I have one last job for you."
+        }
+    ]
+}

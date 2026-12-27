@@ -1,0 +1,237 @@
+{
+  "nurelcode": {
+    "label": "Aurora",
+    "design": "aurora",
+    "about": "northern lights over a night sky",
+    "cast": {"main": "saucer", "coder": "delta", "reviewer": "cube", "council": ["wizard", "fox", "flask"]}
+  },
+  "defs": {
+    "bg": "#0a0f1f",
+    "panel": "#0f1529",
+    "element": "#151d36",
+    "border": "#303d68",
+    "borderHi": "#6be0b0",
+    "subtle": "#1b2545",
+    "text": "#e8f0ff",
+    "muted": "#9ca8c8",
+    "primary": "#6be0b0",
+    "secondary": "#b890ff",
+    "accent": "#ff9ed9",
+    "error": "#ff7090",
+    "warning": "#ffd46b",
+    "success": "#6be0b0",
+    "info": "#70c6ff",
+    "addedBg": "#10302a",
+    "removedBg": "#36162a"
+  },
+  "theme": {
+    "primary": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "secondary": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "accent": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "error": {
+      "dark": "error",
+      "light": "error"
+    },
+    "warning": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "success": {
+      "dark": "success",
+      "light": "success"
+    },
+    "info": {
+      "dark": "info",
+      "light": "info"
+    },
+    "text": {
+      "dark": "text",
+      "light": "text"
+    },
+    "textMuted": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "background": {
+      "dark": "bg",
+      "light": "bg"
+    },
+    "backgroundPanel": {
+      "dark": "panel",
+      "light": "panel"
+    },
+    "backgroundElement": {
+      "dark": "element",
+      "light": "element"
+    },
+    "border": {
+      "dark": "border",
+      "light": "border"
+    },
+    "borderActive": {
+      "dark": "borderHi",
+      "light": "borderHi"
+    },
+    "borderSubtle": {
+      "dark": "subtle",
+      "light": "subtle"
+    },
+    "diffAdded": {
+      "dark": "success",
+      "light": "success"
+    },
+    "diffRemoved": {
+      "dark": "error",
+      "light": "error"
+    },
+    "diffContext": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "diffHunkHeader": {
+      "dark": "info",
+      "light": "info"
+    },
+    "diffHighlightAdded": {
+      "dark": "success",
+      "light": "success"
+    },
+    "diffHighlightRemoved": {
+      "dark": "error",
+      "light": "error"
+    },
+    "diffAddedBg": {
+      "dark": "addedBg",
+      "light": "addedBg"
+    },
+    "diffRemovedBg": {
+      "dark": "removedBg",
+      "light": "removedBg"
+    },
+    "diffContextBg": {
+      "dark": "panel",
+      "light": "panel"
+    },
+    "diffLineNumber": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "diffAddedLineNumberBg": {
+      "dark": "addedBg",
+      "light": "addedBg"
+    },
+    "diffRemovedLineNumberBg": {
+      "dark": "removedBg",
+      "light": "removedBg"
+    },
+    "markdownText": {
+      "dark": "text",
+      "light": "text"
+    },
+    "markdownHeading": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "markdownLink": {
+      "dark": "info",
+      "light": "info"
+    },
+    "markdownLinkText": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "markdownCode": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "markdownBlockQuote": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "markdownEmph": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "markdownStrong": {
+      "dark": "text",
+      "light": "text"
+    },
+    "markdownHorizontalRule": {
+      "dark": "border",
+      "light": "border"
+    },
+    "markdownListItem": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "markdownListEnumeration": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "markdownImage": {
+      "dark": "info",
+      "light": "info"
+    },
+    "markdownImageText": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "markdownCodeBlock": {
+      "dark": "text",
+      "light": "text"
+    },
+    "syntaxComment": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "syntaxKeyword": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "syntaxFunction": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "syntaxVariable": {
+      "dark": "text",
+      "light": "text"
+    },
+    "syntaxString": {
+      "dark": "success",
+      "light": "success"
+    },
+    "syntaxNumber": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "syntaxType": {
+      "dark": "info",
+      "light": "info"
+    },
+    "syntaxOperator": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "syntaxPunctuation": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "selectedListItemText": {
+      "dark": "bg",
+      "light": "bg"
+    },
+    "backgroundMenu": {
+      "dark": "element",
+      "light": "element"
+    }
+  }
+}

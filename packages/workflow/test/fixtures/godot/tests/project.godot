@@ -1,0 +1,9 @@
+; A test project for NurelCode's GDScript test runner (test/godot-scripts.test.js): passing, failing,
+; async, timing-out, erroring and unparsable tests.
+config_version=5
+
+[application]
+config/name="NurelCode runner fixture"
+
+[debug]
+file_logging/enable_file_logging.pc=false

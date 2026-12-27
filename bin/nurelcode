@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+task_script_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# --jitless and --no-expose-wasm in NODE_OPTIONS leave WebAssembly undefined, so Node's fetch fails:
+# they are removed for NurelCode and everything it runs (src/node-options.js).
+if [ -n "${NODE_OPTIONS:-}" ]; then
+  removed=""
+  kept=""
+  set -f
+  for word in $NODE_OPTIONS; do
+    case "$word" in
+      --jitless|--no-expose-wasm) removed="${removed:+$removed }$word" ;;
+      *) kept="${kept:+$kept }$word" ;;
+    esac
+  done
+  set +f
+  if [ -n "$removed" ]; then
+    if [ -n "$kept" ]; then export NODE_OPTIONS="$kept"; else unset NODE_OPTIONS; fi
+    export NURELCODE_NODE_OPTIONS_REMOVED="$removed"
+    echo "nurelcode: removed $removed from NODE_OPTIONS for NurelCode and what it runs: it leaves WebAssembly undefined, so Node's fetch fails." >&2
+  fi
+fi
+exec node "$task_script_dir/packages/workflow/src/entry.js" "$@"

@@ -1,0 +1,440 @@
+{
+ "system": [
+  {
+   "section": "agent prompt",
+   "sha256": "e81a6ffa8b174265ca058408dec9e72431686eda8730aceedfd37f62779c2848"
+  }
+ ],
+ "tools": {
+  "bash": {
+   "description": "Executes a given bash command in a persistent shell session with optional timeout, ensuring proper handling and security measures.\n\nBe aware: OS: <os>, Shell: <shell>\n\nAll commands run in the current working directory by default. Use the `workdir` parameter if you need to run a command in a different directory. AVOID using `cd <directory> && <command>` patterns - use `workdir` instead.\n\nFor temporary work outside the workspace use `<os-tmp>/nurelcode` (create it with mkdir -p first). Set workdir for each folder. To visit sibling folders in one command, use separate (cd folder && command) groups. Avoid chaining cd .. because permissions resolve it from the starting folder.\n\nIMPORTANT: This tool is for terminal operations like git, npm, docker, etc. DO NOT use it for file operations (reading, writing, editing, searching, finding files) - use the specialized tools for this instead.\n\nBefore executing the command, please follow these steps:\n\n1. Directory Verification:\n   - If the command will create new directories or files, first use `ls` to verify the parent directory exists and is the correct location\n   - For example, before running \"mkdir foo/bar\", first use `ls foo` to check that \"foo\" exists and is the intended parent directory\n\n2. Command Execution:\n   - Always quote file paths that contain spaces with double quotes (e.g., rm \"path with spaces/file.txt\")\n   - Examples of proper quoting:\n     - mkdir \"/Users/name/My Documents\" (correct)\n     - mkdir /Users/name/My Documents (incorrect - will fail)\n     - python \"/path/with spaces/script.py\" (correct)\n     - python /path/with spaces/script.py (incorrect - will fail)\n   - After ensuring proper quoting, execute the command.\n   - Capture the output of the command.\n\nUsage notes:\n  - The command argument is required.\n  - You can specify an optional timeout in milliseconds. If not specified, commands will time out after 120000ms.\n  - If the output exceeds 2000 lines or 51200 bytes, it will be truncated and the full output will be written to a file. You can use Read with offset/limit to read specific sections or Grep to search the full content. Do NOT use `head`, `tail`, or other truncation commands to limit output; the full output will already be captured to a file for more precise searching.\n\n  - Avoid using Bash with the `find`, `grep`, `cat`, `head`, `tail`, `sed`, `awk`, or `echo` commands, unless explicitly instructed or when these commands are truly necessary for the task. Instead, always prefer using the dedicated tools for these commands:\n    - File search: Use Glob (NOT find or ls)\n    - Content search: Use Grep (NOT grep or rg)\n    - Read files: Use Read (NOT cat/head/tail)\n    - Edit files: Use Edit (NOT sed/awk)\n    - Write files: Use Write (NOT echo >/cat <<EOF)\n    - Communication: Output text directly (NOT echo/printf)\n  - When issuing multiple commands:\n    - If the commands are independent and can run in parallel, make multiple bash tool calls in a single message. For example, if you need to run \"git status\" and \"git diff\", send a single message with two bash tool calls in parallel.\n    - If the commands depend on each other and must run sequentially, use a single Bash call with '&&' to chain them together (e.g., `git add . && git commit -m \"message\" && git push`). For instance, if one operation must complete before another starts (like mkdir before cp, Write before Bash for git operations, or git add before git commit), run these operations sequentially instead.\n    - Use ';' only when you need to run commands sequentially but don't care if earlier commands fail\n    - DO NOT use newlines to separate commands (newlines are ok in quoted strings)\n  - AVOID using `cd <directory> && <command>`. Use the `workdir` parameter to change directories instead.\n    <good-example>\n    Use workdir=\"/foo/bar\" with command: pytest tests\n    </good-example>\n    <bad-example>\n    cd /foo/bar && pytest tests\n    </bad-example>\n\n# Git and GitHub\n- Only commit, amend, push, or create PRs when explicitly requested.\n- Before committing, inspect `git status`, `git diff`, and `git log --oneline -10`; stage only intended files and never commit secrets.\n- Write a concise commit message that matches the repo style.\n- Do not update git config, skip hooks, use interactive `-i`, force-push, or create empty commits unless explicitly requested.\n- If a commit fails or hooks reject it, fix the issue and create a new commit; do not amend the failed commit.\n- Before creating a PR, inspect status, diff, remote tracking, recent commits, and the diff from the base branch.\n- Review all commits included in the PR, not just the latest commit.\n- Use `gh` for GitHub tasks, including PRs, issues, checks, and releases; return the PR URL when done.\n",
+   "parameters": [
+    "command",
+    "timeout",
+    "workdir"
+   ]
+  },
+  "edit": {
+   "description": "Performs exact string replacements in files. \n\nUsage:\n- You must use your `Read` tool at least once in the conversation before editing. This tool will error if you attempt an edit without reading the file. \n- When editing text from Read tool output, ensure you preserve the exact indentation (tabs/spaces) as it appears AFTER the line number prefix. The line number prefix format is: line number + colon + space (e.g., `1: `). Everything after that space is the actual file content to match. Never include any part of the line number prefix in the oldString or newString.\n- ALWAYS prefer editing existing files in the codebase. NEVER write new files unless explicitly required.\n- Only use emojis if the user explicitly requests it. Avoid adding emojis to files unless asked.\n- The edit will FAIL if `oldString` is not found in the file with an error \"oldString not found in content\".\n- The edit will FAIL if `oldString` is found multiple times in the file with an error \"Found multiple matches for oldString. Provide more surrounding lines in oldString to identify the correct match.\" Either provide a larger string with more surrounding context to make it unique or use `replaceAll` to change every instance of `oldString`. \n- Use `replaceAll` for replacing and renaming strings across the file. This parameter is useful if you want to rename a variable for instance.\n",
+   "parameters": [
+    "filePath",
+    "newString",
+    "oldString",
+    "replaceAll"
+   ]
+  },
+  "glob": {
+   "description": "- Fast file pattern matching tool that works with any codebase size\n- Supports glob patterns like \"**/*.js\" or \"src/**/*.ts\"\n- Returns matching file paths\n- Use this tool when you need to find files by name patterns\n- When you are doing an open-ended search that may require multiple rounds of globbing and grepping, use the Task tool instead\n- You have the capability to call multiple tools in a single response. It is always better to speculatively perform multiple searches as a batch that are potentially useful.\n",
+   "parameters": [
+    "path",
+    "pattern"
+   ]
+  },
+  "grep": {
+   "description": "- Fast content search tool that works with any codebase size\n- Searches file contents using regular expressions\n- Supports full regex syntax (eg. \"log.*Error\", \"function\\s+\\w+\", etc.)\n- Filter files by pattern with the include parameter (eg. \"*.js\", \"*.{ts,tsx}\")\n- Returns file paths and line numbers with matching lines\n- Use this tool when you need to find files containing specific patterns\n- If you need to identify/count the number of matches within files, use the Bash tool with `rg` (ripgrep) directly. Do NOT use `grep`.\n- When you are doing an open-ended search that may require multiple rounds of globbing and grepping, use the Task tool instead\n",
+   "parameters": [
+    "include",
+    "path",
+    "pattern"
+   ]
+  },
+  "read": {
+   "description": "Read a file or directory from the local filesystem. If the path does not exist, an error is returned.\n\nUsage:\n- The filePath parameter should be an absolute path.\n- By default, this tool returns up to 2000 lines from the start of the file.\n- The offset parameter is the line number to start from (1-indexed).\n- To read later sections, call this tool again with a larger offset.\n- Use the grep tool to find specific content in large files or files with long lines.\n- If you are unsure of the correct file path, use the glob tool to look up filenames by glob pattern.\n- Contents are returned with each line prefixed by its line number as `<line>: <content>`. For example, if a file has contents \"foo\\n\", you will receive \"1: foo\\n\". For directories, entries are returned one per line (without line numbers) with a trailing `/` for subdirectories.\n- Any line longer than 2000 characters is truncated.\n- Call this tool in parallel when you know there are multiple files you want to read.\n- Avoid tiny repeated slices (30 line chunks). If you need more context, read a larger window.\n- This tool can read image files and PDFs and return them as file attachments.\n",
+   "parameters": [
+    "filePath",
+    "limit",
+    "offset"
+   ]
+  },
+  "todowrite": {
+   "description": "Create and maintain a structured task list for the current coding session. Tracks progress, organizes multi-step work, and surfaces status to the user.\n\n## When to use\nUse proactively when:\n- The task requires 3+ distinct steps or actions (not just 3 tool calls for a single conceptual step)\n- The work is non-trivial and benefits from planning\n- The user provides multiple tasks (numbered or comma-separated) or explicitly asks for a todo list\n- New instructions arrive - capture them as todos\n- You start a task - mark it `in_progress` (only one at a time) before working\n- You finish a task - mark it `completed` and add any follow-ups discovered during the work\n\n## When NOT to use\nSkip when:\n- The work is a single, straightforward task (or <3 trivial steps)\n- The request is purely informational or conversational\n- Tracking adds no organizational value\n\n## States\n- `pending` - not started\n- `in_progress` - actively working (exactly ONE at a time)\n- `completed` - finished successfully\n- `cancelled` - no longer needed\n\n## Rules\n- Update status in real time; don't batch completions\n- Mark `completed` only after the required work is actually done, including any required verification. Never based on intent.\n- Keep exactly one `in_progress` while work remains\n- If blocked or partial, keep it `in_progress` and add a follow-up todo describing the blocker\n- Preserve user-provided commands verbatim (flags, args, order)\n- Items should be specific and actionable; break large work into smaller steps\n\n## Examples\n\nUse it:\n- \"Add a dark mode toggle and run the tests\" -> multi-step feature + explicit verification\n- \"Rename getCwd -> getCurrentWorkingDirectory across the repo\" -> grep reveals 15 occurrences in 8 files\n- \"Implement registration, catalog, cart, checkout\" -> multiple complex features\n\nSkip it:\n- \"How do I print Hello World in Python?\" -> informational\n- \"Add a comment to calculateTotal\" -> single edit\n- \"Run npm install and tell me what happened\" -> one command\n\nWhen in doubt, use it.\n",
+   "parameters": [
+    "todos"
+   ]
+  },
+  "webfetch": {
+   "description": "- Fetches content from a specified URL\n- Takes a URL and optional format as input\n- Fetches the URL content, converts to requested format (markdown by default)\n- Returns the content in the specified format\n- Use this tool when you need to retrieve and analyze web content\n\nUsage notes:\n  - IMPORTANT: if another tool is present that offers better web fetching capabilities, is more targeted to the task, or has fewer restrictions, prefer using that tool instead of this one.\n  - The URL must be a fully-formed valid URL\n  - HTTP URLs will be automatically upgraded to HTTPS\n  - Format options: \"markdown\" (default), \"text\", or \"html\"\n  - This tool is read-only and does not modify any files\n  - Results may be summarized if the content is very large\n",
+   "parameters": [
+    "format",
+    "timeout",
+    "url"
+   ]
+  },
+  "workflow_agent_cancel": {
+   "sha256": "4bc9ea44eddde3fb7dd83dbd4c35e08166669f5df90253a842b21dfba2eb0c16",
+   "parameters": [
+    "task_id"
+   ]
+  },
+  "workflow_agent_propose": {
+   "sha256": "66c0f85a464a8ce0fcfddffbb25bb22ad21b4d568fea3190ef75fc3521159734",
+   "parameters": [
+    "action",
+    "agent",
+    "description",
+    "model",
+    "reason",
+    "role"
+   ]
+  },
+  "workflow_agent_result": {
+   "sha256": "68a18c6d08f8ade96a9ba39b35fa270b389d432e17799bc16fa6bc46cfc212ef",
+   "parameters": [
+    "task_id",
+    "wait"
+   ]
+  },
+  "workflow_agent_start": {
+   "sha256": "5230f1be3a9e0939d06933a44acc757337458a379d5ce219f3053a54e7ec6dc0",
+   "parameters": [
+    "agent",
+    "prompt"
+   ]
+  },
+  "workflow_agents_status": {
+   "sha256": "f0de5df7d6915a4724d74d4ee101eada3054766654134fdec59677f58aba46ce",
+   "parameters": []
+  },
+  "workflow_asset_find": {
+   "sha256": "ebd762ed9846ddb96f1fe337fb83796b76029c4ba64c296df0e13f4a55999548",
+   "parameters": [
+    "asset",
+    "limit",
+    "none_fit",
+    "query"
+   ]
+  },
+  "workflow_asset_plan": {
+   "sha256": "2e1fd2b453fb1a5ea471fa63b5c9e8c34dc3db67ae42d9b23a6f1cd464b365c2",
+   "parameters": [
+    "assets",
+    "remove",
+    "retry",
+    "scene",
+    "viewport"
+   ]
+  },
+  "workflow_blender": {
+   "sha256": "02a3a26b273aba8c22be7a673b0d1a906e239b3369be0ca61d51fcfb89e342b8",
+   "parameters": [
+    "args",
+    "outputs",
+    "path",
+    "physics",
+    "question",
+    "renders",
+    "script",
+    "task_id",
+    "timeout_seconds",
+    "verify_godot"
+   ]
+  },
+  "workflow_commit_main": {
+   "sha256": "0833c08c7ad11056a95e189b789925ac0d4ebc7d62cb1d6c4cee3e115315f152",
+   "parameters": [
+    "files",
+    "message",
+    "preview"
+   ]
+  },
+  "workflow_goal_plan": {
+   "sha256": "3c587585981a41a23950dd2a491529e3c3c68edd2ab5a59d98c5aea479bdd22a",
+   "parameters": [
+    "action",
+    "constraints",
+    "criteria",
+    "criterion",
+    "level",
+    "non_goals",
+    "priority",
+    "reason",
+    "statement",
+    "text"
+   ]
+  },
+  "workflow_goal_record": {
+   "sha256": "e19ee7dbf6336b10c0c103c4dbe12781136b400574fc6ebee835a70b1e1241ef",
+   "parameters": [
+    "absent",
+    "blockers",
+    "command",
+    "criterion",
+    "files",
+    "kind",
+    "next",
+    "outcome",
+    "replace_reason",
+    "replaces",
+    "summary",
+    "task_id",
+    "type"
+   ]
+  },
+  "workflow_goal_status": {
+   "sha256": "977b26a1230762efd2f120e044424ba16a1d6f93e84a13e6f3ad5d500a1700b9",
+   "parameters": [
+    "detail"
+   ]
+  },
+  "workflow_godot": {
+   "sha256": "2feff2834bd0c2c551a8cec1a43da3cbd9dac5e9e144488fce044312a424a215",
+   "parameters": [
+    "action",
+    "actions",
+    "args",
+    "frames",
+    "height",
+    "interval_ms",
+    "kind",
+    "lens",
+    "path",
+    "play",
+    "probe",
+    "query",
+    "question",
+    "scene",
+    "script",
+    "task_id",
+    "timeout_seconds",
+    "track",
+    "wait_ms",
+    "width"
+   ]
+  },
+  "workflow_image_check": {
+   "sha256": "09a3a809dd7c76d0f00577044c93e310943653c4c9fdc5f2ed1f6a00fba459d6",
+   "parameters": [
+    "compare",
+    "expect",
+    "ids"
+   ]
+  },
+  "workflow_image_find": {
+   "sha256": "aa9226c5a6bb4b0475a8846e904c911ae1691552dde4d1108aef40481a8dc09b",
+   "parameters": [
+    "limit",
+    "query"
+   ]
+  },
+  "workflow_image_view": {
+   "sha256": "bf9fd1b97322fb3dba1df786f5f5a1c836c1cbe859d14ffbc1a0ddceb911ec4a",
+   "parameters": [
+    "compare",
+    "crop",
+    "id",
+    "size"
+   ]
+  },
+  "workflow_inbox": {
+   "sha256": "882f80752a14d68b853d016cbeeb837889082da0eb736d4548b62d8d3881a049",
+   "parameters": [
+    "limit"
+   ]
+  },
+  "workflow_lesson_propose": {
+   "sha256": "71fbc554a57bbee1bb81a459dacb5292d45c8dcde655fb3f8c9e17560c7a567a",
+   "parameters": [
+    "replaces",
+    "roles",
+    "tags",
+    "text",
+    "why"
+   ]
+  },
+  "workflow_lessons": {
+   "sha256": "f01f39b2b0d7471ccb5e3e8d021f8b29bc339f6210c73150240a8bf42d6a8c97",
+   "parameters": [
+    "limit",
+    "query"
+   ]
+  },
+  "workflow_message": {
+   "sha256": "fb22ca904bc3127dcb3f1b7b087a61fc414160ed634683bfb13ecbe5d261cf1c",
+   "parameters": [
+    "body",
+    "cc",
+    "intent",
+    "re",
+    "to",
+    "urgent"
+   ]
+  },
+  "workflow_plan_complete": {
+   "sha256": "a05843aae2f50ff68889cee3a4832f79a8c554946165250a4841549938ac549a",
+   "parameters": [
+    "expected_version",
+    "summary"
+   ]
+  },
+  "workflow_plan_revise": {
+   "sha256": "a64e5009377d01d4f75a1e3a4e39ad44cbbe42eebe7351fd9a66a9e4aa0b6ad1",
+   "parameters": [
+    "expected_version",
+    "milestones",
+    "reason",
+    "remove",
+    "sign_off",
+    "trigger"
+   ]
+  },
+  "workflow_plan_set": {
+   "sha256": "47d6ffacd9384156fd753d206b0027f93ac9b111df6e4954e9a21c3ce39c9c2c",
+   "parameters": [
+    "expected_version",
+    "milestones",
+    "sign_off"
+   ]
+  },
+  "workflow_plan_status": {
+   "sha256": "8398fe276873083a9fcdc12087c9dbc666431d823ad17b4491a2bca5e445b600",
+   "parameters": []
+  },
+  "workflow_production_review": {
+   "sha256": "b0b24113959a4416e918f392545200d9613d72bbc24ae5adfee4aae330e98e77",
+   "parameters": [
+    "decision",
+    "id",
+    "reason"
+   ]
+  },
+  "workflow_reward": {
+   "sha256": "cd7cc5c7f52bb91fed6aeafec353d9bbe45543d034e142cf3031b6a9874042d5",
+   "parameters": [
+    "agent",
+    "behaviour",
+    "kind",
+    "reason",
+    "task_id"
+   ]
+  },
+  "workflow_task_budget": {
+   "sha256": "94b16abf6147e8bcf0796e88cda0b6bb9a2644d943c54027f6c0404a1dd25830",
+   "parameters": [
+    "continuations",
+    "effort",
+    "minutes",
+    "model_requests",
+    "steps",
+    "task_id",
+    "tool_calls"
+   ]
+  },
+  "workflow_task_cancel": {
+   "sha256": "987befe76cc6cf416607e0e75083c7f9592d3976e51c14d87db7fb8f1decdf69",
+   "parameters": [
+    "reason",
+    "task_id"
+   ]
+  },
+  "workflow_task_integrate": {
+   "sha256": "b5cec4db58d1303c26cb31563b571a4536085afc1bcca5699d1d96cc5e907a10",
+   "parameters": [
+    "task_id"
+   ]
+  },
+  "workflow_task_paths": {
+   "sha256": "a9ae476405a835fd77b569b4413a3f104420ac9ead816d5b36e3f645912de171",
+   "parameters": [
+    "add",
+    "reason",
+    "shared",
+    "system_commands",
+    "task_id"
+   ]
+  },
+  "workflow_task_preview": {
+   "sha256": "08e048bb46df94ba758fab0b26573b7f9ede42d175cc10563180795772824e3a",
+   "parameters": [
+    "check",
+    "tasks"
+   ]
+  },
+  "workflow_task_resume": {
+   "sha256": "77cddca9898c4d8ab0210a4c73febfdede1202ca511659b1253e8cf1c5c63677",
+   "parameters": [
+    "task_id"
+   ]
+  },
+  "workflow_task_review": {
+   "sha256": "bb93461de0f48183ba0b9ba7d9101876e83ff3adaa9dfdc1449b076a8fdde8bd",
+   "parameters": [
+    "refresh_environment",
+    "reviewer",
+    "task_id"
+   ]
+  },
+  "workflow_task_start": {
+   "sha256": "2e2e60509aadd08b97bf9d2b8e03a8dfa3035363e5d49698afb684a0d35d7ba0",
+   "parameters": [
+    "agent",
+    "assets",
+    "assignment",
+    "continue_from",
+    "effort",
+    "kind",
+    "minimum_context",
+    "needs_vision",
+    "paths",
+    "profile",
+    "prompt",
+    "serves",
+    "side_reason",
+    "specialties",
+    "tier",
+    "title"
+   ]
+  },
+  "workflow_task_status": {
+   "sha256": "f129b67c0a910435fb8b96f3f9bc92363223e1b103b13784968397f7b81d9417",
+   "parameters": [
+    "task_id"
+   ]
+  },
+  "workflow_task_stop": {
+   "sha256": "c09d0a89cbb632a83f9b9d6ba8dca194ea43d994a3783c0012a17933ca013ba0",
+   "parameters": [
+    "reason",
+    "task_id"
+   ]
+  },
+  "workflow_task_tier": {
+   "sha256": "130f1b1426132b66725d9c2e53eb463f8ad358762d602b4b5036f19ea2725a44",
+   "parameters": [
+    "challenge_waive",
+    "reason",
+    "task_id",
+    "tier",
+    "waive"
+   ]
+  },
+  "workflow_team_guide": {
+   "sha256": "9bcca3a4bc4551a61ef3f70788837fd3716dbdc88967907a363680e6e2902373",
+   "parameters": [
+    "section"
+   ]
+  },
+  "workflow_team_propose": {
+   "sha256": "7512e9bbd06b436cb6626b1c6f6229f2bd727124aaa09ed796743635c4c01b52",
+   "parameters": [
+    "paths",
+    "reason",
+    "setting",
+    "value"
+   ]
+  },
+  "workflow_team_stats": {
+   "sha256": "618baf337b28ba55d4d217d97e02d7f5fcb16e4d1f6f5c2ae391dec4946ac570",
+   "parameters": [
+    "days"
+   ]
+  },
+  "write": {
+   "description": "Writes a file to the local filesystem.\n\nUsage:\n- This tool will overwrite the existing file if there is one at the provided path.\n- If this is an existing file, you MUST use the Read tool first to read the file's contents. This tool will fail if you did not read the file first.\n- ALWAYS prefer editing existing files in the codebase. NEVER write new files unless explicitly required.\n- NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User.\n- Only use emojis if the user explicitly requests it. Avoid writing emojis to files unless asked.\n",
+   "parameters": [
+    "content",
+    "filePath"
+   ]
+  }
+ },
+ "chars": 67522
+}

@@ -1,0 +1,561 @@
+{
+  "provenance": "Synthetic endpoint fixtures. Preserve JSON insertion order.",
+  "vectors": [
+    {
+      "label": "approved task snapshot",
+      "value": {
+        "version": 1,
+        "rosterDigest": "1111111111111111",
+        "agent": "backend",
+        "role": "coder",
+        "model": {
+          "reference": "lan/writer",
+          "providerID": "lan",
+          "alias": "writer",
+          "upstreamID": "fixture-model",
+          "destination": "http://fixture.invalid:8090",
+          "lane": "fixture.invalid:8090#1",
+          "provider": {
+            "kind": "openai-compatible",
+            "baseURL": "http://fixture.invalid:8090/v1",
+            "contextSource": "llama.cpp",
+            "parallelSlots": 3,
+            "apiKeyEnv": "FIXTURE_KEY",
+            "models": {
+              "writer": {
+                "id": "fixture-model",
+                "slot": 1,
+                "tools": true,
+                "context": 524288,
+                "contextMode": "manual"
+              }
+            }
+          }
+        },
+        "profile": "Frozen backend specialty",
+        "prompt": null,
+        "effort": null,
+        "compaction": null,
+        "permission": {
+          "maximumPaths": [
+            "src/**"
+          ],
+          "taskPaths": [
+            "src/api/**"
+          ],
+          "bash": [
+            "pwd"
+          ]
+        },
+        "bounds": {
+          "modelRequests": 64,
+          "toolCalls": 256,
+          "timeoutMs": 1800000,
+          "timeLimited": true,
+          "steps": 32,
+          "setupTimeoutMs": 600000
+        },
+        "team": {
+          "setup": null,
+          "test": "node --version",
+          "reviewRounds": 1,
+          "queueLimit": 8,
+          "merge": "auto",
+          "target": null,
+          "concurrency": 1,
+          "prefillLimit": 0,
+          "reconcile": "manual"
+        }
+      },
+      "digest": "3c1801f604d8f811421976c640af0208f195796d889de083342b358f31946557"
+    },
+    {
+      "label": "approved reviewer snapshot",
+      "value": {
+        "version": 1,
+        "rosterDigest": "e74884d738aa15ea",
+        "agent": "code-review",
+        "role": "reviewer",
+        "model": {
+          "reference": "lan/code-review-slot-1",
+          "providerID": "lan",
+          "alias": "code-review-slot-1",
+          "upstreamID": "/weights/glm.gguf",
+          "provider": {
+            "kind": "openai-compatible",
+            "contextSource": "llama.cpp",
+            "baseURL": "http://192.168.231.21:8080/v1",
+            "timeoutMs": 1800000,
+            "models": {
+              "code-review-slot-1": {
+                "id": "/weights/glm.gguf",
+                "name": "GLM 5.3 on LAN · slot 1",
+                "tools": true,
+                "context": 524288,
+                "outputMode": "server",
+                "contextMode": "manual",
+                "slot": 1
+              }
+            },
+            "parallelSlots": 3
+          },
+          "destination": "http://192.168.231.21:8080",
+          "lane": "192.168.231.21:8080#1",
+          "contextEvidence": null
+        },
+        "profile": "Review code changes for correctness and regressions; flag missing tests only for changed behaviour. Return findings with file paths and line numbers.",
+        "prompt": "You are a code reviewer. Read the files and change descriptions supplied by the coordinator. Report actionable bugs with severity, file paths, line numbers, and reasoning. Do not edit files. You cannot run shell commands: work from the diff and the evidence you are given, and say what you could not confirm.",
+        "effort": null,
+        "compaction": {
+          "auto": false,
+          "prune": false
+        },
+        "steps": 32,
+        "bounds": {
+          "modelRequests": 64,
+          "timeoutMs": 2147483647
+        },
+        "team": {
+          "concurrency": 1,
+          "prefillLimit": 0,
+          "reconcile": "slots"
+        },
+        "standing": "[Standing] Main spot-checks finished work and rewards tests that prove the change; first-pass approval; a helpful message to a teammate; a small focused diff.\nYou have no rewards yet."
+      },
+      "digest": "776447ade0af0a7796dadc76bb09ce8795edf7fdd76af6a42e7698676724cdb1"
+    },
+    {
+      "label": "approved admitted input",
+      "value": {
+        "reviewID": "review-00000000000000000000000000000001",
+        "sessionID": "ses_content_review",
+        "directory": "/tmp/sample-review/.nurel/reviews/review-00000000000000000000000000000001",
+        "agent": "code-review",
+        "model": {
+          "providerID": "lan",
+          "modelID": "code-review-slot-1"
+        },
+        "system": "Original review profile",
+        "parts": [
+          {
+            "id": "prt_example2",
+            "type": "text",
+            "text": "Review the candidate"
+          }
+        ]
+      },
+      "digest": "2455c1b7d299d6e9b1f22a310c98256bf537504db3ac4d55e4fcf94026ea0aea"
+    },
+    {
+      "label": "approved verdict receipt",
+      "value": {
+        "version": 1,
+        "reviewID": "review-00000000000000000000000000000001",
+        "identityHash": "96deb7df901163a4e1021993345b2c53bcd2583c81cd41b9ee60b2c5325e61a4",
+        "sessionID": "ses_content_review",
+        "candidate": {
+          "commit": "0000000000000000000000000000000000000003",
+          "tree": "0000000000000000000000000000000000000004",
+          "files": [
+            "src/api/app.js"
+          ],
+          "writerCommit": "0000000000000000000000000000000000000005",
+          "ref": "refs/nurel/candidates/task-00000000000000000000000000000006/0000000000000000000000000000000000000003"
+        },
+        "approved": true,
+        "findings": "No findings",
+        "userID": "msg_content_user",
+        "assistantID": "msg_verdict",
+        "createdAt": 1700000007000
+      },
+      "digest": "0be4ab7a21d41ce29917ab29d3eb58775efc9e26ca977420e756f1ee82721876"
+    },
+    {
+      "label": "rejected task snapshot",
+      "value": {
+        "version": 1,
+        "rosterDigest": "1111111111111111",
+        "agent": "backend",
+        "role": "coder",
+        "model": {
+          "reference": "lan/writer",
+          "providerID": "lan",
+          "alias": "writer",
+          "upstreamID": "fixture-model",
+          "destination": "http://fixture.invalid:8090",
+          "lane": "fixture.invalid:8090#1",
+          "provider": {
+            "kind": "openai-compatible",
+            "baseURL": "http://fixture.invalid:8090/v1",
+            "contextSource": "llama.cpp",
+            "parallelSlots": 3,
+            "apiKeyEnv": "FIXTURE_KEY",
+            "models": {
+              "writer": {
+                "id": "fixture-model",
+                "slot": 1,
+                "tools": true,
+                "context": 524288,
+                "contextMode": "manual"
+              }
+            }
+          }
+        },
+        "profile": "Frozen backend specialty",
+        "prompt": null,
+        "effort": null,
+        "compaction": null,
+        "permission": {
+          "maximumPaths": [
+            "src/**"
+          ],
+          "taskPaths": [
+            "src/api/**"
+          ],
+          "bash": [
+            "pwd"
+          ]
+        },
+        "bounds": {
+          "modelRequests": 64,
+          "toolCalls": 256,
+          "timeoutMs": 1800000,
+          "timeLimited": true,
+          "steps": 32,
+          "setupTimeoutMs": 600000
+        },
+        "team": {
+          "setup": null,
+          "test": "node --version",
+          "reviewRounds": 1,
+          "queueLimit": 8,
+          "merge": "auto",
+          "target": null,
+          "concurrency": 1,
+          "prefillLimit": 0,
+          "reconcile": "manual"
+        }
+      },
+      "digest": "3c1801f604d8f811421976c640af0208f195796d889de083342b358f31946557"
+    },
+    {
+      "label": "rejected reviewer snapshot",
+      "value": {
+        "version": 1,
+        "rosterDigest": "e74884d738aa15ea",
+        "agent": "code-review",
+        "role": "reviewer",
+        "model": {
+          "reference": "lan/code-review-slot-1",
+          "providerID": "lan",
+          "alias": "code-review-slot-1",
+          "upstreamID": "/weights/glm.gguf",
+          "provider": {
+            "kind": "openai-compatible",
+            "contextSource": "llama.cpp",
+            "baseURL": "http://192.168.231.21:8080/v1",
+            "timeoutMs": 1800000,
+            "models": {
+              "code-review-slot-1": {
+                "id": "/weights/glm.gguf",
+                "name": "GLM 5.3 on LAN · slot 1",
+                "tools": true,
+                "context": 524288,
+                "outputMode": "server",
+                "contextMode": "manual",
+                "slot": 1
+              }
+            },
+            "parallelSlots": 3
+          },
+          "destination": "http://192.168.231.21:8080",
+          "lane": "192.168.231.21:8080#1",
+          "contextEvidence": null
+        },
+        "profile": "Review code changes for correctness and regressions; flag missing tests only for changed behaviour. Return findings with file paths and line numbers.",
+        "prompt": "You are a code reviewer. Read the files and change descriptions supplied by the coordinator. Report actionable bugs with severity, file paths, line numbers, and reasoning. Do not edit files. You cannot run shell commands: work from the diff and the evidence you are given, and say what you could not confirm.",
+        "effort": null,
+        "compaction": {
+          "auto": false,
+          "prune": false
+        },
+        "steps": 32,
+        "bounds": {
+          "modelRequests": 64,
+          "timeoutMs": 2147483647
+        },
+        "team": {
+          "concurrency": 1,
+          "prefillLimit": 0,
+          "reconcile": "slots"
+        },
+        "standing": "[Standing] Main spot-checks finished work and rewards tests that prove the change; first-pass approval; a helpful message to a teammate; a small focused diff.\nYou have no rewards yet."
+      },
+      "digest": "776447ade0af0a7796dadc76bb09ce8795edf7fdd76af6a42e7698676724cdb1"
+    },
+    {
+      "label": "rejected admitted input",
+      "value": {
+        "reviewID": "review-00000000000000000000000000000008",
+        "sessionID": "ses_content_review",
+        "directory": "/tmp/sample-review/.nurel/reviews/review-00000000000000000000000000000008",
+        "agent": "code-review",
+        "model": {
+          "providerID": "lan",
+          "modelID": "code-review-slot-1"
+        },
+        "system": "Original review profile",
+        "parts": [
+          {
+            "id": "prt_example9",
+            "type": "text",
+            "text": "Review the candidate"
+          }
+        ]
+      },
+      "digest": "5d12a667c2bb58068de24f91726ea9238b2f0bfc3eb36e038cd4e536db4c62ca"
+    },
+    {
+      "label": "rejected verdict receipt",
+      "value": {
+        "version": 1,
+        "reviewID": "review-00000000000000000000000000000008",
+        "identityHash": "25de51007d9bdb1e296943b0890ddde1daf33c8485ce2250b217f2fea66ce475",
+        "sessionID": "ses_content_review",
+        "candidate": {
+          "commit": "0000000000000000000000000000000000000010",
+          "tree": "0000000000000000000000000000000000000004",
+          "files": [
+            "src/api/app.js"
+          ],
+          "writerCommit": "0000000000000000000000000000000000000011",
+          "ref": "refs/nurel/candidates/task-00000000000000000000000000000012/0000000000000000000000000000000000000010"
+        },
+        "approved": false,
+        "findings": "The ownership check is missing",
+        "userID": "msg_content_user",
+        "assistantID": "msg_verdict",
+        "createdAt": 1700000013000
+      },
+      "digest": "9b2fba7eadb3d88bd19b6770369b8b2390499ced37351037cfa3378c39b75dd7"
+    }
+  ],
+  "reviews": [
+    {
+      "review": {
+        "version": 2,
+        "id": "review-00000000000000000000000000000001",
+        "taskID": "task-00000000000000000000000000000006",
+        "coordinator": {
+          "sessionID": "ses_coord",
+          "directory": "/tmp/sample-review"
+        },
+        "directory": "/tmp/sample-review/.nurel/reviews/review-00000000000000000000000000000001",
+        "candidate": {
+          "commit": "0000000000000000000000000000000000000003",
+          "tree": "0000000000000000000000000000000000000004",
+          "files": [
+            "src/api/app.js"
+          ],
+          "writerCommit": "0000000000000000000000000000000000000005",
+          "ref": "refs/nurel/candidates/task-00000000000000000000000000000006/0000000000000000000000000000000000000003"
+        },
+        "base": {
+          "commit": "0000000000000000000000000000000000000014",
+          "tree": "0000000000000000000000000000000000000015"
+        },
+        "artifacts": [],
+        "reviewer": {
+          "agent": "code-review",
+          "snapshot": {
+            "version": 1,
+            "rosterDigest": "e74884d738aa15ea",
+            "agent": "code-review",
+            "role": "reviewer",
+            "model": {
+              "reference": "lan/code-review-slot-1",
+              "providerID": "lan",
+              "alias": "code-review-slot-1",
+              "upstreamID": "/weights/glm.gguf",
+              "provider": {
+                "kind": "openai-compatible",
+                "contextSource": "llama.cpp",
+                "baseURL": "http://192.168.231.21:8080/v1",
+                "timeoutMs": 1800000,
+                "models": {
+                  "code-review-slot-1": {
+                    "id": "/weights/glm.gguf",
+                    "name": "GLM 5.3 on LAN · slot 1",
+                    "tools": true,
+                    "context": 524288,
+                    "outputMode": "server",
+                    "contextMode": "manual",
+                    "slot": 1
+                  }
+                },
+                "parallelSlots": 3
+              },
+              "destination": "http://192.168.231.21:8080",
+              "lane": "192.168.231.21:8080#1",
+              "contextEvidence": null
+            },
+            "profile": "Review code changes for correctness and regressions; flag missing tests only for changed behaviour. Return findings with file paths and line numbers.",
+            "prompt": "You are a code reviewer. Read the files and change descriptions supplied by the coordinator. Report actionable bugs with severity, file paths, line numbers, and reasoning. Do not edit files. You cannot run shell commands: work from the diff and the evidence you are given, and say what you could not confirm.",
+            "effort": null,
+            "compaction": {
+              "auto": false,
+              "prune": false
+            },
+            "steps": 32,
+            "bounds": {
+              "modelRequests": 64,
+              "timeoutMs": 2147483647
+            },
+            "team": {
+              "concurrency": 1,
+              "prefillLimit": 0,
+              "reconcile": "slots"
+            },
+            "standing": "[Standing] Main spot-checks finished work and rewards tests that prove the change; first-pass approval; a helpful message to a teammate; a small focused diff.\nYou have no rewards yet."
+          },
+          "snapshotDigest": "776447ade0af0a7796dadc76bb09ce8795edf7fdd76af6a42e7698676724cdb1"
+        },
+        "round": 1,
+        "taskSnapshotDigest": "3c1801f604d8f811421976c640af0208f195796d889de083342b358f31946557",
+        "taskDeadlineAt": 1700000016000,
+        "createdAt": 1700000017000,
+        "baseReceiptID": null,
+        "identityHash": "96deb7df901163a4e1021993345b2c53bcd2583c81cd41b9ee60b2c5325e61a4",
+        "sessionID": "ses_content_review"
+      },
+      "verdict": {
+        "version": 1,
+        "reviewID": "review-00000000000000000000000000000001",
+        "identityHash": "96deb7df901163a4e1021993345b2c53bcd2583c81cd41b9ee60b2c5325e61a4",
+        "sessionID": "ses_content_review",
+        "candidate": {
+          "commit": "0000000000000000000000000000000000000003",
+          "tree": "0000000000000000000000000000000000000004",
+          "files": [
+            "src/api/app.js"
+          ],
+          "writerCommit": "0000000000000000000000000000000000000005",
+          "ref": "refs/nurel/candidates/task-00000000000000000000000000000006/0000000000000000000000000000000000000003"
+        },
+        "approved": true,
+        "findings": "No findings",
+        "userID": "msg_content_user",
+        "assistantID": "msg_verdict",
+        "createdAt": 1700000007000
+      }
+    },
+    {
+      "review": {
+        "version": 2,
+        "id": "review-00000000000000000000000000000008",
+        "taskID": "task-00000000000000000000000000000012",
+        "coordinator": {
+          "sessionID": "ses_coord",
+          "directory": "/tmp/sample-review"
+        },
+        "directory": "/tmp/sample-review/.nurel/reviews/review-00000000000000000000000000000008",
+        "candidate": {
+          "commit": "0000000000000000000000000000000000000010",
+          "tree": "0000000000000000000000000000000000000004",
+          "files": [
+            "src/api/app.js"
+          ],
+          "writerCommit": "0000000000000000000000000000000000000011",
+          "ref": "refs/nurel/candidates/task-00000000000000000000000000000012/0000000000000000000000000000000000000010"
+        },
+        "base": {
+          "commit": "0000000000000000000000000000000000000018",
+          "tree": "0000000000000000000000000000000000000015"
+        },
+        "artifacts": [],
+        "reviewer": {
+          "agent": "code-review",
+          "snapshot": {
+            "version": 1,
+            "rosterDigest": "e74884d738aa15ea",
+            "agent": "code-review",
+            "role": "reviewer",
+            "model": {
+              "reference": "lan/code-review-slot-1",
+              "providerID": "lan",
+              "alias": "code-review-slot-1",
+              "upstreamID": "/weights/glm.gguf",
+              "provider": {
+                "kind": "openai-compatible",
+                "contextSource": "llama.cpp",
+                "baseURL": "http://192.168.231.21:8080/v1",
+                "timeoutMs": 1800000,
+                "models": {
+                  "code-review-slot-1": {
+                    "id": "/weights/glm.gguf",
+                    "name": "GLM 5.3 on LAN · slot 1",
+                    "tools": true,
+                    "context": 524288,
+                    "outputMode": "server",
+                    "contextMode": "manual",
+                    "slot": 1
+                  }
+                },
+                "parallelSlots": 3
+              },
+              "destination": "http://192.168.231.21:8080",
+              "lane": "192.168.231.21:8080#1",
+              "contextEvidence": null
+            },
+            "profile": "Review code changes for correctness and regressions; flag missing tests only for changed behaviour. Return findings with file paths and line numbers.",
+            "prompt": "You are a code reviewer. Read the files and change descriptions supplied by the coordinator. Report actionable bugs with severity, file paths, line numbers, and reasoning. Do not edit files. You cannot run shell commands: work from the diff and the evidence you are given, and say what you could not confirm.",
+            "effort": null,
+            "compaction": {
+              "auto": false,
+              "prune": false
+            },
+            "steps": 32,
+            "bounds": {
+              "modelRequests": 64,
+              "timeoutMs": 2147483647
+            },
+            "team": {
+              "concurrency": 1,
+              "prefillLimit": 0,
+              "reconcile": "slots"
+            },
+            "standing": "[Standing] Main spot-checks finished work and rewards tests that prove the change; first-pass approval; a helpful message to a teammate; a small focused diff.\nYou have no rewards yet."
+          },
+          "snapshotDigest": "776447ade0af0a7796dadc76bb09ce8795edf7fdd76af6a42e7698676724cdb1"
+        },
+        "round": 1,
+        "taskSnapshotDigest": "3c1801f604d8f811421976c640af0208f195796d889de083342b358f31946557",
+        "taskDeadlineAt": 1700000019000,
+        "createdAt": 1700000020000,
+        "baseReceiptID": null,
+        "identityHash": "25de51007d9bdb1e296943b0890ddde1daf33c8485ce2250b217f2fea66ce475",
+        "sessionID": "ses_content_review"
+      },
+      "verdict": {
+        "version": 1,
+        "reviewID": "review-00000000000000000000000000000008",
+        "identityHash": "25de51007d9bdb1e296943b0890ddde1daf33c8485ce2250b217f2fea66ce475",
+        "sessionID": "ses_content_review",
+        "candidate": {
+          "commit": "0000000000000000000000000000000000000010",
+          "tree": "0000000000000000000000000000000000000004",
+          "files": [
+            "src/api/app.js"
+          ],
+          "writerCommit": "0000000000000000000000000000000000000011",
+          "ref": "refs/nurel/candidates/task-00000000000000000000000000000012/0000000000000000000000000000000000000010"
+        },
+        "approved": false,
+        "findings": "The ownership check is missing",
+        "userID": "msg_content_user",
+        "assistantID": "msg_verdict",
+        "createdAt": 1700000013000
+      }
+    }
+  ]
+}

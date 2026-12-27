@@ -1,0 +1,7 @@
+[
+ {
+  "file": "src/motion-page.js",
+  "name": "window",
+  "reason": "motionCollector runs in the page: src/motion-run.js sends its source to the browser, whose global it is"
+ }
+]

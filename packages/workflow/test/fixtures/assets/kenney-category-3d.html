@@ -1,0 +1,238 @@
+
+<!DOCTYPE html>
+<html lang='en'>
+
+	<head>
+
+		<meta charset='utf-8'>
+		<meta name='viewport' content='width=device-width, initial-scale=1'>
+
+		<title>Assets &middot; Kenney</title>
+
+		<meta name='description' content=''>
+		<meta name='keywords' content='Games, Software, Game assets, Assets, Gamedev'>
+		<meta name='author' content='Kenney'>
+
+		<meta name="robots" content="noai, noimageai">
+		<meta name="tdm-reservation" content="1">
+
+		<script>
+
+			(function(){
+
+				const savedTheme = localStorage.getItem('theme');
+				const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+				if(savedTheme === 'dark' || (!savedTheme && systemDark)){
+
+					document.documentElement.classList.add('dark');
+
+				}else{
+
+					document.documentElement.classList.remove('dark');
+
+				}
+
+			})();
+
+		</script>
+
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/bootstrap-grid.min.css?1' />
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/fonts.css?1' />
+
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/kenney.css?1' />
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/kenney-common.css?1' />
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/kenney-dark.css?1' />
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/kenney-forms.css?1' />
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/kenney-sidebar.css?1' />
+
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/animate.min.css?1' />
+		<link rel='stylesheet' type='text/css' href='https://kenney.nl/data/css/code-github-dark-dimmed.css' />
+
+		<!-- OpenGraph !-->
+
+		<meta property='og:url'	content='https://kenney.nl/assets' />
+		<meta property='og:type' content='article' />
+
+		<meta property='og:title' content='Assets &middot; Kenney' />
+
+		<!-- Meta !-->
+
+		<meta name='twitter:card' content='summary_large_image'>
+		<meta property='twitter:domain' content='kenney.nl'>
+		<meta property='twitter:url' content='https://kenney.nl/assets'>
+		<meta name='twitter:title' content='Assets &middot; Kenney'>
+
+		<meta property='og:image'	content='https://kenney.nl/data/img/kenney-promo.png' />
+
+			<link rel="alternate" type="application/rss+xml" title="Latest game assets" href="https://kenney.nl/feed"/>
+			<link rel="alternate" type="application/json" title="Latest game assets" href="https://kenney.nl/feed"/>
+
+
+	</head>
+
+	<body class='wrapper'>
+
+
+	<a target='_blank' href='https://kenney.itch.io/kenney-game-assets' class='warning no-select'><img src='https://kenney.nl/data/img/sparkles.svg' height='20px' style='vertical-align: bottom; margin-right:0.25em' /> Get Kenney Game Assets All-in-1 to download <em>everything</em> at once, plus free updates!</a>
+
+
+		<div id='header-container'>
+			<div id='header'>
+
+				<div class='logo-full mobile-show'>
+					<a href='https://kenney.nl'><img src="https://kenney.nl/data/img/logo.png" srcset="https://kenney.nl/data/img/logo@2.png 2x"/></a>
+				</div>
+
+					<div class="navigation">
+
+						<ul>
+							<li class='icon mobile-show'><a href='#' onclick="openNavigation()"><span><img width='20' height='20' style='vertical-align: middle;' src='https://kenney.nl/data/img/icons/menu.svg'/></span></a></li>
+
+							<li class='logo mobile-hide'>
+								<a href='https://kenney.nl'><img src="https://kenney.nl/data/img/logo.png" srcset="https://kenney.nl/data/img/logo@2.png 2x"/></a>
+							</li>
+
+							<div class='mobile-hide'>
+								<li class='item '><a href='https://kenney.nl/games'><span>Games</span></a></li>
+								<li class='item '><a href='https://kenney.nl/tools'><span>Tools</span></a></li>
+								<li class='item active'><a href='https://kenney.nl/assets'><span>Assets</span></a></li>
+								<li class='item '><a href='https://kenney.nl/starter-kits'><span>Starter Kits</span></a></li>
+							</div>
+						</ul>
+
+					</div>
+
+					<div class="navigation right">
+
+						<ul class='mobile-hide'>
+							<li class='icon'><a class='toggle-theme' href='#'><img width='20' height='20' style='vertical-align: middle' src='https://kenney.nl/data/img/icons/icon-mode-dark.svg'/></a></li>
+							<li class='item '><a href='https://kenney.nl/donate'><span>Donate</span></a></li>
+						</ul>
+
+					</div>
+
+					<div id="sidebar" class='sidebar' class='no-select'>
+
+						<a href="javascript:void(0)" class="close" onclick="closeNavigation()">&times;</a>
+
+						<div class="sidebar-menu">
+							<a href="https://kenney.nl/games">Games</a>
+							<a href="https://kenney.nl/tools">Tools</a>
+							<a href="https://kenney.nl/assets">Assets</a>
+							<a href="https://kenney.nl/starter-kits">Starter Kits</a>
+						</div>
+
+						<hr>
+
+						<div class="sidebar-menu small">
+							<a href="https://kenney.nl/support">Support</a>
+							<a href="https://kenney.nl/knowledge-base">Knowledge Base</a>
+							<a href="https://kenney.nl/donate">Donate</a>
+						</div>
+
+						<hr>
+
+						<div class="sidebar-menu small">
+							<a class='toggle-theme' href='#'><img width='20' height='20' style='vertical-align: middle; filter: brightness(0) invert(1)' src='https://kenney.nl/data/img/icons/icon-mode-dark.svg'/></a>
+						</div>
+
+					</div>
+
+				<div style='clear:both'></div>
+
+			</div>
+		</div>
+
+		<!-- Tab !-->
+
+		<div id='content'>
+<link rel="alternate" type="application/rss+xml" title="Kenney Feed" href="/feed" >
+
+
+<section class='no-padding mobile-padding'>
+
+	<div class='container large text-justify'>
+
+		<form action='https://kenney.nl/assets/category:3D' autoComplete='none'>
+			<div class='row justify-content-center text-center'>
+
+				<div class='col-md-4' style='position:relative'>
+					<img style='vertical-align:middle; position:absolute; left:20px; top:8px; opacity:0.5' src='https://kenney.nl/data/img/icons/search.svg'/>
+
+					<input autocomplete='off' type='search' placeholder='Search' name='search' value='' style='text-align:center; font-family: "Noto Sans"; font-weight:800; font-size: 0.9em'/>
+
+											<a style='vertical-align:sub; font-size: 1.5em; text-decoration:none; position:absolute; right:23px; top:5px' href='https://kenney.nl/assets'>&times;</a>
+									</div>
+
+			</div>
+		</form>
+
+		<div class='row justify-content-center text-center'>
+
+			<div class='col-lg-5' style='position:relative'>
+				<p class='bold cloud no-select' style='overflow:visible'>
+					<a class='' href="https://kenney.nl/assets/category:2D">2D</a>
+					<a class='selected' href="https://kenney.nl/assets/category:3D">3D</a>
+					<a class='' href="https://kenney.nl/assets/tag:interface">UI</a>
+					<a class='' href="https://kenney.nl/assets/category:Audio">Audio</a>
+					<a class='' href="https://kenney.nl/assets/tag:pixel">Pixel</a>
+					<a class='mobile-hide ' href="https://kenney.nl/assets/category:Textures">Textures</a>
+				</p>
+			</div>
+
+		</div>
+
+		<div class='row'>
+
+			<div class='col no-select align-self-start align-self-center'>
+				<p class='horizontal-list text-muted'>
+					<a href='https://kenney.nl/upcoming'>Upcoming</a>
+				</p>
+			</div>
+
+			<div class='col text-right no-select align-self-end align-self-center'>
+				<form action='https://kenney.nl/assets/category:3D'>
+
+
+					<p class='horizontal-list text-muted'>
+						<span style='border-right:none; margin-right:0'>Sort by</span>
+						<span>
+							<select onchange="this.form.submit()" id="sort" name="sort" style='font-size:100% !important; width:auto; padding: 0.5em; font-size: 0.8em; border-right: 0.7em solid transparent;'>
+
+
+								<option value="release" >Release date</option>
+								<option value="update" selected>Latest update</option>
+								<option value="amount" >Quantity</option>
+								<option value="name" >Name</option>
+							</select>
+						</span>
+					</p>
+				</form>
+			</div>
+
+		</div>
+
+		<div class='row margin-top'>
+
+
+
+				<div class='col-md-3'>
+					<div class='asset'>
+						<a href='https://kenney.nl/assets/mini-shop'>
+							<div class='cover' style='background-image:url("https://kenney.nl/media/pages/assets/mini-shop/dd6950b1df-1793625382/sample-400x.png")'></div>
+						</a>
+						<h2><a href='https://kenney.nl/assets/mini-shop'>Mini Shop</a></h2>
+						<span class='bold text-muted'><span><a href='https://kenney.nl/assets/category:3D'>3D</a></span><span class='horizontal-separator'>&bull;</span><a href='https://kenney.nl/assets/series:Mini'>Mini</a></span>
+					</div>
+				</div>
+<div class='asset'>
+						<a href='https://kenney.nl/assets/car-kit'>
+							<div class='cover' style='background-image:url("https://kenney.nl/media/pages/assets/car-kit/81f9d77bc7-1775131953/preview-400x.png")'></div>
+						</a>
+						<h2><a href='https://kenney.nl/assets/car-kit'>Car Kit</a></h2>
+						<span class='bold text-muted'><span><a href='https://kenney.nl/assets/category:3D'>3D</a></span><span class='horizontal-separator'>&bull;</span><a href='https://kenney.nl/assets/series:Transport'>Transport</a></span>
+					</div>
+				</div>
+<a href='https://kenney.nl/assets/category:3D/page:2'>2</a>
+</body></html>

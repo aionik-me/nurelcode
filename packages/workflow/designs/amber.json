@@ -1,0 +1,41 @@
+{
+  "glyphs": {
+    "border": "double",
+    "spinner": ["|", "/", "-", "\\"],
+    "bar": ["█", "░"],
+    "spark": "▁▂▃▄▅▆▇█",
+    "line": "═", "dash": "-", "head": ">", "back": "<", "lane": "║", "packet": "*", "ellipsis": "…",
+    "slot": { "busy": "█", "read": "▒", "free": "░" },
+    "logo": "▓▒",
+    "chart": "blocks",
+    "tiers": {
+      "box": {
+        "bar": ["■", "·"],
+        "slot": {"busy": "■", "read": ":", "free": "·"},
+        "logo": "■:",
+        "chart": "ascii"
+      },
+      "basic": {
+        "border": "++++=|++",
+        "bar": ["#", "·"],
+        "slot": {"busy": "#", "read": ":", "free": "·"},
+        "logo": "#:",
+        "line": "=",
+        "lane": "|",
+        "chart": "ascii"
+      },
+      "ascii": {
+        "border": "++++=|++",
+        "bar": ["#", "."],
+        "slot": {"busy": "#", "read": ":", "free": "."},
+        "logo": "#:",
+        "line": "=",
+        "lane": "|",
+        "ellipsis": ".",
+        "chart": "ascii"
+      }
+    }
+  },
+  "motion": "calm",
+  "finish": "crt"
+}

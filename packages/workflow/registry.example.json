@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "main": "lan/glm",
+  "compaction": { "auto": true, "prune": false },
+  "providers": {
+    "lan": {
+      "kind": "openai-compatible",
+      "contextSource": "llama.cpp",
+      "baseURL": "http://192.168.231.21:8080/v1",
+      "timeoutMs": 1800000,
+      "models": {
+        "glm": { "id": null, "name": "GLM 5.3 on LAN", "tools": true, "context": 32768, "outputMode": "server" }
+      }
+    },
+    "ollama": {
+      "kind": "ollama",
+      "baseURL": "http://127.0.0.1:11434/v1",
+      "timeoutMs": 1800000,
+      "models": {}
+    },
+    "image-local": {
+      "kind": "openai-images",
+      "baseURL": "http://127.0.0.1:8081/v1",
+      "timeoutMs": 300000,
+      "models": {}
+    },
+    "openrouter": {
+      "kind": "openrouter",
+      "baseURL": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "timeoutMs": 300000,
+      "models": {}
+    }
+  },
+  "specialists": {
+    "code-review": {
+      "enabled": false,
+      "kind": "agent",
+      "model": null,
+      "description": "Review code changes for correctness and regressions; flag missing tests only for changed behaviour. Return findings with file paths and line numbers.",
+      "prompt": "You are a code reviewer. Read the files and change descriptions supplied by the coordinator. Report actionable bugs with severity, file paths, line numbers, and reasoning. Do not edit files. You cannot run shell commands: work from the diff and the evidence you are given, and say what you could not confirm.",
+      "steps": 32
+    },
+    "image-to-text": {
+      "enabled": false,
+      "kind": "vision",
+      "model": null,
+      "description": "Read an image, transcribe visible text, or describe visual details."
+    },
+    "text-to-image": {
+      "enabled": false,
+      "kind": "image",
+      "model": null,
+      "description": "Generate an image from a prompt and save it in the workspace."
+    }
+  }
+}

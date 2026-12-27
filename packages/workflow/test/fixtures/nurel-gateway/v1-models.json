@@ -1,0 +1,107 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "id": "deepseek",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "glm",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "ornith",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "pennyroyal",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "pr-262k",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "pr-524k",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "qwen27b",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "qwen27b-b",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "qwen36",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "qwen36-a",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "qwen36-b",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "swift",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "swift-b",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "swift-small",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "@coder",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "@main",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  },
+  {
+   "id": "@reviewer",
+   "object": "model",
+   "created": 0,
+   "owned_by": "nurel-router"
+  }
+ ]
+}

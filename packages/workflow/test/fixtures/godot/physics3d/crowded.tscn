@@ -1,0 +1,213 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="BoxShape3D" id="CentralShape"]
+size = Vector3(30, 30, 30)
+
+[sub_resource type="BoxShape3D" id="SmallShape"]
+size = Vector3(1, 1, 1)
+
+[node name="Crowded" type="Node3D"]
+
+[node name="Central" type="RigidBody3D" parent="."]
+freeze = true
+
+[node name="Shape" type="CollisionShape3D" parent="Central"]
+shape = SubResource("CentralShape")
+
+[node name="Collider00" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -10, -12)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider00"]
+shape = SubResource("SmallShape")
+
+[node name="Collider01" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -10, -9)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider01"]
+shape = SubResource("SmallShape")
+
+[node name="Collider02" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -10, -6)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider02"]
+shape = SubResource("SmallShape")
+
+[node name="Collider03" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -10, -3)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider03"]
+shape = SubResource("SmallShape")
+
+[node name="Collider04" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -10, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider04"]
+shape = SubResource("SmallShape")
+
+[node name="Collider05" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -10, 3)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider05"]
+shape = SubResource("SmallShape")
+
+[node name="Collider06" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -10, 6)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider06"]
+shape = SubResource("SmallShape")
+
+[node name="Collider07" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -10, 9)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider07"]
+shape = SubResource("SmallShape")
+
+[node name="Collider08" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -6, -12)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider08"]
+shape = SubResource("SmallShape")
+
+[node name="Collider09" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -6, -9)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider09"]
+shape = SubResource("SmallShape")
+
+[node name="Collider10" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -6, -6)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider10"]
+shape = SubResource("SmallShape")
+
+[node name="Collider11" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -6, -3)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider11"]
+shape = SubResource("SmallShape")
+
+[node name="Collider12" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -6, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider12"]
+shape = SubResource("SmallShape")
+
+[node name="Collider13" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -6, 3)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider13"]
+shape = SubResource("SmallShape")
+
+[node name="Collider14" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -6, 6)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider14"]
+shape = SubResource("SmallShape")
+
+[node name="Collider15" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -6, 9)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider15"]
+shape = SubResource("SmallShape")
+
+[node name="Collider16" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -2, -12)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider16"]
+shape = SubResource("SmallShape")
+
+[node name="Collider17" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -2, -9)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider17"]
+shape = SubResource("SmallShape")
+
+[node name="Collider18" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -2, -6)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider18"]
+shape = SubResource("SmallShape")
+
+[node name="Collider19" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -2, -3)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider19"]
+shape = SubResource("SmallShape")
+
+[node name="Collider20" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -2, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider20"]
+shape = SubResource("SmallShape")
+
+[node name="Collider21" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -2, 3)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider21"]
+shape = SubResource("SmallShape")
+
+[node name="Collider22" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -2, 6)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider22"]
+shape = SubResource("SmallShape")
+
+[node name="Collider23" type="StaticBody3D" parent="."]
+position = Vector3(14.75, -2, 9)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider23"]
+shape = SubResource("SmallShape")
+
+[node name="Collider24" type="StaticBody3D" parent="."]
+position = Vector3(14.75, 2, -12)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider24"]
+shape = SubResource("SmallShape")
+
+[node name="Collider25" type="StaticBody3D" parent="."]
+position = Vector3(14.75, 2, -9)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider25"]
+shape = SubResource("SmallShape")
+
+[node name="Collider26" type="StaticBody3D" parent="."]
+position = Vector3(14.75, 2, -6)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider26"]
+shape = SubResource("SmallShape")
+
+[node name="Collider27" type="StaticBody3D" parent="."]
+position = Vector3(14.75, 2, -3)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider27"]
+shape = SubResource("SmallShape")
+
+[node name="Collider28" type="StaticBody3D" parent="."]
+position = Vector3(14.75, 2, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider28"]
+shape = SubResource("SmallShape")
+
+[node name="Collider29" type="StaticBody3D" parent="."]
+position = Vector3(14.75, 2, 3)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider29"]
+shape = SubResource("SmallShape")
+
+[node name="Collider30" type="StaticBody3D" parent="."]
+position = Vector3(14.75, 2, 6)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider30"]
+shape = SubResource("SmallShape")
+
+[node name="Collider31" type="StaticBody3D" parent="."]
+position = Vector3(14.75, 2, 9)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider31"]
+shape = SubResource("SmallShape")
+
+[node name="Collider32" type="StaticBody3D" parent="."]
+position = Vector3(0, 0, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Collider32"]
+shape = SubResource("SmallShape")

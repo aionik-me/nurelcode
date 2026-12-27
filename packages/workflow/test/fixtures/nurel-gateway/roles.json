@@ -1,0 +1,55 @@
+{
+ "schema": "nurel.connect/v1",
+ "rev": 36,
+ "user": "example-user",
+ "roles": {
+  "coder": {
+   "chain": [
+    "qwen36",
+    "pennyroyal"
+   ],
+   "source": "operator",
+   "active": "qwen36",
+   "model": "qwen36-a",
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   },
+   "about": "worker agents: tools and the most parallel streams, not the coordinator's model"
+  },
+  "main": {
+   "chain": [
+    "pennyroyal",
+    "qwen36"
+   ],
+   "source": "operator",
+   "active": "pennyroyal",
+   "model": "pr-262k",
+   "context": {
+    "window": 524288,
+    "max_output": 524288
+   },
+   "about": "coordinator / planner: the strongest long-context model with tools"
+  },
+  "reviewer": {
+   "chain": [
+    "ornith",
+    "pennyroyal"
+   ],
+   "source": "operator",
+   "active": "ornith",
+   "model": "ornith",
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   },
+   "about": "independent review: another model family than the coder, not the coordinator's model"
+  }
+ },
+ "choices": {},
+ "profiles": {
+  "coder": "worker agents: tools and the most parallel streams, not the coordinator's model",
+  "main": "coordinator / planner: the strongest long-context model with tools",
+  "reviewer": "independent review: another model family than the coder, not the coordinator's model"
+ }
+}

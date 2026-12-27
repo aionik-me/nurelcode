@@ -1,0 +1,238 @@
+{
+  "nurelcode": {
+    "label": "Sky Temple",
+    "group": "Adventure",
+    "design": "sky",
+    "about": "marble halls above the clouds, gold trim",
+    "cast": {"main": "bird", "coder": "drone", "reviewer": "ghost", "council": ["sage", "fairy", "flask"]}
+  },
+  "defs": {
+    "bg": "#eef4fa",
+    "panel": "#e3ecf5",
+    "element": "#d6e2ee",
+    "border": "#a3b7cb",
+    "borderHi": "#9a7826",
+    "subtle": "#c9d7e5",
+    "text": "#1d2a3a",
+    "muted": "#526174",
+    "primary": "#1d66a5",
+    "secondary": "#7c5f0f",
+    "accent": "#6449ad",
+    "error": "#b0303a",
+    "warning": "#955200",
+    "success": "#297046",
+    "info": "#1a6d7b",
+    "addedBg": "#d7eedd",
+    "removedBg": "#f5dadd"
+  },
+  "theme": {
+    "primary": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "secondary": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "accent": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "error": {
+      "dark": "error",
+      "light": "error"
+    },
+    "warning": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "success": {
+      "dark": "success",
+      "light": "success"
+    },
+    "info": {
+      "dark": "info",
+      "light": "info"
+    },
+    "text": {
+      "dark": "text",
+      "light": "text"
+    },
+    "textMuted": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "background": {
+      "dark": "bg",
+      "light": "bg"
+    },
+    "backgroundPanel": {
+      "dark": "panel",
+      "light": "panel"
+    },
+    "backgroundElement": {
+      "dark": "element",
+      "light": "element"
+    },
+    "border": {
+      "dark": "border",
+      "light": "border"
+    },
+    "borderActive": {
+      "dark": "borderHi",
+      "light": "borderHi"
+    },
+    "borderSubtle": {
+      "dark": "subtle",
+      "light": "subtle"
+    },
+    "diffAdded": {
+      "dark": "success",
+      "light": "success"
+    },
+    "diffRemoved": {
+      "dark": "error",
+      "light": "error"
+    },
+    "diffContext": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "diffHunkHeader": {
+      "dark": "info",
+      "light": "info"
+    },
+    "diffHighlightAdded": {
+      "dark": "success",
+      "light": "success"
+    },
+    "diffHighlightRemoved": {
+      "dark": "error",
+      "light": "error"
+    },
+    "diffAddedBg": {
+      "dark": "addedBg",
+      "light": "addedBg"
+    },
+    "diffRemovedBg": {
+      "dark": "removedBg",
+      "light": "removedBg"
+    },
+    "diffContextBg": {
+      "dark": "panel",
+      "light": "panel"
+    },
+    "diffLineNumber": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "diffAddedLineNumberBg": {
+      "dark": "addedBg",
+      "light": "addedBg"
+    },
+    "diffRemovedLineNumberBg": {
+      "dark": "removedBg",
+      "light": "removedBg"
+    },
+    "markdownText": {
+      "dark": "text",
+      "light": "text"
+    },
+    "markdownHeading": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "markdownLink": {
+      "dark": "info",
+      "light": "info"
+    },
+    "markdownLinkText": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "markdownCode": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "markdownBlockQuote": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "markdownEmph": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "markdownStrong": {
+      "dark": "text",
+      "light": "text"
+    },
+    "markdownHorizontalRule": {
+      "dark": "border",
+      "light": "border"
+    },
+    "markdownListItem": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "markdownListEnumeration": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "markdownImage": {
+      "dark": "info",
+      "light": "info"
+    },
+    "markdownImageText": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "markdownCodeBlock": {
+      "dark": "text",
+      "light": "text"
+    },
+    "syntaxComment": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "syntaxKeyword": {
+      "dark": "accent",
+      "light": "accent"
+    },
+    "syntaxFunction": {
+      "dark": "primary",
+      "light": "primary"
+    },
+    "syntaxVariable": {
+      "dark": "text",
+      "light": "text"
+    },
+    "syntaxString": {
+      "dark": "success",
+      "light": "success"
+    },
+    "syntaxNumber": {
+      "dark": "warning",
+      "light": "warning"
+    },
+    "syntaxType": {
+      "dark": "info",
+      "light": "info"
+    },
+    "syntaxOperator": {
+      "dark": "secondary",
+      "light": "secondary"
+    },
+    "syntaxPunctuation": {
+      "dark": "muted",
+      "light": "muted"
+    },
+    "selectedListItemText": {
+      "dark": "bg",
+      "light": "bg"
+    },
+    "backgroundMenu": {
+      "dark": "element",
+      "light": "element"
+    }
+  }
+}

@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "files": {
+    "agent-admin.js": {
+      "toolNames": 1
+    },
+    "agents-plugin.js": {
+      "tuiReads": 1
+    },
+    "agents.js": {
+      "toolNames": 1
+    },
+    "app-shot.js": {
+      "sdkCalls": 1
+    },
+    "attachment-plugin.js": {
+      "sdkCalls": 1,
+      "partWrites": 1
+    },
+    "attachments.js": {
+      "partWrites": 1
+    },
+    "background-plugin.js": {
+      "tuiReads": 1
+    },
+    "background.js": {
+      "sdkCalls": 6,
+      "toolNames": 1,
+      "partWrites": 1
+    },
+    "blender-plugin.js": {
+      "tuiReads": 1
+    },
+    "bridge-plugin.js": {
+      "tuiReads": 1,
+      "eventNames": 1
+    },
+    "cache-layout-plugin.js": {
+      "sdkCalls": 1
+    },
+    "cli-commands.js": {
+      "toolNames": 2
+    },
+    "cli.js": {
+      "toolNames": 7
+    },
+    "comms-runtime.js": {
+      "toolNames": 1
+    },
+    "comms.js": {
+      "toolNames": 5
+    },
+    "compaction-cache.js": {
+      "partWrites": 1
+    },
+    "companion-server.js": {
+      "eventNames": 4,
+      "partWrites": 1
+    },
+    "config.js": {
+      "toolNames": 6
+    },
+    "council-engine.js": {
+      "toolNames": 4
+    },
+    "council-hooks.js": {
+      "toolNames": 12
+    },
+    "council-plugin.js": {
+      "sdkCalls": 11,
+      "tuiReads": 1,
+      "eventNames": 2,
+      "toolNames": 2,
+      "partWrites": 2
+    },
+    "cut-off-plugin.js": {
+      "sdkCalls": 3,
+      "partWrites": 1
+    },
+    "design.js": {
+      "toolNames": 1
+    },
+    "endpoints.js": {
+      "partWrites": 3
+    },
+    "generation-plugin.js": {
+      "partWrites": 2
+    },
+    "generation-runtime.js": {
+      "partWrites": 1
+    },
+    "goal-plugin.js": {
+      "tuiReads": 1,
+      "toolNames": 1
+    },
+    "goal-tools.js": {
+      "sdkCalls": 1,
+      "toolNames": 4
+    },
+    "godot-plugin.js": {
+      "tuiReads": 1
+    },
+    "help.js": {
+      "toolNames": 1
+    },
+    "image-context.js": {
+      "partWrites": 1
+    },
+    "image-library-plugin.js": {
+      "tuiReads": 1,
+      "partWrites": 3
+    },
+    "image-library.js": {
+      "toolNames": 2
+    },
+    "image-read-plugin.js": {
+      "toolNames": 3
+    },
+    "image-tools.js": {
+      "partWrites": 1
+    },
+    "inline-commands-plugin.js": {
+      "sdkCalls": 4,
+      "partWrites": 1
+    },
+    "integrate-plugin.js": {
+      "eventNames": 1,
+      "toolNames": 7
+    },
+    "lessons.js": {
+      "tuiReads": 2
+    },
+    "machine-pool.js": {
+      "sdkCalls": 1,
+      "toolNames": 2
+    },
+    "mail-plugin.js": {
+      "sdkCalls": 1,
+      "tuiReads": 1,
+      "toolNames": 1
+    },
+    "mcp.js": {
+      "partWrites": 1
+    },
+    "media-plugin.js": {
+      "tuiReads": 1
+    },
+    "model-sync-plugin.js": {
+      "sdkCalls": 2
+    },
+    "orchestration-plugin.js": {
+      "tuiReads": 1
+    },
+    "pause-plugin.js": {
+      "sdkCalls": 2,
+      "toolNames": 11
+    },
+    "pause.js": {
+      "toolNames": 1
+    },
+    "permissions-command.js": {
+      "toolNames": 1
+    },
+    "prefix-stability.js": {
+      "partWrites": 1
+    },
+    "rea-plugin.js": {
+      "sdkCalls": 1,
+      "tuiReads": 1,
+      "eventNames": 1
+    },
+    "review-reminder.js": {
+      "sdkCalls": 3
+    },
+    "runtime-probe/probe-plugin.js": {
+      "sdkCalls": 1,
+      "toolNames": 1
+    },
+    "runtime-probe/session-watch.js": {
+      "sdkCalls": 2,
+      "partWrites": 1
+    },
+    "runtime-probe/tui-probe.jsx": {
+      "tuiReads": 1
+    },
+    "runtime-verify.js": {
+      "tuiReads": 6,
+      "toolNames": 1
+    },
+    "setup.js": {
+      "toolNames": 2
+    },
+    "status.js": {
+      "toolNames": 1
+    },
+    "summary-frames.js": {
+      "tuiReads": 1,
+      "partWrites": 1
+    },
+    "task-plugin.js": {
+      "sdkCalls": 1,
+      "toolNames": 1
+    },
+    "team-broker.js": {
+      "sdkCalls": 2,
+      "toolNames": 2
+    },
+    "team-checkout.js": {
+      "tuiReads": 1
+    },
+    "team-cleanup.js": {
+      "toolNames": 1
+    },
+    "team-coder-lineage.js": {
+      "sdkCalls": 1
+    },
+    "team-config.js": {
+      "toolNames": 1
+    },
+    "team-exit.js": {
+      "tuiReads": 3
+    },
+    "team-log.js": {
+      "toolNames": 2
+    },
+    "team-mail.js": {
+      "toolNames": 1
+    },
+    "team-native.js": {
+      "sdkCalls": 2
+    },
+    "team-plugin.js": {
+      "sdkCalls": 5,
+      "tuiReads": 1,
+      "toolNames": 3,
+      "partWrites": 4
+    },
+    "team-questions.js": {
+      "toolNames": 1
+    },
+    "team-reminders.js": {
+      "sdkCalls": 2
+    },
+    "team-restart.js": {
+      "sdkCalls": 1
+    },
+    "team-review-diff.js": {
+      "toolNames": 1
+    },
+    "team-review-execution.js": {
+      "partWrites": 2
+    },
+    "team-review-input.js": {
+      "sdkCalls": 3
+    },
+    "team-review-runner.js": {
+      "sdkCalls": 1,
+      "toolNames": 2
+    },
+    "team-review-worktree.js": {
+      "toolNames": 1
+    },
+    "team-roster.js": {
+      "sdkCalls": 1,
+      "partWrites": 2
+    },
+    "team-runner.js": {
+      "toolNames": 2,
+      "partWrites": 1
+    },
+    "team-stats.js": {
+      "toolNames": 2
+    },
+    "team-store.js": {
+      "toolNames": 2
+    },
+    "team-test-tiers.js": {
+      "toolNames": 1
+    },
+    "team-tool-hooks.js": {
+      "sdkCalls": 1,
+      "tuiReads": 1
+    },
+    "team-tools.js": {
+      "toolNames": 25
+    },
+    "team-worktree.js": {
+      "toolNames": 1
+    },
+    "tool-timing.js": {
+      "eventNames": 6
+    },
+    "transfer-plugin.js": {
+      "tuiReads": 1
+    },
+    "tui-app.jsx": {
+      "sdkCalls": 5,
+      "tuiReads": 52,
+      "eventNames": 7,
+      "toolNames": 2,
+      "partWrites": 2
+    },
+    "tui-config.js": {
+      "runtimePaths": 6
+    },
+    "ui/changes.jsx": {
+      "tuiReads": 3
+    },
+    "ui/comms-view.js": {
+      "toolNames": 4
+    },
+    "ui/council.jsx": {
+      "toolNames": 1
+    },
+    "ui/detail-model.js": {
+      "toolNames": 3
+    },
+    "ui/detail.jsx": {
+      "toolNames": 2
+    },
+    "ui/editor.jsx": {
+      "toolNames": 2
+    },
+    "ui/files.jsx": {
+      "tuiReads": 3
+    },
+    "ui/image-model.js": {
+      "toolNames": 3
+    },
+    "ui/image-view.jsx": {
+      "toolNames": 1
+    },
+    "ui/mission-model.js": {
+      "toolNames": 1
+    },
+    "ui/mission.jsx": {
+      "toolNames": 1
+    },
+    "ui/screens.jsx": {
+      "toolNames": 2
+    },
+    "ui/watch-model.js": {
+      "toolNames": 1
+    },
+    "ui/workflow-model.js": {
+      "toolNames": 5
+    },
+    "ui/workflow.jsx": {
+      "toolNames": 6
+    },
+    "usage.js": {
+      "sdkCalls": 1
+    },
+    "view-plugin.js": {
+      "tuiReads": 1
+    }
+  }
+}

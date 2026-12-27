@@ -1,0 +1,355 @@
+// The phone server embeds this function alongside mobileClient. No module state,
+// browser speech services or persistent storage participate in a conversation.
+export function voiceControls(window, host, liveVoice, voiceTurns) {
+  const by = (id) => window.document.getElementById(id)
+  const draft = by("draft")
+  const dictate = by("dictate")
+  const speaker = by("read-replies")
+  const play = by("play-reply")
+  const stop = by("voice-stop")
+  const conversation = by("live-conversation")
+  const skip = by("skip-reply")
+  const note = by("voice-note")
+  const limit = 8 * 1024 * 1024
+  const types = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm", "audio/ogg", "audio/wav"]
+  const fileTypes = ["audio/webm", "audio/mp4", "audio/ogg", "audio/wav", "audio/mpeg", "audio/aac", "audio/flac"]
+  const mime = window.isSecureContext && window.navigator.mediaDevices?.getUserMedia && window.MediaRecorder
+    ? types.find((type) => !window.MediaRecorder.isTypeSupported || window.MediaRecorder.isTypeSupported(type)) : undefined
+  let fileOnly = !mime
+  let enabled = false
+  let misses = 0
+  let turns
+  let approvedSession
+  let turn
+  let active
+  const live = liveVoice?.(window, {
+    ready: () => host.ready() && host.idle(), pause,
+    message: (text) => {
+      message(text)
+      host.changed()
+    },
+    capture: (clip) => transcribe(begin(true, "transcribing", "Transcribing your turn…", true), clip),
+  })
+
+  function message(text = "") {
+    note.hidden = !text
+    note.textContent = text
+  }
+
+  function render() {
+    const capture = active?.capture
+    const recording = active?.phase === "recording"
+    by("dictate-label").textContent = recording ? "Finish" : fileOnly ? "Choose audio" : "Dictate"
+    dictate.title = fileOnly ? "Add a short audio file to your draft" : "Record up to 60 seconds for your draft"
+    dictate.setAttribute("aria-pressed", String(recording))
+    dictate.disabled = !host.ready() || live?.running || Boolean(capture && !recording)
+    speaker.setAttribute("aria-pressed", String(enabled))
+    speaker.disabled = live?.running || !enabled && !host.ready()
+    dictate.hidden = Boolean(live?.running)
+    speaker.hidden = Boolean(live?.running || capture || active?.phase === "blocked")
+    by("voice").classList.toggle("live", Boolean(live?.running))
+    play.hidden = active?.phase !== "blocked"
+    stop.hidden = !active && !live?.running
+    stop.textContent = live?.running ? "Stop live" : capture ? "Cancel" : "Stop"
+    conversation.hidden = !live
+    conversation.setAttribute("aria-pressed", String(Boolean(live?.running)))
+    conversation.title = live?.running ? "Stop live conversation" : "Talk to Main"
+    conversation.setAttribute("aria-label", conversation.title)
+    conversation.disabled = !live?.running && (!host.ready() || !host.idle() || Boolean(capture))
+    skip.hidden = !active?.live || !["loading", "playing", "blocked"].includes(active.phase)
+    by("voice").hidden = false
+  }
+
+  function current(op) {
+    return active === op && host.ready() && op.session === host.session()
+  }
+
+  function discard(text = "") {
+    window.clearTimeout(turn?.timer)
+    turn?.controller?.abort()
+    turn = undefined
+    const op = active
+    active = undefined
+    if (op) {
+      window.clearTimeout(op.timer)
+      op.request?.abort()
+      op.picker?.remove()
+      if (op.recorder) {
+        op.recorder.onstop = op.recorder.ondataavailable = op.recorder.onerror = null
+        if (op.recorder.state === "recording") op.recorder.stop()
+      }
+      op.stream?.getTracks().forEach((track) => track.stop())
+      if (op.audio) {
+        op.audio.onended = op.audio.onerror = null
+        op.audio.pause()
+        op.audio.removeAttribute("src")
+        op.audio.load()
+      }
+      if (op.url) window.URL.revokeObjectURL(op.url)
+    }
+    message(text)
+    host.changed()
+  }
+
+  function begin(capture, phase, text, liveTurn = false) {
+    discard()
+    const op = { session: host.session(), capture, phase, live: liveTurn }
+    active = op
+    message(text)
+    host.changed()
+    return op
+  }
+
+  function reset() {
+    enabled = false
+    pause()
+  }
+
+  function pause(text) {
+    misses = 0
+    turns = undefined
+    live?.stop()
+    discard(text)
+  }
+
+  function fail(op, text) {
+    if (op.live) return pause(text)
+    discard(text)
+  }
+
+  function ended(op) {
+    if (op.live) live.interrupt()
+    discard()
+    if (op.live) live.listen(400)
+  }
+
+  function wants(ticket) {
+    return Boolean(ticket && turn === ticket && (ticket.live ? live.running : enabled))
+  }
+
+  async function post(op, route, body, type) {
+    op.request = new window.AbortController()
+    op.timer = window.setTimeout(() => {
+      if (active === op) fail(op, "Voice request timed out. Please try again.")
+    }, 90000)
+    const response = await window.fetch(route, {
+      method: "POST", body, headers: { "Content-Type": type },
+      credentials: "same-origin", redirect: "error", cache: "no-store", signal: op.request.signal,
+    })
+    if (response.status === 401 && current(op)) host.expired()
+    if (!response.ok) throw new Error("Voice request failed")
+    return response
+  }
+
+  async function transcribe(op, clip) {
+    if (!current(op)) return
+    if (!clip?.size || clip.size > limit) return fail(op, "Choose a nonempty clip up to 8 MB.")
+    const type = clip.type.split(";")[0].toLowerCase()
+    const format = type === "audio/x-wav" ? "audio/wav" : ["audio/x-m4a", "audio/m4a"].includes(type) ? "audio/mp4" : type
+    if (!fileTypes.includes(format)) {
+      return fail(op, "Choose a supported audio file, such as WAV or MP3.")
+    }
+    op.phase = "transcribing"
+    message(op.live ? "Transcribing your turn…" : "Transcribing to draft…")
+    host.changed()
+    try {
+      const response = await post(op, "voice/transcribe", clip, format)
+      const data = await response.json()
+      if (!current(op)) return
+      const text = typeof data.text === "string" && data.text.trim()
+      if (op.live && (!text || !turns?.accepts(text))) {
+        if (++misses >= 3) return pause("No clear speech in three turns. Check your microphone and try again.")
+        discard("No clear words. Nothing sent. Listening again…")
+        return live.listen(900)
+      }
+      if (!text) return fail(op, "No speech detected. Try again or type below.")
+      if (op.live) {
+        misses = 0
+        if (text.length > draft.maxLength) return pause("The spoken turn was too long. Start again with a shorter message.")
+        discard("Sending your spoken turn…")
+        if (!await host.send(text) && live.running) pause("Live conversation paused. Check the chat before starting again.")
+        return
+      }
+      // Preserve edits made during recording or upload. Only the composer sends.
+      const next = draft.value + (draft.value && !/\s$/.test(draft.value) ? " " : "") + text
+      if (next.length > draft.maxLength) return discard("That transcript won't fit. Shorten your draft and try again.")
+      draft.value = next
+      discard("Added to draft. Review before sending.")
+      draft.focus({ preventScroll: true })
+      draft.setSelectionRange(next.length, next.length)
+    } catch {
+      if (current(op)) fail(op, "Couldn't transcribe this clip. Try again or type below.")
+    }
+  }
+
+  function choose() {
+    const op = begin(true, "choosing", "Choose up to 60 seconds of audio for your draft.")
+    const picker = window.document.createElement("input")
+    op.picker = picker
+    picker.type = "file"
+    picker.accept = [...fileTypes, ".m4a", ".wav"].join(",")
+    picker.hidden = true
+    picker.oncancel = () => { if (current(op)) discard() }
+    picker.onchange = () => {
+      if (!current(op)) return
+      const clip = picker.files[0]
+      if (!clip) return discard()
+      return transcribe(op, clip)
+    }
+    by("voice").append(picker)
+    picker.click()
+  }
+
+  async function record() {
+    const op = begin(true, "permission", "Waiting for microphone permission…")
+    try {
+      const stream = await window.navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!current(op)) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      op.stream = stream
+      const recorder = new window.MediaRecorder(stream, { mimeType: mime })
+      op.recorder = recorder
+      const parts = []
+      let size = 0
+      recorder.ondataavailable = (event) => {
+        if (!current(op) || !event.data.size) return
+        size += event.data.size
+        if (size > limit) return discard("Recording exceeded 8 MB. Try a shorter clip.")
+        parts.push(event.data)
+      }
+      recorder.onstop = () => {
+        if (!current(op)) return
+        stream.getTracks().forEach((track) => track.stop())
+        window.clearTimeout(op.timer)
+        if (op.phase !== "finishing") return discard("Recording was interrupted. Try again or type below.")
+        return transcribe(op, new window.Blob(parts, { type: recorder.mimeType || mime }))
+      }
+      recorder.onerror = () => { if (current(op)) discard("Recording failed. Try again or type below.") }
+      recorder.start(1000)
+      op.phase = "recording"
+      op.timer = window.setTimeout(() => { if (current(op)) finish(op) }, 60000)
+      message("Recording · Finish to add to draft · 60 seconds max")
+      host.changed()
+    } catch (error) {
+      if (!current(op)) return
+      fileOnly = true
+      if (error.name === "NotAllowedError") return discard("Microphone blocked. Allow Microphone in site settings and reload, or choose audio.")
+      discard("Microphone unavailable. Choose an audio file or type below.")
+    }
+  }
+
+  function finish(op) {
+    if (op.phase !== "recording" || op.recorder.state !== "recording") return
+    op.phase = "finishing"
+    op.recorder.stop()
+    host.changed()
+  }
+
+  async function listen(op) {
+    op.phase = "playing"
+    message("Speaking summary…")
+    render()
+    try {
+      if (op.live) return await live.play(op.audioBlob, () => { if (current(op)) ended(op) },
+        () => { if (current(op)) discard() })
+      await op.audio.play()
+    } catch (error) {
+      if (!current(op)) return
+      if (error.name !== "NotAllowedError") return fail(op, "This reply couldn't play.")
+      op.phase = "blocked"
+      message("Your browser needs a tap to play this reply.")
+      render()
+    }
+  }
+
+  async function reply(id, receipt, liveTurn) {
+    const op = begin(false, "loading", "Preparing summary…", liveTurn)
+    try {
+      const response = await post(op, "voice/reply", JSON.stringify({ id, receipt }), "application/json")
+      if (!current(op)) return
+      if (response.status === 204) return ended(op)
+      const audio = await response.blob()
+      if (!current(op)) return
+      window.clearTimeout(op.timer)
+      if (!audio.size || audio.type.split(";")[0] !== "audio/mpeg") return fail(op, "No playable reply was returned.")
+      if (op.live) {
+        op.audioBlob = audio
+        op.timer = window.setTimeout(() => {
+          if (current(op)) fail(op, "Live conversation paused. This reply took too long to play.")
+        }, 90000)
+        return listen(op)
+      }
+      op.url = window.URL.createObjectURL(audio)
+      op.audio = new window.Audio(op.url)
+      op.audio.onended = () => { if (current(op)) ended(op) }
+      op.audio.onerror = () => { if (current(op)) fail(op, "This reply couldn't play.") }
+      await listen(op)
+    } catch {
+      if (current(op)) fail(op, "Couldn't read the reply. The text is still available.")
+    }
+  }
+
+  dictate.onclick = () => {
+    if (!host.ready()) return
+    if (active?.phase === "recording") return finish(active)
+    if (active?.capture) return
+    if (fileOnly) return choose()
+    return record()
+  }
+  speaker.onclick = () => {
+    if (enabled) return reset()
+    if (!host.ready()) return
+    enabled = true
+    message("You’ll hear a summary of Main’s next answers. Full replies stay in chat.")
+    render()
+  }
+  conversation.onclick = () => {
+    if (live?.running) return pause()
+    if (!live?.available) return message(window.isSecureContext ? "Live microphone input is unavailable in this browser. Choose audio or type below." : "Microphone blocked on HTTP. Open the private HTTPS link or choose an audio file.")
+    if (!host.ready() || !host.idle()) return
+    if (approvedSession !== host.session() && !window.confirm("Live conversation automatically sends what you say to Main after a pause and speaks a summary of each reply. Listening stays on through silence. With echo cancellation, speaking during playback interrupts it and starts your next turn. Nearby speech can also be sent. Start listening?")) return
+    approvedSession = host.session()
+    discard()
+    turns = voiceTurns()
+    void live.start()
+  }
+  stop.onclick = () => pause()
+  skip.onclick = () => { if (active?.live) ended(active) }
+  play.onclick = () => { if (active?.phase === "blocked" && current(active)) return listen(active) }
+
+  return {
+    render, reset,
+    get live() { return Boolean(live?.running) },
+    get capturing() { return Boolean(active?.capture) },
+    sending(spoken) {
+      if (!spoken && live?.running) pause()
+      else discard()
+      if (!host.ready() || (spoken ? !live?.running : !enabled)) return
+      turn = spoken ? { live: true, controller: new window.AbortController() } : {}
+      return turn
+    },
+    wants,
+    sent(ticket, id, receipt) {
+      if (!wants(ticket) || !id || !receipt) return
+      Object.assign(turn, { id, receipt })
+      if (ticket.live) {
+        ticket.timer = window.setTimeout(() => pause("Live conversation paused while waiting for Main. Check the chat."), 120000)
+        message("Waiting for Main’s reply…")
+      }
+    },
+    snapshot(data, streaming) {
+      if (live?.running && (data.activity?.failed || data.activity?.waiting)) return pause("Live conversation paused. Check Main’s status in the chat.")
+      if (live?.running && !turn && !active && data.selected && data.selected.state !== "idle") return pause("Live conversation paused while Main is working.")
+      if (streaming || !turn?.receipt || !wants(turn) || !host.ready() || turn.id !== host.session() ||
+          data.selected?.id !== turn.id || data.selected.state !== "idle" || data.activity?.failed || data.activity?.waiting) return
+      const last = data.messages.at(-1)
+      if (last?.role !== "assistant" || last.answerTo !== turn.receipt || !last.text?.trim() || last.truncated && !last.voiceComplete || last.error ||
+          (last.agent && !["main", "Main", "nurel"].includes(last.agent))) return
+      // Consume before the first await. Neither repeated snapshots nor live deltas may replay this turn.
+      if (turn.live) turns.speaking(last.text.split(/\n\s*\n/, 1)[0])
+      return reply(turn.id, turn.receipt, turn.live)
+    },
+  }
+}

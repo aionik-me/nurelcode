@@ -1,0 +1,59 @@
+{
+  "glyphs": {
+    "border": "❀❀❀❀─│├┤",
+    "spinner": ["·", "◦", "❀", "✿", "❀", "◦"],
+    "bar": ["✿", "─"],
+    "spark": "▁▂▃▄▅▆▇█",
+    "line": "─",
+    "dash": "┄",
+    "head": "▸",
+    "back": "◂",
+    "lane": "│",
+    "packet": "❀",
+    "ellipsis": "…",
+    "slot": {"busy": "✿", "read": "❀", "free": "─"},
+    "logo": "✿─❀",
+    "chart": "braille",
+    "tiers": {
+      "box": {
+        "border": "○○○○─│├┤",
+        "spinner": ["·", "•", "○", "●", "○", "•"],
+        "bar": ["●", "─"],
+        "slot": {"busy": "●", "read": "○", "free": "─"},
+        "logo": "●─○",
+        "packet": "○",
+        "chart": "ascii"
+      },
+      "basic": {
+        "border": "****-|**",
+        "spinner": ["·", "•", "*", "•"],
+        "bar": ["*", "-"],
+        "slot": {"busy": "*", "read": "•", "free": "-"},
+        "logo": "*-•",
+        "packet": "•",
+        "line": "-",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "chart": "ascii"
+      },
+      "ascii": {
+        "border": "****-|**",
+        "spinner": [".", "o", "*", "o"],
+        "bar": ["*", "-"],
+        "slot": {"busy": "*", "read": "o", "free": "-"},
+        "logo": "*-o",
+        "packet": "*",
+        "line": "-",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "ellipsis": ".",
+        "chart": "ascii"
+      }
+    }
+  },
+  "motion": "calm"
+}

@@ -1,0 +1,7 @@
+{
+ "error": {
+  "message": "a valid user key is required",
+  "type": "authentication_error",
+  "code": "unauthorized"
+ }
+}

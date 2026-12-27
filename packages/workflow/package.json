@@ -1,0 +1,51 @@
+{
+  "name": "@nurel/workflow",
+  "version": "0.7.0-beta.237",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "nurel": "./src/cli.js",
+    "nurelcode": "./src/entry.js"
+  },
+  "scripts": {
+    "test": "node test/run.js",
+    "test:affected": "node test/run.js --affected",
+    "adaptive:replay": "node acceptance/adaptive/run.js",
+    "release-check": "node test/release-check.js",
+    "release": "node test/release.js",
+    "typecheck": "node --experimental-vm-modules --disable-warning=ExperimentalWarning test/typecheck.js && node test/lint.js",
+    "check:media": "node bin/qualify-media.mjs",
+    "check:visual": "node bin/qualify-ui.mjs",
+    "check:ui": "bun build src/tui.jsx src/ui/blocks.jsx src/ui/mission.jsx src/ui/sidebar.jsx src/ui/council.jsx src/ui/bridge.jsx src/ui/terminal.jsx src/ui/btw.jsx src/ui/files.jsx src/ui/watch.jsx src/ui/detail.jsx src/ui/launch-notes.jsx src/ui/changes.jsx src/ui/endpoint-dialog.jsx src/ui/connect-dialog.jsx src/ui/welcome.jsx src/ui/loading.jsx src/ui/services.jsx src/ui/plugins.jsx src/ui/screens.jsx src/ui/image-view.jsx src/runtime-probe/tui-probe.jsx --target bun --external solid-js --external @opentui/solid --outdir /tmp/nurel-workflow-ui-check",
+    "check:provider-switch": "node test/provider-switch-live.js",
+    "check:permission-cost": "node test/run.js test/permission-cost.js",
+    "check:tui-resume": "node test/tui-stress.js",
+    "check:tui-team": "node test/tui-stress.js team-tasks",
+    "check:tui-agents": "node test/tui-agent-manager.js",
+    "check:tui-goals": "node test/tui-agent-manager.js --goals",
+    "check:tui-help": "node test/tui-agent-manager.js --help-panel",
+    "check:tui-details": "node test/tui-agent-manager.js --info-panels",
+    "check:tui-watch": "node test/tui-agent-manager.js --watch",
+    "check:tui-paste": "node test/tui-agent-manager.js --paste",
+    "check:tui-startup": "node test/tui-agent-manager.js --startup",
+    "check:tui-connect": "node test/tui-agent-manager.js --connect",
+    "check:tui-connect-roles": "node test/tui-agent-manager.js --connect-roles",
+    "check:tui-onboarding": "node test/tui-agent-manager.js --onboarding",
+    "check:tui-big-session": "node test/tui-agent-manager.js --big-session",
+    "check:tui-bridge": "node test/tui-agent-manager.js --bridge",
+    "check:tui-terminal": "node test/tui-agent-manager.js --terminal",
+    "check:tui-terminal-remote": "node test/tui-agent-manager.js --terminal-remote",
+    "check:tui-live-roster": "node test/tui-agent-manager.js --live-roster",
+    "check:tui-services": "node test/tui-agent-manager.js --services",
+    "check:tui-screens-gallery": "node test/tui-agent-manager.js --screens-gallery",
+    "check:tui-image-refresh": "node test/tui-agent-manager.js --image-refresh",
+    "check:tui-plugins": "node test/tui-agent-manager.js --plugins",
+    "check:tui-sidebar-attach": "node test/tui-agent-manager.js --sidebar-attach",
+    "check:remote-docker": "node test/remote-docker.js",
+    "check:remote-resume": "node test/remote-resume-docker.js",
+    "check:browser-docker": "node test/browser-docker.js"
+  }
+}

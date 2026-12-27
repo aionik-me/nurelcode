@@ -1,0 +1,386 @@
+{
+ "schema": "nurel.connect/v1",
+ "rev": 36,
+ "gateway": {
+  "id": "nurel-system",
+  "name": "nurel (system)",
+  "base_url": "http://GATEWAY-HOST:8088",
+  "version": "2.0.0"
+ },
+ "user": {
+  "name": "example-user",
+  "scopes": [
+   "infer",
+   "lease",
+   "admin"
+  ],
+  "auth": {
+   "scheme": "bearer",
+   "env": "NUREL_API_KEY"
+  }
+ },
+ "endpoints": {
+  "openai": "/v1",
+  "anthropic": "",
+  "connect": "/nurel/v1/connect",
+  "events": "/nurel/v1/events",
+  "leases": "/nurel/v1/leases"
+ },
+ "models": [
+  {
+   "alias": "deepseek",
+   "display": "deepseek",
+   "roles": [],
+   "state": "standby",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": false,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 3,
+    "affinity": "slot"
+   },
+   "context": {
+    "window": 524288,
+    "max_output": 524288
+   }
+  },
+  {
+   "alias": "glm",
+   "display": "glm",
+   "roles": [],
+   "state": "offline",
+   "dialects": [
+    "openai"
+   ],
+   "caps": {
+    "tools": false,
+    "vision": false,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 4,
+    "affinity": "backend"
+   },
+   "context": {
+    "window": 524288,
+    "max_output": 524288
+   }
+  },
+  {
+   "alias": "ornith",
+   "display": "ornith",
+   "roles": [
+    "reviewer"
+   ],
+   "state": "ready",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": true,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 4,
+    "affinity": "backend"
+   },
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   }
+  },
+  {
+   "alias": "pennyroyal",
+   "display": "pennyroyal",
+   "roles": [
+    "coder",
+    "main",
+    "reviewer"
+   ],
+   "state": "ready",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": true,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 12,
+    "affinity": "backend"
+   },
+   "context": {
+    "window": 524288,
+    "max_output": 524288
+   }
+  },
+  {
+   "alias": "pr-262k",
+   "display": "pr-262k",
+   "roles": [],
+   "state": "ready",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": true,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 6,
+    "affinity": "backend"
+   },
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   }
+  },
+  {
+   "alias": "pr-524k",
+   "display": "pr-524k",
+   "roles": [],
+   "state": "ready",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": true,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 6,
+    "affinity": "backend"
+   },
+   "context": {
+    "window": 524288,
+    "max_output": 524288
+   }
+  },
+  {
+   "alias": "qwen27b",
+   "display": "qwen27b",
+   "roles": [],
+   "state": "standby",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": true,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 4,
+    "affinity": "slot"
+   },
+   "context": {
+    "window": 43008,
+    "max_output": 43008
+   }
+  },
+  {
+   "alias": "qwen27b-b",
+   "display": "qwen27b-b",
+   "roles": [],
+   "state": "standby",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": false,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 4,
+    "affinity": "slot"
+   },
+   "context": {
+    "window": 43008,
+    "max_output": 43008
+   }
+  },
+  {
+   "alias": "qwen36",
+   "display": "qwen36",
+   "roles": [
+    "coder",
+    "main"
+   ],
+   "state": "ready",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": true,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 8,
+    "affinity": "backend"
+   },
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   }
+  },
+  {
+   "alias": "qwen36-a",
+   "display": "qwen36-a",
+   "roles": [],
+   "state": "ready",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": true,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 8,
+    "affinity": "backend"
+   },
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   }
+  },
+  {
+   "alias": "qwen36-b",
+   "display": "qwen36-b",
+   "roles": [],
+   "state": "ready",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": true,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 8,
+    "affinity": "backend"
+   },
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   }
+  },
+  {
+   "alias": "swift",
+   "display": "swift",
+   "roles": [],
+   "state": "standby",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": false,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 4,
+    "affinity": "slot"
+   },
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   }
+  },
+  {
+   "alias": "swift-b",
+   "display": "swift-b",
+   "roles": [],
+   "state": "standby",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": false,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 4,
+    "affinity": "slot"
+   },
+   "context": {
+    "window": 262144,
+    "max_output": 262144
+   }
+  },
+  {
+   "alias": "swift-small",
+   "display": "swift-small",
+   "roles": [],
+   "state": "standby",
+   "dialects": [
+    "anthropic",
+    "openai"
+   ],
+   "caps": {
+    "tools": true,
+    "vision": false,
+    "embeddings": false
+   },
+   "concurrency": {
+    "streams": 4,
+    "affinity": "slot"
+   },
+   "context": {
+    "window": 131072,
+    "max_output": 131072
+   }
+  }
+ ],
+ "roles": {
+  "coder": [
+   "qwen36",
+   "pennyroyal"
+  ],
+  "main": [
+   "pennyroyal",
+   "qwen36"
+  ],
+  "reviewer": [
+   "ornith",
+   "pennyroyal"
+  ]
+ },
+ "leases": {
+  "header": "X-Nurel-Lease",
+  "agent_header": "X-Nurel-Agent",
+  "ttl_s": 300,
+  "max_per_user": 16
+ },
+ "refresh": {
+  "max_age_s": 60,
+  "etag": "\"r36-3fa3c955bb1f7b84\""
+ },
+ "generated_at": "2026-10-19T16:55:47Z"
+}

@@ -1,0 +1,68 @@
+{
+  "glyphs": {
+    "border": "╬╬╬╬═║╠╣",
+    "spinner": ["◇", "◈", "◆", "◈"],
+    "bar": ["♥", "♡"],
+    "spark": "▁▂▃▄▅▆▇█",
+    "line": "═",
+    "dash": "╍",
+    "head": "▶",
+    "back": "◀",
+    "lane": "║",
+    "packet": "◆",
+    "ellipsis": "…",
+    "slot": {"busy": "♥", "read": "◈", "free": "♡"},
+    "logo": "◢▲◣",
+    "chart": "blocks",
+    "battlements": "▄█",
+    "banner": ["◥", "◤"],
+    "tiers": {
+      "box": {
+        "spinner": ["◊", "○", "●", "○"],
+        "bar": ["●", "○"],
+        "slot": {"busy": "●", "read": "◊", "free": "○"},
+        "logo": "╱▲╲",
+        "packet": "◊",
+        "battlements": "╩═",
+        "banner": ["╡", "╞"],
+        "chart": "ascii"
+      },
+      "basic": {
+        "border": "####=|##",
+        "battlements": "_|¯|",
+        "banner": ["[", "]"],
+        "spinner": ["·", "•", "°", "•"],
+        "bar": ["•", "·"],
+        "slot": {"busy": "•", "read": "°", "free": "·"},
+        "logo": "/^\\",
+        "packet": "•",
+        "line": "=",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "chart": "ascii"
+      },
+      "ascii": {
+        "border": "####=|##",
+        "battlements": null,
+        "banner": ["[", "]"],
+        "spinner": [".", "o", "O", "o"],
+        "bar": ["=", "-"],
+        "slot": {"busy": "#", "read": "o", "free": "."},
+        "logo": "/^\\",
+        "packet": "*",
+        "line": "=",
+        "dash": "-",
+        "head": ">",
+        "back": "<",
+        "lane": "|",
+        "ellipsis": ".",
+        "chart": "ascii"
+      }
+    }
+  },
+  "motion": "full",
+  "torch": true,
+  "finish": "stone"
+}

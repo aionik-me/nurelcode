@@ -1,0 +1,8 @@
+; A 3D fixture for NurelCode's Godot physics audit (test/godot-scripts.test.js).
+config_version=5
+
+[application]
+config/name="NurelCode audit 3D fixture"
+
+[debug]
+file_logging/enable_file_logging.pc=false

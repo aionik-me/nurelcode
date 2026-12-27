@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[sub_resource type="RectangleShape2D" id="floor"]
+size = Vector2(2000, 40)
+
+[sub_resource type="RectangleShape2D" id="crate"]
+size = Vector2(40, 40)
+
+[sub_resource type="CircleShape2D" id="bullet"]
+radius = 4.0
+
+[sub_resource type="NavigationPolygon" id="navpoly"]
+vertices = PackedVector2Array(-900, 100, -100, 100, -100, 470, -900, 470, 100, 100, 900, 100, 900, 470, 100, 470)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 5, 6, 7)])
+
+[node name="Level" type="Node2D"]
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(0, 500)
+
+[node name="Shape" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("floor")
+
+[node name="Crate" type="RigidBody2D" parent="."]
+position = Vector2(0, 300)
+
+[node name="Shape" type="CollisionShape2D" parent="Crate"]
+shape = SubResource("crate")
+
+[node name="Sunk" type="RigidBody2D" parent="."]
+position = Vector2(200, 480)
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="Sunk"]
+shape = SubResource("crate")
+
+[node name="Ghost" type="RigidBody2D" parent="."]
+position = Vector2(-200, 400)
+
+[node name="Stretched" type="RigidBody2D" parent="."]
+position = Vector2(-400, 400)
+
+[node name="Shape" type="CollisionShape2D" parent="Stretched"]
+scale = Vector2(3, 0.5)
+shape = SubResource("crate")
+
+[node name="Bullet" type="RigidBody2D" parent="."]
+position = Vector2(400, 400)
+linear_velocity = Vector2(0, 30000)
+
+[node name="Shape" type="CollisionShape2D" parent="Bullet"]
+shape = SubResource("bullet")
+
+[node name="Nav" type="NavigationRegion2D" parent="."]
+navigation_polygon = SubResource("navpoly")
+
+[node name="Start" type="Marker2D" parent="."]
+position = Vector2(-800, 300)
+
+[node name="Goal" type="Marker2D" parent="."]
+position = Vector2(-200, 200)
+
+[node name="Far" type="Marker2D" parent="."]
+position = Vector2(800, 300)

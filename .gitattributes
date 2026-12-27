@@ -1,0 +1,5 @@
+# WSL reads these entry points directly from Windows checkouts.
+install text eol=lf
+setup.sh text eol=lf
+bin/install-wsl text eol=lf
+bin/nurelcode text eol=lf

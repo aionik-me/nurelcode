@@ -1,0 +1,22 @@
+#!/bin/sh
+# NurelCode's pre-push hook, used once `git config core.hooksPath .githooks` is set (CONTRIBUTING.md).
+# A push to main must pass typecheck and the tests that reach what changed since the remote's main
+# (npm run test:affected), which also fails for a changed source file no test reaches. Other
+# branches push as they are. npm run release-check is still the gate for a release.
+zero=0000000000000000000000000000000000000000
+root=$(git rev-parse --show-toplevel) || exit 1
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = refs/heads/main ] || continue
+  [ "$local_sha" = "$zero" ] && continue
+  # A new main, or one whose remote commit this clone has not fetched, is compared with origin/main.
+  base=$remote_sha
+  { [ "$base" = "$zero" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; } && base=origin/main
+  echo "pre-push: checking main ($local_ref) against $base" >&2
+  # The checks read no input: the refs being pushed stay on this loop's input.
+  npm --prefix "$root/packages/workflow" run --silent typecheck </dev/null || status=1
+  # Through node, not npm: on macOS a run started by a script has every process start checked.
+  [ "$status" = 0 ] && { node "$root/packages/workflow/test/run.js" --affected "$base" </dev/null || status=1; }
+done
+[ "$status" = 0 ] || echo "pre-push: main did not pass typecheck and test:affected; nothing was pushed." >&2
+exit $status

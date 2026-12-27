@@ -1,0 +1,1591 @@
+{
+  "version": 1,
+  "revision": 143,
+  "goal": {
+    "id": "G1",
+    "root": "G1",
+    "version": 1,
+    "statement": "Ship a synthetic browser scene with authored models and working controls",
+    "constraints": [
+      "Vite and TypeScript only",
+      "Models authored headless and exported as GLB",
+      "Payload under 60 MB",
+      "Dev server on an uncommon port"
+    ],
+    "nonGoals": [],
+    "status": "active",
+    "createdAt": "2026-10-23T14:00:00.000Z",
+    "nextCriterion": 10
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "rev": 2,
+      "text": "The app builds and serves the scene with no console errors",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-23T14:00:00.000Z"
+        },
+        {
+          "rev": 2,
+          "at": "2026-10-26T02:56:00.000Z"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "E1",
+          "goal": "G1",
+          "criterion": "C1",
+          "rev": 1,
+          "kind": "test",
+          "outcome": "pass",
+          "summary": "Synthetic test result for C1",
+          "files": [
+            {
+              "path": "package.json",
+              "sha256": "6161707cf3bcc5dba4925aef879b46c84df5bffa7619a27b5d52c04e032effa6",
+              "provenance": "record"
+            },
+            {
+              "path": "src/main.ts",
+              "sha256": "2dc87ff59bdecd478bbdb48d2794f33ecf4878f0d4f9843c06f05443c445ad19",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-23T16:00:00.000Z"
+        },
+        {
+          "id": "E2",
+          "goal": "G1",
+          "criterion": "C1",
+          "rev": 1,
+          "kind": "review",
+          "outcome": "pass",
+          "summary": "Synthetic review result for C1",
+          "files": [
+            {
+              "path": "src/main.ts",
+              "sha256": "2dc87ff59bdecd478bbdb48d2794f33ecf4878f0d4f9843c06f05443c445ad19",
+              "provenance": "record"
+            },
+            {
+              "path": "index.html",
+              "sha256": "0cbd935d7f89126d5e2f94ec6d5811ac8bf5f468e9607b512488e6ae4f109ad8",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-23T17:00:00.000Z"
+        },
+        {
+          "id": "E3",
+          "goal": "G1",
+          "criterion": "C1",
+          "rev": 1,
+          "kind": "check",
+          "outcome": "pass",
+          "summary": "Synthetic check result for C1",
+          "command": "npm run build",
+          "files": [
+            {
+              "path": "package.json",
+              "sha256": "6161707cf3bcc5dba4925aef879b46c84df5bffa7619a27b5d52c04e032effa6",
+              "provenance": "record"
+            },
+            {
+              "path": "src/main.ts",
+              "sha256": "2dc87ff59bdecd478bbdb48d2794f33ecf4878f0d4f9843c06f05443c445ad19",
+              "provenance": "record"
+            },
+            {
+              "path": "src/scene.ts",
+              "sha256": "7b21fa7201421aeb8599aec50b4fc42fe65855418ac0608310f9e3654b616db5",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-24T10:00:00.000Z"
+        },
+        {
+          "id": "E4",
+          "goal": "G1",
+          "criterion": "C1",
+          "rev": 2,
+          "kind": "test",
+          "outcome": "pass",
+          "summary": "Synthetic test result for C1",
+          "command": "npm run typecheck && npm test && npm run build",
+          "files": [
+            {
+              "path": "package.json",
+              "sha256": "6161707cf3bcc5dba4925aef879b46c84df5bffa7619a27b5d52c04e032effa6",
+              "provenance": "record"
+            },
+            {
+              "path": "src/main.ts",
+              "sha256": "2dc87ff59bdecd478bbdb48d2794f33ecf4878f0d4f9843c06f05443c445ad19",
+              "provenance": "record"
+            },
+            {
+              "path": "index.html",
+              "sha256": "0cbd935d7f89126d5e2f94ec6d5811ac8bf5f468e9607b512488e6ae4f109ad8",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-26T03:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "rev": 2,
+      "text": "The vehicle is an authored model file, proven by the asset gate",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-23T14:00:00.000Z"
+        },
+        {
+          "rev": 2,
+          "at": "2026-10-26T04:17:00.000Z"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "E5",
+          "goal": "G1",
+          "criterion": "C2",
+          "rev": 1,
+          "kind": "check",
+          "outcome": "pass",
+          "summary": "Synthetic check result for C2",
+          "command": "python3 scripts/verify_assets.py public/models",
+          "files": [
+            {
+              "path": "public/models/vehicle.glb",
+              "sha256": "71592962e59f637e36ad8fee79532e8be3d55685c30fb654abb6ca65d84084dd",
+              "provenance": "record"
+            },
+            {
+              "path": "scripts/verify_assets.py",
+              "sha256": "4b08544da94c387e453e21ee922770e5d3fdb108fab090a5249c447476a29251",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-25T09:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "rev": 2,
+      "text": "The building is an authored model file, proven by the asset gate",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-23T14:00:00.000Z"
+        },
+        {
+          "rev": 2,
+          "at": "2026-10-26T04:18:00.000Z"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "E6",
+          "goal": "G1",
+          "criterion": "C3",
+          "rev": 1,
+          "kind": "check",
+          "outcome": "pass",
+          "summary": "Synthetic check result for C3",
+          "command": "python3 scripts/verify_assets.py public/models",
+          "files": [
+            {
+              "path": "public/models/building.glb",
+              "sha256": "f56f234f5b2c6b2032b8889e4ce163d323ee7bfbb56b3a69535b0c239a381470",
+              "provenance": "record"
+            },
+            {
+              "path": "scripts/verify_assets.py",
+              "sha256": "4b08544da94c387e453e21ee922770e5d3fdb108fab090a5249c447476a29251",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-25T09:30:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "rev": 2,
+      "text": "Presentation: lighting, tone mapping and shadows look right in captures",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-23T14:00:00.000Z"
+        },
+        {
+          "rev": 2,
+          "at": "2026-10-26T02:56:00.000Z"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "E7",
+          "goal": "G1",
+          "criterion": "C4",
+          "rev": 1,
+          "kind": "review",
+          "outcome": "fail",
+          "summary": "Synthetic review result for C4",
+          "files": [
+            {
+              "path": "src/scene.ts",
+              "sha256": "7b21fa7201421aeb8599aec50b4fc42fe65855418ac0608310f9e3654b616db5",
+              "provenance": "record"
+            },
+            {
+              "path": "src/lighting.ts",
+              "sha256": "f8a2c0e843032d841409081df64227b3f59e6412eafd445e838bd7c001a39811",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-24T12:00:00.000Z"
+        },
+        {
+          "id": "E8",
+          "goal": "G1",
+          "criterion": "C4",
+          "rev": 1,
+          "kind": "review",
+          "outcome": "pass",
+          "summary": "Synthetic review result for C4",
+          "files": [
+            {
+              "path": "src/scene.ts",
+              "sha256": "7b21fa7201421aeb8599aec50b4fc42fe65855418ac0608310f9e3654b616db5",
+              "provenance": "record"
+            },
+            {
+              "path": "src/lighting.ts",
+              "sha256": "f8a2c0e843032d841409081df64227b3f59e6412eafd445e838bd7c001a39811",
+              "provenance": "record"
+            },
+            {
+              "path": "docs/look.md",
+              "sha256": "1b8b6f98bd93bcef9b9e156986c5862561e7e9e98108758f2465b5e35693ca51",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-25T12:00:00.000Z"
+        },
+        {
+          "id": "E9",
+          "goal": "G1",
+          "criterion": "C4",
+          "rev": 2,
+          "kind": "check",
+          "outcome": "pass",
+          "summary": "Synthetic check result for C4",
+          "command": "node tools/capture.mjs --url=http://127.0.0.1:51888/",
+          "files": [
+            {
+              "path": "src/lighting.ts",
+              "sha256": "f8a2c0e843032d841409081df64227b3f59e6412eafd445e838bd7c001a39811",
+              "provenance": "record"
+            },
+            {
+              "path": "src/scene.ts",
+              "sha256": "7b21fa7201421aeb8599aec50b4fc42fe65855418ac0608310f9e3654b616db5",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-26T05:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "rev": 1,
+      "text": "Movement controls work: throttle, steering and camera respond",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-23T14:00:00.000Z"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "E10",
+          "goal": "G1",
+          "criterion": "C5",
+          "rev": 1,
+          "kind": "review",
+          "outcome": "pass",
+          "summary": "Synthetic review result for C5",
+          "files": [
+            {
+              "path": "src/controls.ts",
+              "sha256": "80c4660dd9a2d73ef637d6544d9d49a5dc1ec7574dffd96dd36bdeec4d3fd5e0",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-23T20:00:00.000Z"
+        },
+        {
+          "id": "E11",
+          "goal": "G1",
+          "criterion": "C5",
+          "rev": 1,
+          "kind": "test",
+          "outcome": "pass",
+          "summary": "Synthetic test result for C5",
+          "command": "node tools/capture.mjs --url=http://127.0.0.1:51888/",
+          "files": [
+            {
+              "path": "src/controls.ts",
+              "sha256": "80c4660dd9a2d73ef637d6544d9d49a5dc1ec7574dffd96dd36bdeec4d3fd5e0",
+              "provenance": "record"
+            },
+            {
+              "path": "src/scene.ts",
+              "sha256": "7b21fa7201421aeb8599aec50b4fc42fe65855418ac0608310f9e3654b616db5",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-26T04:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "rev": 2,
+      "text": "Runs at 60 FPS at 1600x900 on this machine",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-23T14:00:00.000Z"
+        },
+        {
+          "rev": 2,
+          "at": "2026-10-26T02:57:00.000Z"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "E12",
+          "goal": "G1",
+          "criterion": "C6",
+          "rev": 1,
+          "kind": "check",
+          "outcome": "fail",
+          "summary": "Synthetic check result for C6",
+          "command": "ls -l public/models",
+          "files": [
+            {
+              "path": "public/models/vehicle.glb",
+              "sha256": "71592962e59f637e36ad8fee79532e8be3d55685c30fb654abb6ca65d84084dd",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-24T14:00:00.000Z"
+        },
+        {
+          "id": "E13",
+          "goal": "G1",
+          "criterion": "C6",
+          "rev": 1,
+          "kind": "test",
+          "outcome": "pass",
+          "summary": "Synthetic test result for C6",
+          "command": "node tools/capture.mjs --url=http://127.0.0.1:51888/",
+          "files": [
+            {
+              "path": "src/scene.ts",
+              "sha256": "7b21fa7201421aeb8599aec50b4fc42fe65855418ac0608310f9e3654b616db5",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-25T14:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "C7",
+      "rev": 1,
+      "text": "Visual verification passes for every model and the app",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-23T14:00:00.000Z"
+        }
+      ],
+      "evidence": [
+        {
+          "id": "E14",
+          "goal": "G1",
+          "criterion": "C7",
+          "rev": 1,
+          "kind": "review",
+          "outcome": "fail",
+          "summary": "Synthetic review result for C7",
+          "files": [
+            {
+              "path": "docs/look.md",
+              "sha256": "1b8b6f98bd93bcef9b9e156986c5862561e7e9e98108758f2465b5e35693ca51",
+              "provenance": "record"
+            },
+            {
+              "path": "public/models/vehicle.glb",
+              "sha256": "71592962e59f637e36ad8fee79532e8be3d55685c30fb654abb6ca65d84084dd",
+              "provenance": "record"
+            }
+          ],
+          "source": "attested",
+          "by": "nurel",
+          "at": "2026-10-24T18:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "C8",
+      "rev": 1,
+      "text": "The exterior is complete: road markings, signs and lights",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-26T02:37:00.000Z"
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "C9",
+      "rev": 1,
+      "text": "Controls verified outside the building, start to finish",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-26T02:37:00.000Z"
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "C10",
+      "rev": 1,
+      "text": "Arcade motion works above a stated speed",
+      "dropped": false,
+      "revisions": [
+        {
+          "rev": 1,
+          "at": "2026-10-26T04:17:00.000Z"
+        }
+      ],
+      "evidence": []
+    }
+  ],
+  "proposals": [
+    {
+      "id": "P1",
+      "action": "goal",
+      "reason": "Synthetic reason 1",
+      "by": "nurel",
+      "at": "2026-10-23T07:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "statement": "Ship a synthetic browser scene",
+        "criteria": [
+          "The app builds and serves the scene with no console errors",
+          "The vehicle is an authored model file, proven by the asset gate",
+          "The building is an authored model file, proven by the asset gate",
+          "Presentation: lighting, tone mapping and shadows look right in captures",
+          "Movement controls work: throttle, steering and camera respond",
+          "Runs at 60 FPS at 1600x900 on this machine",
+          "Visual verification passes for every model and the app"
+        ]
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P2",
+      "action": "lesson",
+      "reason": "Synthetic reason 2",
+      "by": "nurel",
+      "at": "2026-10-23T14:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 1"
+      },
+      "undo": {
+        "lesson": "L1",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P3",
+      "action": "lesson",
+      "reason": "Synthetic reason 3",
+      "by": "nurel",
+      "at": "2026-10-23T21:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 2"
+      },
+      "undo": {
+        "lesson": "L2",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P4",
+      "action": "lesson",
+      "reason": "Synthetic reason 4",
+      "by": "nurel",
+      "at": "2026-10-23T04:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 3"
+      },
+      "undo": {
+        "lesson": "L3",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P5",
+      "action": "lesson",
+      "reason": "Synthetic reason 5",
+      "by": "nurel",
+      "at": "2026-10-23T11:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 4"
+      },
+      "undo": {
+        "lesson": "L4",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P6",
+      "action": "lesson",
+      "reason": "Synthetic reason 6",
+      "by": "nurel",
+      "at": "2026-10-23T18:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 5"
+      },
+      "undo": {
+        "lesson": "L5",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P7",
+      "action": "lesson",
+      "reason": "Synthetic reason 7",
+      "by": "nurel",
+      "at": "2026-10-23T01:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 6"
+      },
+      "undo": {
+        "lesson": "L6",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P8",
+      "action": "lesson",
+      "reason": "Synthetic reason 8",
+      "by": "nurel",
+      "at": "2026-10-23T08:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 7"
+      },
+      "undo": {
+        "lesson": "L7",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P9",
+      "action": "lesson",
+      "reason": "Synthetic reason 9",
+      "by": "nurel",
+      "at": "2026-10-23T15:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 8"
+      },
+      "undo": {
+        "lesson": "L8",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P10",
+      "action": "lesson",
+      "reason": "Synthetic reason 10",
+      "by": "nurel",
+      "at": "2026-10-23T22:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 9"
+      },
+      "undo": {
+        "lesson": "L9",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P11",
+      "action": "lesson",
+      "reason": "Synthetic reason 11",
+      "by": "nurel",
+      "at": "2026-10-23T05:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 10"
+      },
+      "undo": {
+        "lesson": "L10",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P12",
+      "action": "lesson",
+      "reason": "Synthetic reason 12",
+      "by": "nurel",
+      "at": "2026-10-23T12:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 11"
+      },
+      "undo": {
+        "lesson": "L11",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P13",
+      "action": "lesson",
+      "reason": "Synthetic reason 13",
+      "by": "nurel",
+      "at": "2026-10-23T19:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 12"
+      },
+      "undo": {
+        "lesson": "L12",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P14",
+      "action": "lesson",
+      "reason": "Synthetic reason 14",
+      "by": "nurel",
+      "at": "2026-10-24T02:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 13"
+      },
+      "undo": {
+        "lesson": "L13",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P15",
+      "action": "lesson",
+      "reason": "Synthetic reason 15",
+      "by": "nurel",
+      "at": "2026-10-24T09:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 14"
+      },
+      "undo": {
+        "lesson": "L14",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P16",
+      "action": "lesson",
+      "reason": "Synthetic reason 16",
+      "by": "nurel",
+      "at": "2026-10-24T16:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 15"
+      },
+      "undo": {
+        "lesson": "L15",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P17",
+      "action": "lesson",
+      "reason": "Synthetic reason 17",
+      "by": "nurel",
+      "at": "2026-10-24T23:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 16"
+      },
+      "undo": {
+        "lesson": "L16",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P18",
+      "action": "lesson",
+      "reason": "Synthetic reason 18",
+      "by": "nurel",
+      "at": "2026-10-24T06:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 17"
+      },
+      "undo": {
+        "lesson": "L17",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P19",
+      "action": "lesson",
+      "reason": "Synthetic reason 19",
+      "by": "nurel",
+      "at": "2026-10-24T13:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 18"
+      },
+      "undo": {
+        "lesson": "L18",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P20",
+      "action": "lesson",
+      "reason": "Synthetic reason 20",
+      "by": "nurel",
+      "at": "2026-10-24T20:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic lesson 19"
+      },
+      "undo": {
+        "lesson": "L19",
+        "replaced": []
+      }
+    },
+    {
+      "id": "P21",
+      "action": "setting",
+      "reason": "Synthetic reason 21",
+      "by": "nurel",
+      "at": "2026-10-24T03:00:00.000Z",
+      "status": "accepted",
+      "goal": null,
+      "payload": {
+        "setting": "testing.setup",
+        "value": "npm install"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P22",
+      "action": "setting",
+      "reason": "Synthetic reason 22",
+      "by": "nurel",
+      "at": "2026-10-24T10:00:00.000Z",
+      "status": "accepted",
+      "goal": null,
+      "payload": {
+        "setting": "testing.setup",
+        "value": "npm install"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P23",
+      "action": "setting",
+      "reason": "Synthetic reason 23",
+      "by": "nurel",
+      "at": "2026-10-24T17:00:00.000Z",
+      "status": "accepted",
+      "goal": null,
+      "payload": {
+        "setting": "testing.setup",
+        "value": "npm install"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P24",
+      "action": "setting",
+      "reason": "Synthetic reason 24",
+      "by": "nurel",
+      "at": "2026-10-24T00:00:00.000Z",
+      "status": "accepted",
+      "goal": null,
+      "payload": {
+        "setting": "testing.setup",
+        "value": "npm install"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P25",
+      "action": "setting",
+      "reason": "Synthetic reason 25",
+      "by": "nurel",
+      "at": "2026-10-24T07:00:00.000Z",
+      "status": "accepted",
+      "goal": null,
+      "payload": {
+        "setting": "testing.setup",
+        "value": "npm install"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P26",
+      "action": "setting",
+      "reason": "Synthetic reason 26",
+      "by": "nurel",
+      "at": "2026-10-24T14:00:00.000Z",
+      "status": "accepted",
+      "goal": null,
+      "payload": {
+        "setting": "testing.setup",
+        "value": "npm install"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P27",
+      "action": "setting",
+      "reason": "Synthetic reason 27",
+      "by": "nurel",
+      "at": "2026-10-24T21:00:00.000Z",
+      "status": "accepted",
+      "goal": null,
+      "payload": {
+        "setting": "testing.setup",
+        "value": "npm install"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P28",
+      "action": "setting",
+      "reason": "Synthetic reason 28",
+      "by": "nurel",
+      "at": "2026-10-25T04:00:00.000Z",
+      "status": "applied",
+      "goal": null,
+      "payload": {
+        "setting": "testing.check",
+        "value": "npm test"
+      },
+      "undo": {
+        "previous": {
+          "present": false
+        },
+        "written": "npm test"
+      }
+    },
+    {
+      "id": "P29",
+      "action": "lesson",
+      "reason": "Synthetic reason 29",
+      "by": "nurel",
+      "at": "2026-10-25T11:00:00.000Z",
+      "status": "accepted",
+      "goal": null,
+      "payload": {
+        "text": "Synthetic accepted lesson"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P30",
+      "action": "add",
+      "reason": "Synthetic reason 30",
+      "by": "nurel",
+      "at": "2026-10-25T18:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "text": "The exterior is complete: road markings, signs and lights"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P31",
+      "action": "add",
+      "reason": "Synthetic reason 31",
+      "by": "nurel",
+      "at": "2026-10-25T01:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "text": "Controls verified outside the building, start to finish"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P32",
+      "action": "add",
+      "reason": "Synthetic reason 32",
+      "by": "nurel",
+      "at": "2026-10-25T08:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "text": "Arcade motion works above a stated speed"
+      },
+      "decidedBy": "user"
+    },
+    {
+      "id": "P33",
+      "action": "revise",
+      "reason": "Synthetic reason 33",
+      "by": "nurel",
+      "at": "2026-10-25T15:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C4",
+        "text": "Presentation: lighting, tone mapping and shadows look right in captures"
+      },
+      "rev": 1,
+      "decidedBy": "user"
+    },
+    {
+      "id": "P34",
+      "action": "revise",
+      "reason": "Synthetic reason 34",
+      "by": "nurel",
+      "at": "2026-10-25T22:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C6",
+        "text": "Runs at 60 FPS at 1600x900 on this machine"
+      },
+      "rev": 1,
+      "decidedBy": "user"
+    },
+    {
+      "id": "P35",
+      "action": "revise",
+      "reason": "Synthetic reason 35",
+      "by": "nurel",
+      "at": "2026-10-25T05:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C1",
+        "text": "The app builds and serves the scene with no console errors"
+      },
+      "rev": 1,
+      "decidedBy": "user"
+    },
+    {
+      "id": "P36",
+      "action": "revise",
+      "reason": "Synthetic reason 36",
+      "by": "nurel",
+      "at": "2026-10-25T12:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C2",
+        "text": "The vehicle is an authored model file, proven by the asset gate"
+      },
+      "rev": 1,
+      "decidedBy": "user"
+    },
+    {
+      "id": "P37",
+      "action": "revise",
+      "reason": "Synthetic reason 37",
+      "by": "nurel",
+      "at": "2026-10-25T19:00:00.000Z",
+      "status": "accepted",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C3",
+        "text": "The building is an authored model file, proven by the asset gate"
+      },
+      "rev": 1,
+      "decidedBy": "user"
+    },
+    {
+      "id": "P38",
+      "action": "revise",
+      "reason": "Synthetic reason 38",
+      "by": "nurel",
+      "at": "2026-10-25T02:00:00.000Z",
+      "status": "rejected",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C5",
+        "text": "Movement controls work: throttle, steering and camera respond, read back from the live line"
+      },
+      "rev": 1,
+      "decidedBy": "user"
+    },
+    {
+      "id": "P39",
+      "action": "revise",
+      "reason": "State reset only: re-attestation cannot clear a stale flag, a user-accepted revision can. No clause dropped.",
+      "by": "nurel",
+      "at": "2026-10-25T09:00:00.000Z",
+      "status": "pending",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C2",
+        "text": "The vehicle is an authored model file, proven by the asset gate"
+      },
+      "rev": 1
+    },
+    {
+      "id": "P40",
+      "action": "revise",
+      "reason": "State reset only: re-attestation cannot clear a stale flag, a user-accepted revision can. No clause dropped.",
+      "by": "nurel",
+      "at": "2026-10-25T16:00:00.000Z",
+      "status": "pending",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C3",
+        "text": "The building is an authored model file, proven by the asset gate"
+      },
+      "rev": 1
+    },
+    {
+      "id": "P41",
+      "action": "revise",
+      "reason": "State reset only: re-attestation cannot clear a stale flag, a user-accepted revision can. No clause dropped.",
+      "by": "nurel",
+      "at": "2026-10-25T23:00:00.000Z",
+      "status": "pending",
+      "goal": "G1",
+      "payload": {
+        "criterion": "C5",
+        "text": "Movement controls work: throttle, steering and camera respond"
+      },
+      "rev": 1
+    }
+  ],
+  "checkpoints": [
+    {
+      "at": "2026-10-23T00:00:00.000Z",
+      "summary": "Synthetic checkpoint 1",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-23T04:00:00.000Z",
+      "summary": "Synthetic checkpoint 2",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-23T08:00:00.000Z",
+      "summary": "Synthetic checkpoint 3",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-23T12:00:00.000Z",
+      "summary": "Synthetic checkpoint 4",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-23T16:00:00.000Z",
+      "summary": "Synthetic checkpoint 5",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-23T20:00:00.000Z",
+      "summary": "Synthetic checkpoint 6",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-24T00:00:00.000Z",
+      "summary": "Synthetic checkpoint 7",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-24T04:00:00.000Z",
+      "summary": "Synthetic checkpoint 8",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-24T08:00:00.000Z",
+      "summary": "Synthetic checkpoint 9",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-24T12:00:00.000Z",
+      "summary": "Synthetic checkpoint 10",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-24T16:00:00.000Z",
+      "summary": "Synthetic checkpoint 11",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-24T20:00:00.000Z",
+      "summary": "Synthetic checkpoint 12",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-25T00:00:00.000Z",
+      "summary": "Synthetic checkpoint 13",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-25T04:00:00.000Z",
+      "summary": "Synthetic checkpoint 14",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-25T08:00:00.000Z",
+      "summary": "Synthetic checkpoint 15",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-25T12:00:00.000Z",
+      "summary": "Synthetic checkpoint 16",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-25T16:00:00.000Z",
+      "summary": "Synthetic checkpoint 17",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-25T20:00:00.000Z",
+      "summary": "Synthetic checkpoint 18",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-26T00:00:00.000Z",
+      "summary": "Synthetic checkpoint 19",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    },
+    {
+      "at": "2026-10-26T04:00:00.000Z",
+      "summary": "Synthetic checkpoint 20",
+      "next": "Synthetic next step",
+      "by": "nurel"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-10-23T00:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 1"
+    },
+    {
+      "at": "2026-10-23T01:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 2"
+    },
+    {
+      "at": "2026-10-23T02:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 3"
+    },
+    {
+      "at": "2026-10-23T03:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 4"
+    },
+    {
+      "at": "2026-10-23T04:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 5"
+    },
+    {
+      "at": "2026-10-23T05:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 6"
+    },
+    {
+      "at": "2026-10-23T06:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 7"
+    },
+    {
+      "at": "2026-10-23T07:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 8"
+    },
+    {
+      "at": "2026-10-23T08:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 9"
+    },
+    {
+      "at": "2026-10-23T09:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 10"
+    },
+    {
+      "at": "2026-10-23T10:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 11"
+    },
+    {
+      "at": "2026-10-23T11:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 12"
+    },
+    {
+      "at": "2026-10-23T12:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 13"
+    },
+    {
+      "at": "2026-10-23T13:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 14"
+    },
+    {
+      "at": "2026-10-23T14:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 15"
+    },
+    {
+      "at": "2026-10-23T15:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 16"
+    },
+    {
+      "at": "2026-10-23T16:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 17"
+    },
+    {
+      "at": "2026-10-23T17:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 18"
+    },
+    {
+      "at": "2026-10-23T18:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 19"
+    },
+    {
+      "at": "2026-10-23T19:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 20"
+    },
+    {
+      "at": "2026-10-24T20:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 21"
+    },
+    {
+      "at": "2026-10-24T21:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 22"
+    },
+    {
+      "at": "2026-10-24T22:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 23"
+    },
+    {
+      "at": "2026-10-24T23:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 24"
+    },
+    {
+      "at": "2026-10-24T00:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 25"
+    },
+    {
+      "at": "2026-10-24T01:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 26"
+    },
+    {
+      "at": "2026-10-24T02:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 27"
+    },
+    {
+      "at": "2026-10-24T03:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 28"
+    },
+    {
+      "at": "2026-10-24T04:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 29"
+    },
+    {
+      "at": "2026-10-24T05:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 30"
+    },
+    {
+      "at": "2026-10-24T06:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 31"
+    },
+    {
+      "at": "2026-10-24T07:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 32"
+    },
+    {
+      "at": "2026-10-24T08:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 33"
+    },
+    {
+      "at": "2026-10-24T09:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 34"
+    },
+    {
+      "at": "2026-10-24T10:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 35"
+    },
+    {
+      "at": "2026-10-24T11:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 36"
+    },
+    {
+      "at": "2026-10-24T12:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 37"
+    },
+    {
+      "at": "2026-10-24T13:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 38"
+    },
+    {
+      "at": "2026-10-24T14:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 39"
+    },
+    {
+      "at": "2026-10-24T15:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 40"
+    },
+    {
+      "at": "2026-10-25T16:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 41"
+    },
+    {
+      "at": "2026-10-25T17:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 42"
+    },
+    {
+      "at": "2026-10-25T18:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 43"
+    },
+    {
+      "at": "2026-10-25T19:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 44"
+    },
+    {
+      "at": "2026-10-25T20:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 45"
+    },
+    {
+      "at": "2026-10-25T21:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 46"
+    },
+    {
+      "at": "2026-10-25T22:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 47"
+    },
+    {
+      "at": "2026-10-25T23:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 48"
+    },
+    {
+      "at": "2026-10-25T00:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 49"
+    },
+    {
+      "at": "2026-10-25T01:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 50"
+    },
+    {
+      "at": "2026-10-25T02:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 51"
+    },
+    {
+      "at": "2026-10-25T03:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 52"
+    },
+    {
+      "at": "2026-10-25T04:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 53"
+    },
+    {
+      "at": "2026-10-25T05:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 54"
+    },
+    {
+      "at": "2026-10-25T06:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 55"
+    },
+    {
+      "at": "2026-10-25T07:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 56"
+    },
+    {
+      "at": "2026-10-25T08:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 57"
+    },
+    {
+      "at": "2026-10-25T09:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 58"
+    },
+    {
+      "at": "2026-10-25T10:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 59"
+    },
+    {
+      "at": "2026-10-25T11:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 60"
+    },
+    {
+      "at": "2026-10-26T12:00:00.000Z",
+      "by": "user",
+      "change": "synthetic change 61"
+    },
+    {
+      "at": "2026-10-26T13:00:00.000Z",
+      "by": "nurel",
+      "change": "synthetic change 62"
+    }
+  ],
+  "counters": {
+    "goal": 1,
+    "proposal": 41,
+    "evidence": 48
+  }
+}

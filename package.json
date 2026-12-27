@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "nurelcode",
+  "version": "0.7.0-beta.237",
+  "description": "Local-first coding harness with configurable model specialists",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.3.14",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check:public": "node packages/workflow/bin/check-public.mjs",
+    "workflow": "node packages/workflow/src/cli.js",
+    "test": "node packages/workflow/test/run.js",
+    "test:affected": "node packages/workflow/test/run.js --affected",
+    "release-check": "node packages/workflow/test/release-check.js",
+    "release": "node packages/workflow/test/release.js",
+    "typecheck": "npm --prefix packages/workflow run typecheck"
+  }
+}

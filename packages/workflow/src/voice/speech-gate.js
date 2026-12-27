@@ -1,0 +1,148 @@
+// Runs in both the terminal and the embedded phone client. Levels are RMS
+// fractions of full scale. Count samples, since browser block sizes vary.
+export function speechGate(rate, attack = 0.06, interrupting = false) {
+  const candidate = []
+  let gap = 0
+  let floor = 0
+  let peak = 0
+  let minimum = 1
+  let loud = 0
+  let quiet = 0
+  let voiced = 0
+  let started = false
+  let reference = 0
+  let duration = 0
+  let phrase = 0
+  let afterPlayback
+  let continued = 0
+  const tail = []
+  // A typing burst can stay loud across frames. Look for repeated cycles
+  // within a voiced sound before opening the gate. Sample at about 8 kHz
+  // and skip this work entirely during silence.
+  function periodic(frame, mean) {
+    const step = Math.max(1, Math.floor(rate / 8000))
+    const end = Math.min(rate / 75, frame.length * 0.65)
+    for (let lag = Math.ceil(rate / 450); lag <= end; lag += step) {
+      let dot = 0
+      let energy = 0
+      for (let i = lag; i < frame.length; i += step) {
+        const a = frame[i] - mean
+        const b = frame[i - lag] - mean
+        dot += a * b
+        energy += a * a + b * b
+      }
+      if (2 * dot > 0.5 * energy) return true
+    }
+    return false
+  }
+  return {
+    get started() { return started },
+    get quiet() { return quiet },
+    // Stopping audio is reversible. Sending a turn needs fresh speech
+    // after the player exits, beyond the speaker/mic echo tail.
+    playbackStopped() { afterPlayback = 0 },
+    get confirmed() { return afterPlayback === undefined || continued >= rate * 0.08 },
+    push(level, samples, frame, mean = 0) {
+      if (!started) {
+        const audible = level > Math.max(0.007, floor * 2.4)
+        // During playback a single vowel can be speaker bleed. Require a
+        // sustained phrase, allowing small gaps between syllables. Only use
+        // the most recent 600 ms so unrelated noises cannot add up.
+        if (interrupting) {
+          const speech = audible && (!frame || periodic(frame, mean))
+          gap = speech ? 0 : gap + samples
+          if (gap >= 0.16 * rate) {
+            candidate.length = 0
+            loud = voiced = 0
+          }
+          if (!speech && !candidate.length) {
+            if (!audible) floor += (level - floor) * Math.min(1, samples / (rate * 0.35))
+            return false
+          }
+          candidate.push({ samples, level: speech ? level : 0 })
+          loud += samples
+          if (speech) voiced += samples
+          while (loud - candidate[0].samples >= 0.6 * rate) {
+            const first = candidate.shift()
+            loud -= first.samples
+            if (first.level) voiced -= first.samples
+          }
+          if (!speech || loud < 0.46 * rate || voiced < 0.22 * rate) return false
+          const levels = candidate.map(item => item.level).filter(Boolean)
+          peak = Math.max(...levels)
+          if (peak < Math.min(...levels) * (peak < 0.035 ? 1.8 : 1.3)) return false
+          started = true
+          phrase = voiced
+          return false
+        }
+        if (!audible) {
+          floor += (level - floor) * Math.min(1, samples / (rate * 0.35))
+          loud = 0
+          voiced = 0
+          peak = 0
+          minimum = 1
+          return false
+        }
+        if (level < peak * 0.2) {
+          peak = 0
+          minimum = 1
+          loud = 0
+          voiced = 0
+        }
+        voiced = !frame || periodic(frame, mean) ? voiced + samples : 0
+        peak = Math.max(peak, level)
+        loud += samples
+        // Some recorders start with zeros before a fan or hum fades in.
+        // Learn sustained, nearly level background even after initial silence.
+        minimum = Math.min(minimum, level)
+        // A loud steady tone is periodic too. Never treat volume alone
+        // as proof of speech, even when monitoring a playing reply.
+        if (peak < minimum * (peak < 0.035 ? 1.8 : 1.3)) {
+          if (loud >= 0.16 * rate) floor = (minimum + peak) / 2
+          return false
+        }
+        started = loud >= attack * rate && voiced >= 0.04 * rate
+        if (started) phrase = loud
+        return false
+      }
+      // A lower release threshold keeps soft syllables. As the room changes,
+      // allow background louder than the original floor after a strong phrase.
+      const threshold = Math.max(0.004, floor * 1.45, Math.min(0.007, peak * 0.08))
+      const pause = phrase >= 0.55 * rate ? 1.1 : 0.8
+      // Automatic gain can bring the room above the original threshold
+      // during a pause. Look for a sustained drop to a stable level, allowing
+      // occasional clicks. Never end a steady loud signal on elapsed time.
+      reference = Math.max(reference * Math.exp(-samples / (rate * 3)), Math.min(peak, level))
+      tail.push({ level, samples })
+      duration += samples
+      while (duration - tail[0].samples >= rate * 1.25) duration -= tail.shift().samples
+      if (duration >= rate * 1.25 && level < reference * 0.55 && quiet < rate * 0.3) {
+        const levels = tail.map(frame => frame.level).sort((a, b) => a - b)
+        const middle = levels[Math.floor(levels.length / 2)]
+        const lower = levels[Math.floor(levels.length * 0.1)]
+        const upper = levels[Math.floor(levels.length * 0.75)]
+        if (upper < reference * 0.55 && upper <= Math.max(threshold, lower * 1.6)
+          && level <= Math.max(threshold, middle * 1.6)) {
+          quiet = Math.floor(rate * 0.6)
+          return true
+        }
+      }
+      if (afterPlayback !== undefined) afterPlayback += samples
+      if (level > threshold && (!frame || periodic(frame, mean))) {
+        if (afterPlayback > rate * 0.12) continued += samples
+        phrase += samples
+        loud += samples
+        if (loud >= 0.04 * rate) {
+          quiet = 0
+          peak = Math.max(level, peak * Math.exp(-samples / rate))
+        }
+        return false
+      }
+      // Count a short click inside the pause, including it in the tail trim.
+      if (quiet) quiet += loud
+      loud = 0
+      quiet += samples
+      return quiet >= Math.round(rate * pause)
+    },
+  }
+}

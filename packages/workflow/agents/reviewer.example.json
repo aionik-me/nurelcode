@@ -1,0 +1,24 @@
+{
+  "kind": "agent",
+  "description": "Review code for bugs and regressions; return findings with file paths and lines.",
+  "model": "review-endpoint/qwen",
+  "promptFile": "reviewer.prompt.md",
+  "steps": 32,
+  "provider": {
+    "id": "review-endpoint",
+    "kind": "ollama",
+    "baseURL": "http://127.0.0.1:11434/v1",
+    "timeoutMs": 300000,
+    "models": {
+      "qwen": {
+        "id": "qwen3.8:27b-mlx",
+        "tools": true,
+        "vision": true,
+        "reasoning": true,
+        "interleaved": { "field": "reasoning_content" },
+        "context": 32768,
+        "outputMode": "server"
+      }
+    }
+  }
+}

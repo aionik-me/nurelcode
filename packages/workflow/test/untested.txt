@@ -1,0 +1,4 @@
+# Source files no test reaches (test/affected.js), one per line, each with the reason. npm run
+# test:affected fails for a changed file under src/ that no test reaches unless it is named here.
+src/collab-cli.js # the standalone collab CLI: nothing in NurelCode imports or starts it
+src/engine/README.md # documentation of the engine boundary

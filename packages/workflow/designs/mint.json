@@ -1,0 +1,13 @@
+{
+  "glyphs": {
+    "border": "rounded",
+    "spinner": ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
+    "bar": ["▰", "▱"],
+    "spark": "▁▂▃▄▅▆▇█",
+    "line": "━", "dash": "┅", "head": "▶", "back": "◀", "lane": "┃", "packet": "◆", "ellipsis": "…",
+    "slot": { "busy": "█", "read": "▓", "free": "░" },
+    "logo": "◢◤",
+    "chart": "braille"
+  },
+  "motion": "full"
+}

@@ -1,0 +1,19 @@
+{
+  "purpose": "Shared final-usage reader cases. First input is a sanitized projection. All other cases are synthetic. null means unknown.",
+  "cases": [
+    {"case":"matched_beta180","usage":{"prompt_tokens":50641,"prompt_tokens_details":{"cached_tokens":49920,"image_tokens":2668},"completion_tokens":30231,"reasoning_tokens":30018,"total_tokens":80872},"streamed_reasoning":true,"pre_action_estimate":25892,"expect":{"status":"reported","generated":30018,"residual":213,"visible":null,"tool":null}},
+    {"case":"nested_only","usage":{"completion_tokens":120,"completion_tokens_details":{"reasoning_tokens":90}},"expect":{"status":"reported","generated":90,"residual":30}},
+    {"case":"two_sources_agree","usage":{"completion_tokens":120,"reasoning_tokens":90,"completion_tokens_details":{"reasoning_tokens":90}},"expect":{"status":"reported","generated":90,"residual":30}},
+    {"case":"two_sources_disagree","usage":{"completion_tokens":120,"reasoning_tokens":90,"completion_tokens_details":{"reasoning_tokens":80}},"expect":{"status":"conflict","generated":null,"residual":null}},
+    {"case":"nested_placeholder","usage":{"completion_tokens":120,"reasoning_tokens":90,"completion_tokens_details":{"reasoning_tokens":0}},"streamed_reasoning":true,"expect":{"status":"conflict","generated":null,"residual":null}},
+    {"case":"credible_zero","usage":{"completion_tokens":120,"reasoning_tokens":0},"streamed_reasoning":false,"expect":{"status":"reported","generated":0,"residual":120}},
+    {"case":"zero_despite_stream","usage":{"completion_tokens":120,"reasoning_tokens":0},"streamed_reasoning":true,"expect":{"status":"conflict","generated":null,"residual":null}},
+    {"case":"missing_counter","usage":{"completion_tokens":120},"pre_action_estimate":90,"expect":{"status":"unknown","generated":null,"residual":null}},
+    {"case":"count_over_total","usage":{"completion_tokens":120,"reasoning_tokens":121},"expect":{"status":"invalid","generated":null,"residual":null}},
+    {"case":"negative","usage":{"completion_tokens":120,"reasoning_tokens":-1},"expect":{"status":"invalid","generated":null,"residual":null}},
+    {"case":"boolean","usage":{"completion_tokens":120,"reasoning_tokens":true},"expect":{"status":"invalid","generated":null,"residual":null}},
+    {"case":"generated_vs_carried","usage":{"completion_tokens":120,"nurel_thinking":{"reasoning_tokens":{"generated":90,"carried":50,"exact":true}}},"expect":{"status":"reported","generated":90,"residual":30,"carried":50}},
+    {"case":"estimated_controller","usage":{"completion_tokens":120,"nurel_thinking":{"reasoning_tokens":{"generated":90,"carried":50,"exact":false}}},"expect":{"status":"estimated","generated":null,"residual":null,"estimate":90}},
+    {"case":"cumulative_final","partial_usage":[{"completion_tokens":30,"reasoning_tokens":30},{"completion_tokens":60,"reasoning_tokens":58}],"usage":{"completion_tokens":120,"reasoning_tokens":90},"expect":{"status":"reported","generated":90,"residual":30}}
+  ]
+}

@@ -335,7 +335,10 @@ test("a review's note maps the level onto the angle modes; ship still blocks a r
   const on = angleSettings(undefined)
   const note = async (task, files, admissionID) => reviewerAngles(live.store, { reviewID: await live.review(task, files), admissionID, settings: on })
   const solid = await live.task("Wire the blink timer", goalLink(await live.focus(), { serves: "C1" }))
-  assert.equal(await note(solid, ["src/blink.js"], "adm-solid"), undefined, "solid: the reviewer's usual bar, as before")
+  const first = await note(solid, ["src/blink.js"], "adm-solid")
+  assert.match(first, /^Review angles for this change \(code\): trace a changed path on normal and boundary inputs\./)
+  assert.match(first, /concrete trigger, expected vs actual result and exact location/)
+  assert.doesNotMatch(first, /answer each angle explicitly/)
   await live.change("level", { criterion: "C1", finish: "ship" })
   const ship = await live.task("Validate the rig input", goalLink(await live.focus(), { serves: "C1" }), { agent: "coder-b" })
   assert.equal(await note(ship, ["src/input.js"], "adm-ship"),

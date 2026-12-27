@@ -186,9 +186,12 @@ export async function reconcileKeeper(store, { inspect, validate, dispatch, make
       // Reconcile the exact synthetic parent. Idle alone does not prove that the
       // runtime accepted, finished, or even saw this particular request.
       if (seen.completed === record.pending.messageID) {
+        // Main can correctly decline to split a coupled task while its writer
+        // is still working. Keep explicit Relentless accounting unchanged.
+        const capacityCheck = record.pending.capacity && seen.working && !record.run
         const progressed = record.pending.progressed
         record.pending = null
-        if (!progressed) record.idleRounds++
+        if (!progressed && !capacityCheck) record.idleRounds++
         record.quietSince = at
         if (record.run && !progressed) recordRunEvent(record.run, at, `No progress on ${seen.goal} in turn ${record.run.used}.`)
         if (record.idleRounds >= (seen.run?.retries ?? GOAL_IDLE_ROUNDS)) {

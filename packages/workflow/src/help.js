@@ -1806,7 +1806,12 @@ The goal is set at once, without waiting for the
 coordinator's turn; it archives the previous goal and closes its pending
 proposals. The coordinator is then asked once to add acceptance criteria:
 right away when it is idle, otherwise with its next message.
-With a coding team, keep main open. If it ends a turn with work outstanding,
+With a coding team, keep main open. A signed plan can prompt Main to use
+a spare coder for independent tasks. If several milestones have no tasks
+listed, the first committed draft can trigger one planning check while
+the writer continues. Provisional goals stay within the current build
+allowance. Main checks ownership and dependencies before assigning work.
+If it ends a turn with work outstanding,
 the goal keeper can prompt it again after 30 quiet seconds. It allows five
 minutes when the end of the turn is unclear. Two automatic turns without
 progress or a recorded blocker pause the keeper. Reply in main to resume

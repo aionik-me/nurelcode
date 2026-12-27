@@ -157,19 +157,22 @@ export function createGoalKeeper({ store, client, directory, agent, swarm, capac
     const children = urgent ? [] : observed.children.filter((child) => child.busy)
     const active = urgent ? [] : source.tasks.filter((item) => !ENDED.has(item.state))
     const worker = (task) => task.state === "reviewing" ? source.reviews.get(task.id)?.session : task.sessionID
-    const plans = capacity && !run?.research && !goal.provisional && !record.paused && !observed.asks.questions.length && !observed.asks.permissions.length
-      && planState(source.plan, source.ledger).status === "signed" && active.length && children.length
+    const plans = capacity && !run?.research && !record.paused && !observed.asks.questions.length && !observed.asks.permissions.length
+      && planState(source.plan, source.ledger).status === "signed" && active.length
       && children.every((child) => active.some((task) => worker(task) === child.id))
       && active.every((task) => {
         const session = worker(task)
-        if (!session || task.coordinator.sessionID !== snapshot.sessionID || task.snapshot.goal?.goal !== goal.id
-          || !(task.deadlineAt > now()) || !children.some((child) => child.id === session) || observed.status[session]?.type !== "busy") return false
-        if (task.state === "reviewing") return task.phase === "reviewing" && idleSessionStatus(observed.status, task.sessionID)
+        if (!session || task.coordinator.sessionID !== snapshot.sessionID || task.snapshot.goal?.goal !== goal.id || !(task.deadlineAt > now())) return false
+        const present = children.some((child) => child.id === session) && observed.status[session]?.type === "busy"
+        if (task.state === "reviewing") return present && task.phase === "reviewing" && idleSessionStatus(observed.status, task.sessionID)
         const runner = source.runners.get(task.id)
-        return ["running", "fixing"].includes(task.state) && task.phase === "executing" && !task.candidate
+        // A separate worktree runtime can be absent from Main's child list.
+        // Only a single live writer with a recorded milestone can qualify below.
+        const separate = active.length === 1 && !observed.children.some(child => child.id === session) && !observed.status[session]
+        return (present || separate) && ["running", "fixing"].includes(task.state) && task.phase === "executing" && !task.candidate
           && runner?.status === "active" && alive(runner.pid, runner.host, runner) && !runner.nativeStop && runner.taskID === task.id && runner.snapshotDigest === task.snapshotDigest
           && (runner.writeEpoch ?? 0) === task.writeEpoch
-      }) ? plannedWork(source.plan, focus, active) : undefined
+      }) ? await capacityPlan(store, source, focus, active, snapshot, !children.length) : undefined
     // Reconcile an earlier wake even when its task has since taken the last slot.
     const settling = record.pending?.capacity && record.pending.status === "sent"
     const available = plans?.ready.length && !settling && await bounded(() => capacity(plans.ready, active)).catch(() => undefined)
@@ -265,7 +268,7 @@ export function createGoalKeeper({ store, client, directory, agent, swarm, capac
       && message.info.sessionID === snapshot.sessionID && message.info.parentID === record.pending.messageID && transcript.isComplete(message.info))
     const checkpoint = reply && source.ledger.checkpoints.findLast((item) => item.blockers && Date.parse(item.at) >= record.pending.at)
     const latest = observed.messages.findLast((message) => message.info?.sessionID === snapshot.sessionID)?.info
-    const finishedAt = !goal.provisional && latest?.role === "assistant" && latest.finish === "stop"
+    const finishedAt = (!goal.provisional || parallel) && latest?.role === "assistant" && latest.finish === "stop"
       && !latest.error && !transcript.isSummary(latest) && transcript.isComplete(latest) && latest.time?.completed >= record.owner.at && latest.time.completed <= now() ? latest.time.completed : undefined
     // A normal coordinator turn may already have identified a real outside
     // dependency. Only the latest checkpoint since that owner spoke can hold it.
@@ -336,6 +339,34 @@ export function createGoalKeeper({ store, client, directory, agent, swarm, capac
 }
 
 // A milestone is a source of suggestions. Only Main can verify file ownership and dependencies.
+// A provisional goal can use the remaining starts of the same human build.
+// A keeper wake never grants a new batch, confirms a goal or starts a writer.
+async function capacityPlan(store, source, focus, active, snapshot, separate) {
+  if (!focus) return
+  if (source.ledger.goal.provisional) {
+    const cap = await readRequestCapStatus(store, snapshot.sessionID, { knownTasks: source.tasks }).catch(() => undefined)
+    if (cap?.mode !== "build" || cap.exhausted || !(cap.remaining > 0)
+      || active.some(task => task.snapshot.request?.batchID !== cap.batchID || task.snapshot.request?.mode !== "build")) return
+  }
+  const planned = plannedWork(source.plan, focus, active)
+  const open = source.plan.milestones.filter(item => ["active", "planned"].includes(item.status))
+  const missing = !focus.swarm && active.length === 1 && active[0].state === "running" && taskPaths(active[0])?.length
+    && open.length > 1 && open.every(item => !item.tasks.length) && open.some(item => item.status === "active")
+  if (!separate && !missing) return planned
+  const first = active[0]
+  const entries = (await store.records("milestones").read(first.id + ".json").catch(() => undefined))?.entries
+  if (!Array.isArray(entries) || !entries.some(entry => entry?.by === "coder" && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(entry.commit))) return
+  if (!missing) return planned
+  const owned = focus.links.get(first.id)?.serves
+  if (!owned) return
+  for (const item of open) {
+    if (item.criteria.includes(owned)) continue
+    const criterion = focus.criteria.find(entry => item.criteria.includes(entry.id) && entry.priority === "main"
+      && ["open", "unverified", "failing"].includes(entry.state))
+    if (criterion) return { ready: [{ replan: true, title: item.title, milestone: item.id, criterion: criterion.id, paths: [] }] }
+  }
+}
+
 export function plannedWork(plan, focus, active, { includeNext = false } = {}) {
   if (!focus) return { ready: [] }
   const done = new Set(plan.milestones.filter((item) => item.status === "done").map((item) => item.id))
@@ -370,6 +401,7 @@ function keeperPrompt(seen) {
   if (seen.urgent) return `[Team] Urgent mail for Main during goal ${seen.goal}. Read workflow_inbox, check workflow_task_status and address the blocker. Respect all existing approvals and ownership. Checkpoint any decision that needs the user.`
   if (seen.capacity) {
     const plan = seen.capacity
+    if (plan.replan) return `[Team] Goal ${seen.goal}: a coder has committed a draft and ${plan.agent} has capacity. The signed plan lists milestones without task paths. Check workflow_task_status, workflow_goal_status and the draft before waiting. Look for independent work such as test preparation for ${plan.milestone} / ${plan.criterion}. Use workflow_plan_revise to record tasks with narrow paths and dependencies. Start only ready, non-overlapping work within this request. A new task starts from merged main. If it needs the draft, wait for integration. Keep one owner per file. No change to goal approval or limits.`
     return `[Team] Goal ${seen.goal} is in progress. ${plan.agent} has room for ${plan.milestone} / ${plan.criterion}, ${JSON.stringify(plan.title)}. Planned paths ${JSON.stringify(plan.paths)}. Check workflow_goal_status and workflow_task_status for dependencies and file ownership. Use workflow_task_start only if the work is independent and still unclaimed. Keep one owner per file. Otherwise let the current work finish.`
   }
   const mode = seen.focus?.swarm ? " Swarm is on. Use free coders for independent work. Compare the plans in workflow_inbox, discard disproved approaches and choose a different testable strategy. Keep one implementation owner per file." : ""

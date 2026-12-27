@@ -66,7 +66,7 @@ async function orchestrationPlugin(input, options) {
   })
   return hooks({
     tools: {
-      workflow_plan_set: tool({ description: "Title new milestones. Default planned, active for work underway. Keep draft IDs. Approve with sign_off. Then use workflow_plan_revise.",
+      workflow_plan_set: tool({ description: "Plan milestones with criteria, tasks, paths and dependencies. Mark current work active. Keep draft IDs. Approve with sign_off, then workflow_plan_revise.",
         args: { milestones: z.array(milestone).describe("Omit only to sign unchanged draft by version.").optional(), sign_off: z.boolean(),
           expected_version: z.number().int().min(0).describe("From workflow_plan_status. Omit for first plan.").optional() },
         async execute(args, context) {
@@ -78,6 +78,8 @@ async function orchestrationPlugin(input, options) {
           if (options.team && result.state.current && plan.milestones.some((item) => item.status === "planned" || item.status === "active")
             && await firstBuild(records, context).catch(() => false))
             result.next = "For implementation beyond a small edit, use workflow_task_start. Commit shared inputs you create before dispatch. Each coder gets a fixed snapshot. For a goal, pass the matching criterion ID as serves. Start independent tasks together, one owner per file. Test integration after merge."
+          if (result.next && plan.milestones.length > 1 && plan.milestones.every(item => !item.tasks.length))
+            result.next += " No tasks are listed. Record independent work with narrow paths and prerequisites via workflow_plan_revise. Avoid assigning the whole source tree to the first coder when files can be split. Start independent tests alongside implementation."
           return JSON.stringify(result)
         } }),
       workflow_plan_revise: tool({ description: "Revise signed plan. Patch by ID, add without ID. Omitted milestones stay. Use remove to delete, list all survivors to reorder. Mark done here. Goal criteria stay fixed.",

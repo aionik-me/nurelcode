@@ -63,7 +63,7 @@ async function fixture(t, { headless = true, attach = false, drafting = false, p
     state.messages.push({ info: { id: `msg_reply_${state.sent.length}`, sessionID: "ses_main", role: "assistant", parentID: sent.messageID,
       finish: "stop", tokens: { total: 0 }, time: { created: state.at, completed: state.at + 1 } }, parts: [{ type: "text", text }] })
   }
-  const task = async () => store.createTask({ snapshot: { ...snapshot(), goal: { version: 1, goal: "G1", serves: "C1", priority: "main", finish: "solid", at: state.at } },
+  const task = async (request) => store.createTask({ snapshot: { ...snapshot(), ...request && { request }, goal: { version: 1, goal: "G1", serves: "C1", priority: "main", finish: "solid", at: state.at } },
     coordinator: { sessionID: "ses_main", directory }, title: "Do remaining work", prompt: "Complete C1", baseCommit: "1".repeat(40), baseTree: "2".repeat(40) })
   return { directory, store, state, client, keeper, step, advance, finish, user, task }
 }
@@ -951,10 +951,15 @@ test("Swarm can refill spare slots without waking Main during work, and respects
   assert.equal(f.state.sent.length, 0)
 })
 
-async function parallelPlan(t, { signOff = true, criterion = "C2", status = "active", paths = ["docs/**"], after = [] } = {}) {
+async function parallelPlan(t, { provisional = false, limit = 12, unassigned = false, signOff = true, criterion = "C2", status = "active", paths = ["docs/**"], after = [] } = {}) {
   const { setPlan } = await import("../src/plan-record.js")
-  const f = await fixture(t)
-  const created = await f.task()
+  const f = await fixture(t, { provisional })
+  const { recordCoordinatorMessage } = await import("../src/team-request-cap.js")
+  const request = provisional && await recordCoordinatorMessage(f.store, {
+    sessionID: "ses_main", message: { id: "msg_user", role: "user" }, parts: [{ type: "text", text: "Create a game" }],
+    settings: { investigationTaskLimit: 4, buildTaskLimit: limit, refill: { investigation: "explicit", build: "human-message" } },
+  })
+  const created = await f.task(request?.batch)
   await mkdir(created.worktree, { recursive: true })
   const bound = await f.store.bindSession(created.id, { revision: created.revision, sessionID: "ses_worker" })
   const task = await f.store.transition(created.id, { revision: bound.revision, state: "running", phase: "executing" })
@@ -962,13 +967,57 @@ async function parallelPlan(t, { signOff = true, criterion = "C2", status = "act
   const owned = await runner.acquire(task.id)
   await runner.admit(owned.ticket, { kind: "task", text: "Complete C1", system: "Frozen profile" })
   await setPlan(f.store, { by: { sessionID: "ses_main", agent: "nurel" }, ledger: await loadGoal(f.directory), signOff,
-    milestones: [{ title: "Parallel work", status, criteria: [criterion], tasks: [{ title: "Add guide", agent: "writer", paths, after }] }] })
+    milestones: unassigned ? [
+      { title: "Playable core", status: "active", criteria: ["C1"] },
+      { title: "Art", criteria: ["C2"] }, { title: "Audio", criteria: ["C3"] },
+      { title: "Journey tests", criteria: ["C4"] }, { title: "Integration", criteria: ["C1", "C4"] },
+    ] : [{ title: "Parallel work", status, criteria: [criterion], tasks: [{ title: "Add guide", agent: "writer", paths, after }] }] })
   f.state.children.push({ id: task.sessionID, parentID: "ses_main", time: { created: f.state.at } })
   f.state.statuses[task.sessionID] = { type: "busy" }
   f.state.messages.push({ info: { id: "msg_wait", sessionID: "ses_main", role: "assistant", parentID: "msg_user", finish: "stop",
     time: { created: f.state.at, completed: f.state.at } }, parts: [{ type: "text", text: "Waiting for C1" }] })
   f.state.capacity = (plans) => plans[0]
   return f
+}
+
+test("a signed provisional build can use an available lane for a scoped task", async t => {
+  const f = await parallelPlan(t, { provisional: true })
+  await f.step()
+  await f.advance(30000)
+  assert.equal(f.state.sent.length, 1)
+  assert.match(f.state.sent[0].parts[0].text, /Add guide/)
+  assert.equal((await loadGoal(f.directory)).goal.provisional, true)
+})
+
+for (const mode of ["running", "separate", "exhausted", "paused", "unavailable", "draft", "question"]) {
+  test(`a signed plan with five empty task lists revisits capacity after a committed baseline: ${mode}`, async t => {
+    const f = await parallelPlan(t, { provisional: true, unassigned: true, limit: mode === "exhausted" ? 1 : 12, signOff: mode !== "draft" })
+    if (mode === "separate") {
+      f.state.children = []
+      delete f.state.statuses.ses_worker
+    }
+    if (mode === "paused") await pauseTeam(f.store, { by: "user", reason: "hold" })
+    if (mode === "unavailable") f.state.capacity = () => undefined
+    if (mode === "question") f.state.questions.push({ sessionID: "ses_worker", id: "ask" })
+    await f.step()
+    await f.advance(60000)
+    assert.equal(f.state.sent.length, 0)
+    const [writer] = await f.store.tasks()
+    await f.store.records("milestones").write(writer.id + ".json", { version: 1, taskID: writer.id,
+      entries: [{ by: "coder", commit: "c".repeat(40), at: f.state.at, message: "First baseline" }] })
+    await f.step()
+    await f.advance(30000)
+    if (mode !== "running" && mode !== "separate") return assert.equal(f.state.sent.length, 0)
+    assert.equal(f.state.sent.length, 1, (await readKeeper(f.store)).note)
+    assert.match(f.state.sent[0].parts[0].text, /workflow_plan_revise.*non-overlapping/)
+    assert.equal((await f.store.tasks()).length, 1)
+    f.finish()
+    await f.advance(10000)
+    await f.advance(60000)
+    assert.equal(f.state.sent.length, 1)
+    assert.equal((await readKeeper(f.store)).paused, false)
+    assert.equal((await readKeeper(f.store)).idleRounds, 0)
+  })
 }
 
 test("the keeper offers an unclaimed signed task to Main once while another coder works", async (t) => {

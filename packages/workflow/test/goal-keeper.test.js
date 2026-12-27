@@ -951,7 +951,7 @@ test("Swarm can refill spare slots without waking Main during work, and respects
   assert.equal(f.state.sent.length, 0)
 })
 
-async function parallelPlan(t, { provisional = false, limit = 12, unassigned = false, signOff = true, criterion = "C2", status = "active", paths = ["docs/**"], after = [] } = {}) {
+async function parallelPlan(t, { provisional = false, limit = 12, unassigned = false, fixing = false, signOff = true, criterion = "C2", status = "active", paths = ["docs/**"], after = [] } = {}) {
   const { setPlan } = await import("../src/plan-record.js")
   const f = await fixture(t, { provisional })
   const { recordCoordinatorMessage } = await import("../src/team-request-cap.js")
@@ -965,7 +965,15 @@ async function parallelPlan(t, { provisional = false, limit = 12, unassigned = f
   const task = await f.store.transition(created.id, { revision: bound.revision, state: "running", phase: "executing" })
   const runner = createTaskRunner(f.store)
   const owned = await runner.acquire(task.id)
-  await runner.admit(owned.ticket, { kind: "task", text: "Complete C1", system: "Frozen profile" })
+  const input = await runner.admit(owned.ticket, { kind: "task", text: "Complete C1", system: "Frozen profile" })
+  if (fixing) {
+    await runner.bind(await f.store.actor({ sessionID: task.sessionID, directory: task.worktree }), { partID: input.payload.parts[0].id, messageID: "msg_initial" })
+    await runner.complete(owned.ticket, input.id, { assistantID: "msg_submitted" })
+    const waiting = await f.store.transition(task.id, { revision: task.revision, state: "waiting-review" })
+    const reviewing = await f.store.transition(task.id, { revision: waiting.revision, state: "reviewing" })
+    await f.store.transition(task.id, { revision: reviewing.revision, state: "fixing", phase: "executing" })
+    await runner.admit(owned.ticket, { kind: "fix", text: "Fix the blocker", system: "Frozen profile" })
+  }
   await setPlan(f.store, { by: { sessionID: "ses_main", agent: "nurel" }, ledger: await loadGoal(f.directory), signOff,
     milestones: unassigned ? [
       { title: "Playable core", status: "active", criteria: ["C1"] },
@@ -989,9 +997,9 @@ test("a signed provisional build can use an available lane for a scoped task", a
   assert.equal((await loadGoal(f.directory)).goal.provisional, true)
 })
 
-for (const mode of ["running", "separate", "exhausted", "paused", "unavailable", "draft", "question"]) {
+for (const mode of ["running", "fixing", "separate", "exhausted", "paused", "unavailable", "draft", "question"]) {
   test(`a signed plan with five empty task lists revisits capacity after a committed baseline: ${mode}`, async t => {
-    const f = await parallelPlan(t, { provisional: true, unassigned: true, limit: mode === "exhausted" ? 1 : 12, signOff: mode !== "draft" })
+    const f = await parallelPlan(t, { provisional: true, unassigned: true, fixing: mode === "fixing", limit: mode === "exhausted" ? 1 : 12, signOff: mode !== "draft" })
     if (mode === "separate") {
       f.state.children = []
       delete f.state.statuses.ses_worker
@@ -1007,7 +1015,7 @@ for (const mode of ["running", "separate", "exhausted", "paused", "unavailable",
       entries: [{ by: "coder", commit: "c".repeat(40), at: f.state.at, message: "First baseline" }] })
     await f.step()
     await f.advance(30000)
-    if (mode !== "running" && mode !== "separate") return assert.equal(f.state.sent.length, 0)
+    if (!["running", "fixing", "separate"].includes(mode)) return assert.equal(f.state.sent.length, 0)
     assert.equal(f.state.sent.length, 1, (await readKeeper(f.store)).note)
     assert.match(f.state.sent[0].parts[0].text, /workflow_plan_revise.*non-overlapping/)
     assert.equal((await f.store.tasks()).length, 1)
@@ -1594,12 +1602,13 @@ test("a stationary blocker does not churn files or spend the quiet period while 
   assert.equal(f.state.sent.length, 1)
 })
 
-for (const situation of ["live", "overlap", "stopped", "foreign", "changed candidate", "permission"]) {
+for (const situation of ["live", "unassigned", "overlap", "stopped", "foreign", "changed candidate", "permission"]) {
   test(`signed parallel work during independent review: ${situation}`, async (t) => {
     const { HOST } = await import("../src/lock.js")
     const { reviewIdentity } = await import("../src/team-review-record.js")
     const { recordDigest } = await import("../src/record-digest.js")
-    const f = await parallelPlan(t, situation === "overlap" ? { paths: ["src/api/app.js"] } : {})
+    const unassigned = situation === "unassigned"
+    const f = await parallelPlan(t, situation === "overlap" ? { paths: ["src/api/app.js"] } : { provisional: unassigned, unassigned })
     const [task] = await f.store.tasks()
     const commit = "a".repeat(40)
     const candidate = { commit, tree: "b".repeat(40), writerCommit: "c".repeat(40), ref: `refs/nurel/candidates/${task.id}/${commit}`, files: ["src/api/app.js"] }
@@ -1622,10 +1631,13 @@ for (const situation of ["live", "overlap", "stopped", "foreign", "changed candi
     const sessionID = situation === "foreign" ? "ses_other" : review.sessionID
     f.state.children.push({ id: sessionID, parentID: "ses_main", time: { created: f.state.at } })
     f.state.statuses[sessionID] = { type: "busy" }
+    if (unassigned) await f.store.records("milestones").write(task.id + ".json", { version: 1, taskID: task.id,
+      entries: [{ by: "coder", commit: candidate.writerCommit, at: f.state.at, message: "Submitted baseline" }] })
     if (situation === "permission") f.state.permissions.push({ sessionID, id: "ask" })
     await f.step()
     await f.advance(31000)
-    assert.equal(f.state.sent.length, situation === "live" ? 1 : 0, (await readKeeper(f.store)).note)
+    assert.equal(f.state.sent.length, situation === "live" || unassigned ? 1 : 0, (await readKeeper(f.store)).note)
+    if (unassigned) assert.match(f.state.sent[0].parts[0].text, /workflow_plan_revise/)
     if (situation === "live") assert.match(f.state.sent[0].parts[0].text, /writer.*C2.*Add guide/)
   })
 }

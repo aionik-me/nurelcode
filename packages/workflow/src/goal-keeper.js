@@ -350,7 +350,9 @@ async function capacityPlan(store, source, focus, active, snapshot, separate) {
   }
   const planned = plannedWork(source.plan, focus, active)
   const open = source.plan.milestones.filter(item => ["active", "planned"].includes(item.status))
-  const missing = !focus.swarm && active.length === 1 && active[0].state === "running" && taskPaths(active[0])?.length
+  // The caller has verified a live writer or independent reviewer. Main may
+  // first have a free slot while the draft is in review or being repaired.
+  const missing = !focus.swarm && active.length === 1 && taskPaths(active[0])?.length
     && open.length > 1 && open.every(item => !item.tasks.length) && open.some(item => item.status === "active")
   if (!separate && !missing) return planned
   const first = active[0]

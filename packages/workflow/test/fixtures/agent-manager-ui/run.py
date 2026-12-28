@@ -648,6 +648,9 @@ if scenario == "companion":
                 self.reply(json.dumps(dict(text="Harbor draft caption")).encode())
             elif self.path.endswith("/transcriptions") and audio in data:
                 text = "Hold Main for side talk" if (mac / "hold-main").exists() else "Tell me about the harbor."
+                if (mac / "side-prefix").exists():
+                    (mac / "side-prefix").unlink()
+                    text = "By the way, " + text
                 self.reply(json.dumps(dict(text=text)).encode())
             elif self.path.endswith("/speech"):
                 voice_turns.append(json.loads(data))
@@ -5734,14 +5737,22 @@ def check_companion():
     lines = screen()
     row = next(i for i, line in enumerate(lines) if "End Talk" in line)
     click_cell("End Talk while Main is busy", row, lines[row].index("End Talk") + 2, lines)
-    step("End Talk closes the mic and leaves Main busy with Talk /btw available", lambda: len(called("talk.close")) == 2 and any("Talk /btw" in line for line in screen()))
+    step("Busy Main keeps ordinary Talk", lambda: len(called("talk.close")) == 2 and any("🎙 Talk " in line for line in screen()) and not any("Talk /btw" in line for line in screen()))
     (mac / "typed").touch()
     lines = screen()
-    row = next(i for i, line in enumerate(lines) if "Talk /btw" in line)
-    offset = click_cell("Talk /btw beside the busy prompt", row, lines[row].index("Talk /btw") + 2, lines)
-    step("Side Talk uses its own microphone session", lambda: len(called("talk.open")) == 3)
-    step("An interim transcript appears in the side panel", lambda: b"Harbor draft caption" in rendered(offset))
-    step("Both side turns finish and release the microphone", lambda: len(called("talk.close")) == 3, 28)
+    row = next(i for i, line in enumerate(lines) if "🎙 Talk " in line)
+    click_cell("Talk to busy Main without a prefix", row, lines[row].index(" Talk ") + 2, lines)
+    step("Ordinary speech waits for Main without opening the side panel", lambda: any("Waiting for Main" in line and "unsent" in line for line in screen()))
+    os.write(master, b"\x1b")
+    step("Esc cancels just the unsent turn", lambda: len(called("talk.close")) == 3 and any("🎙 Talk " in line and "running" in line for line in screen()))
+    (mac / "side-prefix").touch()
+    (mac / "typed").touch()
+    lines = screen()
+    row = next(i for i, line in enumerate(lines) if "🎙 Talk " in line)
+    offset = click_cell("Talk beside busy Main, then say By the way", row, lines[row].index(" Talk ") + 2, lines)
+    step("Side Talk uses its own microphone session", lambda: len(called("talk.open")) == 4)
+    step("The completed prefix opens the side panel", lambda: any("Q: Tell me about" in line for line in screen()), 18)
+    step("Both side turns finish and release the microphone", lambda: len(called("talk.close")) == 4, 28)
     requests = [item for item in map(json.loads, (root / "trace.jsonl").read_text().splitlines()[trace_start:]) if item.get("voice") and item.get("tools")]
     assert len(requests) == 4 and all(item["sessionID"] != session for item in requests[2:]), requests
     assert requests[-1].get("followUp"), requests

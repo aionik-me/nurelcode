@@ -250,3 +250,53 @@ test("a fresh voice conversation can start in another language", async () => {
     assert.ok(turns.accepts("42"))
   }
 })
+
+test("Talk routes only a completed leading BTW to the side, speaks that answer and keeps follow-ups there", async () => {
+  const turns = ["Ask about BTW here.", "Review it, by the way.", "BTWish label", "By the wayside.", "By the way, what changed?", "Explain that."]
+  const sent = []
+  const spoken = []
+  const phases = []
+  let opened = 0
+  await converse({
+    ready: () => true, signal: AbortSignal.timeout(5000),
+    audio: {
+      async listen({ preview }) {
+        if (!turns.length) return
+        preview(Buffer.alloc(44))
+        await Promise.resolve()
+        return Buffer.alloc(44)
+      },
+      play() {}, close() {},
+    },
+    speech: {
+      transcribe: async (clip, signal, options) => options.preview ? "BTW open a side chat" : turns.shift(),
+      reply(line) { spoken.push(line); return Buffer.alloc(44) },
+    },
+    openSide() { opened++ },
+    send(text) { sent.push(text); return opened ? "side" : "main" },
+    answer: receipt => receipt === "main" ? "Here is the main answer." : "Here is the side answer.",
+    show: phase => phases.push(phase),
+  })
+  assert.equal(opened, 1)
+  assert.deepEqual(sent, ["Ask about BTW here.", "Review it, by the way.", "BTWish label", "By the wayside.", "what changed?", "Explain that."])
+  assert.deepEqual(phases.filter(phase => phase.startsWith("Sending")), [...Array(4).fill("Sending to Main"), "Sending to /btw", "Sending to /btw"])
+  assert.deepEqual(spoken, [...Array(4).fill("Here is the main answer."), "Here is the side answer.", "Here is the side answer."])
+})
+
+test("a spoken prefix alone opens BTW without sending it, and a focused panel never opens a second panel", async () => {
+  for (const target of ["Main", "/btw"]) {
+    const turns = ["  B.T.W.", "BTW: How is it going?"]
+    const sent = []
+    let opened = 0
+    await converse({
+      target, ready: () => true, signal: AbortSignal.timeout(2500),
+      audio: { listen: () => turns.length ? Buffer.alloc(44) : undefined, close() {} },
+      speech: { transcribe: () => turns.shift(), reply() {} },
+      openSide() { opened++ }, show() {},
+      send(text) { sent.push(text); return "receipt" },
+      answer: () => "Everything looks good.",
+    })
+    assert.equal(opened, target === "Main" ? 1 : 0)
+    assert.deepEqual(sent, ["How is it going?"])
+  }
+})

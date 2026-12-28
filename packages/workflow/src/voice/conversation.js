@@ -8,8 +8,11 @@ let nextCue = Math.floor(Math.random() * cues.length)
 
 class SupersededReply extends Error {}
 
-// Speak only the final answer to this turn, on the route chosen at startup.
-export async function converse({ signal, audio, speech, ready, send, answer, show, notice = () => {}, target = "Main", acknowledgments = true, captions = true }) {
+// Only the first words of a completed turn can open the side panel.
+// A mention later in the sentence or in a draft stays with the current chat.
+const sidePrefix = /^\s*(?:btw|b[.\s]+t[.\s]+w|by\s+the\s+way)(?=$|[\s.,!?;:…—–-])[\s.,!?;:…—–-]*/iu
+
+export async function converse({ signal, audio, speech, ready, send, answer, show, notice = () => {}, openSide, target = "Main", acknowledgments = true, captions = true }) {
   const check = () => {
     signal.throwIfAborted()
     if (!ready()) throw new Error("Chat changed or needs your attention. Resume with /talk.")
@@ -62,10 +65,18 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
         continue
       }
       misses = 0
+      const prefix = openSide && sidePrefix.exec(text)
+      const message = prefix ? text.slice(prefix[0].length) : text
+      if (prefix && target !== "/btw") {
+        openSide()
+        target = "/btw"
+        check()
+      }
+      if (!message) continue
       if (audio.releaseMic) await audio.pause?.()
       check()
-      show(`Sending to ${target}`, undefined, undefined, text)
-      const receipt = await send(text)
+      show(`Sending to ${target}`, undefined, undefined, message)
+      const receipt = await send(message)
       if (!receipt) throw new Error("Check the chat before repeating your request.")
       const waiting = () => show(`${target} working · mic paused`)
       waiting()

@@ -3443,9 +3443,10 @@ or nurelcode help video.`,
   voice: `Voice · talk to Main in the terminal
 
 Click the mic beside the prompt or type /talk to start hands-free voice.
-While Main is busy the button reads Talk /btw. This opens a separate,
-read-only side conversation on Main’s model. The target stays fixed even
-if Main finishes. In the focused /btw panel, t starts or stops Talk.
+Talk goes to Main. If Main is busy, your message waits. Esc cancels
+the unsent message. Start with “BTW” or “by the way” to open a read-only
+side chat. Saying it later has no effect. While /btw has focus, Talk
+stays there. Press t there to start or stop Talk.
 Wait for Listening to start. Over SSH, approve access on your Mac.
 On Windows, choose Set up Windows audio in /voice. Check WSLg input and
 playback and confirm any missing distribution tools in the Windows terminal.

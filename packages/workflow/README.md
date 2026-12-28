@@ -1472,9 +1472,11 @@ then run nurelcode on the machine that holds the files, for example over SSH in 
 ### Voice in a terminal session
 
 Click the microphone beside the prompt or type `/talk` and wait for **Listening**.
-A pause of about 0.6 seconds sends the turn to the selected chat. While
-Main is busy, **Talk /btw** opens a read-only side conversation using Main’s
-model. It stays separate when Main finishes. In the focused `/btw` panel,
+Talk defaults to Main. If Main is busy, the message waits until Main is ready.
+Press **Esc** to cancel while it is unsent. Start a turn with **BTW** or
+**by the way** to open a read-only side conversation on Main’s model.
+You can say the prefix alone and ask the question next. A mention in the
+middle or at the end stays in the current chat. In the focused `/btw` panel,
 press **t** to talk or **a** to type a follow-up. Each uses a fresh side
 session with excerpts from up to three completed exchanges in that panel.
 Only **s** forwards the last question and answer to Main. Nearby speech can trigger work too. Only enable

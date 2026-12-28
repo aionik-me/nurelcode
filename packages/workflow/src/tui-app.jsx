@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo, createSignal, ErrorBoundary, For, Index, Show, onCleanup, untrack } from "solid-js"
+import { batch, createEffect, createMemo, createSignal, ErrorBoundary, For, Index, Show, onCleanup, untrack } from "solid-js"
 import { useTerminalDimensions } from "@opentui/solid"
 import { fileURLToPath } from "node:url"
 import { homedir, hostname, userInfo } from "node:os"
@@ -3658,7 +3658,7 @@ export default {
       if (rt.input.isEditor(focused) && !focus.boxes.has(focused) && rt.dialog.depth() === 0) return focused
       return rt.input.isEditor(focus.editor) ? focus.editor : undefined
     }
-    // One opt-in conversation belongs to one visible Main chat. The microphone
+    // One opt-in conversation belongs to one visible Main chat or its /btw panel. The microphone
     // lives on the keyboard side of SSH. Input between turns is discarded.
     const [talk, setTalk] = createSignal()
     const endTalk = () => {
@@ -3728,14 +3728,22 @@ export default {
         }
         const ready = () => !lifecycle.disposed && !signal.aborted && rt.route.sessionID() === owner
           && !screen() && !rt.dialog.depth() && !asking() && !rt.sessions.parent(owner)
-          && (side ? btw()?.focused : !panelHeld() && !["busy", "retry"].includes(rt.sessions.state(owner)) && !missionWaiting(missionView().current))
-        if (!ready() || !side && (await rt.sessions.serverStates(signal))[owner]) throw new Error("Wait for Main to finish and answer any open requests before starting Talk.")
+          && (side ? btw()?.focused : !panelHeld() && !missionWaiting(missionView().current))
+        if (!ready()) throw new Error("Return to your chat and answer any open requests before starting Talk.")
         signal.throwIfAborted()
         show(remote ? "Approve on your Mac" : "Opening microphone")
         const audio = remote
           ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal)
           : await (await import("./voice/audio.js")).openAudio({ signal })
         const ended = await converse({ signal, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
+          openSide: () => batch(() => {
+            if (!workspace) throw new Error("Open a project to ask a side question.")
+            // Update the mic target and panel focus together. Either alone
+            // would look like a focus change and close the recorder.
+            side = true
+            show("Opening /btw")
+            focusTalkPanel()
+          }),
           send: async (text) => {
             if (side) {
               const request = await publishCouncilRequest("btw", text, "urgent", { spoken: true, signal })
@@ -3747,7 +3755,17 @@ export default {
               void signalBtw(request)
               return request.id
             }
-            if ((await rt.sessions.serverStates(signal))[owner] || !ready()) throw new Error("Main became busy. Voice stopped without sending.")
+            // Keep a busy Main's turn separate. Esc cancels this unsent
+            // message without touching the running request.
+            const timers = await import("node:timers/promises")
+            while (ready()) {
+              const state = (await rt.sessions.serverStates(signal))[owner]
+              if (!state && !["busy", "retry"].includes(rt.sessions.state(owner))) break
+              if (state && !["busy", "retry"].includes(state)) throw new Error("Cannot confirm Main is ready. Nothing sent.")
+              show("Waiting for Main · unsent", undefined, undefined, text)
+              await timers.setTimeout(1000, undefined, { signal })
+            }
+            if (!ready()) throw new Error("Chat changed. Nothing sent.")
             const lead = leadOf(owner)
             return rt.sessions.say(owner, { text, spoken: true, agent: "nurel", model: lead.agent === "nurel" ? lead.model : undefined, receipt: true })
           },
@@ -3929,14 +3947,17 @@ export default {
     }
     const sideTalkTarget = () => {
       const owner = rt.route.sessionID()
-      return owner && workspace && !rt.sessions.parent(owner) && (btw()?.focused || ["busy", "retry"].includes(rt.sessions.state(owner)))
+      return owner && workspace && !rt.sessions.parent(owner) && btw()?.focused
+    }
+    const focusTalkPanel = () => {
+      if (!btw()) setBtw({ entries: [], pinned: false, focused: false })
+      focusBtw()
     }
     const openBtwTalk = () => {
       if (talk()) return endTalk()
       const owner = rt.route.sessionID()
       if (!owner || !workspace || rt.sessions.parent(owner)) return btwFailed(new Error("Open a Main chat first."))
-      if (!btw()) setBtw({ entries: [], pinned: false, focused: false })
-      focusBtw()
+      focusTalkPanel()
       return beginTalk(owner, true)
     }
     const openTalk = () => {

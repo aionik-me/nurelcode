@@ -5,7 +5,7 @@ Use the same running project as your terminal. Only the browser bridge needs a c
 ## Pair over ZeroTier or a trusted local network
 
 1. Connect your phone and the project host to the same ZeroTier network or trusted local network. For access away from home, pair over ZeroTier and keep both devices connected to it. The phone can use Wi-Fi while the host uses Ethernet on the same subnet.
-2. In NurelCode, run **/phone** (also **/mobile**). Choose your running project and its network address. ZeroTier appears first when available. Otherwise the default private LAN appears first. If the project has no host, run `nurelcode host start` in the project first.
+2. In NurelCode, run **/phone** (also **/mobile**). Choose your running project and its network address. ZeroTier appears first when available. Each connected Wi-Fi or Ethernet card with an eligible private IPv4 address gets a choice. Pick the card on your phone’s subnet. To join another Wi-Fi network, connect the card in system settings and reopen **/phone**. A virtual machine may see only Ethernet even when its host uses Wi-Fi. If the project has no host, run `nurelcode host start` in the project first.
 3. Scan the QR with your phone camera within two minutes. The full-screen QR fits 45 columns by 24 rows. In smaller windows, enlarge the terminal or press **c** to copy the private link. A local preview at `127.0.0.1` stays on the host and cannot be scanned from another device. Open it in the browser you plan to keep using.
 4. Compare all six digits. Press **a** in NurelCode to approve a match. If they differ or you didn't scan, press **s** to cancel. Anyone you approve can read chats, see captures and direct Main.
 

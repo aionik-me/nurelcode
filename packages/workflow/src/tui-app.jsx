@@ -941,9 +941,9 @@ export default {
           const projects = [...new Set([workspace, ...event.projects])].filter((item) => event.projects.includes(item))
           const networks = [...event.networks, { address: "127.0.0.1", name: "Local preview" }]
           const choices = projects.flatMap((project) => networks.map((network) => ({
-            title: network.address === "127.0.0.1" ? "Local preview only · No phone access or QR" : network.kind === "LAN" ? `Trusted LAN · ${network.address} · HTTP` : `Pair over ZeroTier · ${network.address}`,
+            title: network.address === "127.0.0.1" ? "Local preview only · No phone access or QR" : network.kind === "LAN" ? `${network.label || network.name} · ${network.address} · HTTP` : `Pair over ZeroTier · ${network.address}`,
             category: project === workspace ? `Current project · ${project}` : project,
-            description: network.name + (network.kind === "LAN" ? " · Unencrypted · Trusted networks only · Full chat and Main access" : " · Paired browser can read chats, view captures and direct Main"),
+            description: network.kind === "LAN" ? "Unencrypted · Trusted networks only · Full chat and Main access" : network.name + " · Paired browser can read chats, view captures and direct Main",
             value: JSON.stringify({ workspace: project, network }),
           })))
           if (retry && choices.some((choice) => choice.value === retry)) {

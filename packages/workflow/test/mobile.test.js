@@ -745,6 +745,17 @@ test("paired dictation stays a draft and only the explicitly requested Main answ
   assert.equal(calls.length, count)
 })
 
+test("Mac phone choices distinguish two Wi-Fi cards from Ethernet without guessing from en0", async () => {
+  const { macPhoneNetworks, phoneNetworks } = await import("../src/mobile/phone.js")
+  const local = phoneNetworks(Object.fromEntries(["en0", "en1", "en4"].map((name, i) =>
+    [name, [{ family: 4, address: "192.168.1." + (i + 2), netmask: "255.255.255.0" }]])), "en4")
+  const ports = "Hardware Port: Ethernet\nDevice: en0\n\nHardware Port: Wi-Fi\nDevice: en1\n\nHardware Port: USB Wi-Fi\nDevice: en4\n"
+  assert.deepEqual(macPhoneNetworks(local, ports).map(row => [row.label, row.address]), [
+    ["USB Wi-Fi · en4", "192.168.1.4"], ["Ethernet · en0", "192.168.1.2"], ["Wi-Fi · en1", "192.168.1.3"],
+  ])
+  assert.deepEqual(macPhoneNetworks(local, ""), local)
+})
+
 test("phone discovery prefers reachable Windows adapters over WSL NAT and reuses mirrored addresses", async () => {
   const { phoneNetworks, windowsNetworks } = await import("../src/mobile/phone.js")
   const local = phoneNetworks({
@@ -755,10 +766,10 @@ test("phone discovery prefers reachable Windows adapters over WSL NAT and reuses
   assert.equal(local.length, 2)
   const wifi = { name: "Wi-Fi maison", address: "192.168.4.3", bits: 24 }
   const rows = windowsNetworks(local, [wifi, wifi, { ...wifi, address: "8.8.8.8" }, { ...wifi, bits: 8 },
-    { name: "Ethernet", address: "192.168.1.2", bits: 24 }])
+    { name: "Wi-Fi 2", address: "192.168.1.2", bits: 24 }])
   assert.deepEqual(rows, [
     { name: "Windows · Wi-Fi maison", kind: "LAN", windows: true, address: wifi.address, cidr: wifi.address + "/24" },
-    { name: "en0", kind: "LAN", address: "192.168.1.2", cidr: "192.168.1.2/24" },
+    { name: "en0", label: "Windows · Wi-Fi 2", kind: "LAN", address: "192.168.1.2", cidr: "192.168.1.2/24" },
   ])
   assert.deepEqual(windowsNetworks(local, []), [])
 })

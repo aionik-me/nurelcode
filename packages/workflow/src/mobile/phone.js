@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process"
+import { promisify } from "node:util"
 import { networkInterfaces } from "node:os"
 import { isIPv4 } from "node:net"
 import { localWSL, windowsAction } from "../wsl-desktop.js"
@@ -36,14 +38,27 @@ export function windowsNetworks(local, adapters) {
     const [match] = phoneNetworks({ [name]: [{ family: "IPv4", address: item.address, cidr: item.address + "/" + item.bits }] })
     if (!match || networks.some(row => row.address === match.address)) continue
     const direct = local.find(row => row.cidr === match.cidr && row.kind === match.kind)
-    networks.push(direct ?? { ...match, name: "Windows · " + item.name.replace(/\p{C}/gu, "").slice(0, 70), windows: true })
+    const label = "Windows · " + item.name.replace(/\p{C}/gu, "").slice(0, 70)
+    networks.push(direct ? { ...direct, label } : { ...match, name: label, windows: true })
   }
   return networks.sort((a, b) => Number(a.kind === "LAN") - Number(b.kind === "LAN"))
 }
 
+// macOS assigns enN to both wired and wireless hardware. Keep the device
+// name for revalidation even when the optional display name is unavailable.
+export function macPhoneNetworks(local, ports) {
+  const labels = new Map([...ports.matchAll(/^Hardware Port: (.+)\r?\nDevice: (en\d+)\r?$/gm)]
+    .map(([, port, device]) => [device, port.replace(/\p{C}/gu, "").trim().slice(0, 70)]))
+  return local.map(row => labels.get(row.name) ? { ...row, label: labels.get(row.name) + " · " + row.name } : row)
+}
+
 export async function discoverPhoneNetworks(route) {
   const local = phoneNetworks(networkInterfaces(), route)
-  if (!localWSL()) return local
+  if (process.platform === "darwin" && local.some(row => row.kind === "LAN")) {
+    const ports = await promisify(execFile)("/usr/sbin/networksetup", ["-listallhardwareports"], { timeout: 1500 }).catch(() => undefined)
+    return macPhoneNetworks(local, ports?.stdout ?? "")
+  }
+  if (!localWSL()) return local.map(row => /^wl/.test(row.name) ? { ...row, label: "Wi-Fi · " + row.name } : row)
   const rows = await windowsAction("networks").then(JSON.parse).catch(() => undefined)
   if (Array.isArray(rows)) return windowsNetworks(local, rows)
   if (local.some(item => item.kind === "ZeroTier")) return windowsNetworks(local, [])

@@ -177,10 +177,18 @@ test("solo verification follows only the first write on the selected route per u
   const turn = (id, providerID) => plugin["chat.params"]({ sessionID: "s", agent: "nurel", model: { providerID, id: "model" }, message: { id } }, {})
   await turn("a", "local")
   assert.equal(await call("s", "read", { filePath: "a" }), "result")
-  assert.match(await call("s", "edit", { filePath: "a" }), /independent boundary/)
+  assert.match(await call("s", "edit", { filePath: "a" }), /executable assertion/)
   assert.equal(await call("s", "write", { filePath: "b" }), "result")
+  const print = async (command) => {
+    const output = { output: "42", metadata: { exit: 0 } }
+    await plugin["tool.execute.after"]({ sessionID: "s", tool: "bash", args: { command } }, output)
+    return output.output
+  }
+  assert.equal(await print('node -e "assert.equal(f(),42);console.log(42)"'), "42")
+  assert.match(await print('node -e "console.log(f())"'), /only confirms execution/)
+  assert.equal(await print('node -e "console.log(f())"'), "42")
   await turn("b", "other")
   assert.equal(await call("s", "edit", { filePath: "a" }), "result")
   await turn("c", "local")
-  assert.match(await call("s", "apply_patch", {}), /independent boundary/)
+  assert.match(await call("s", "apply_patch", {}), /executable assertion/)
 })

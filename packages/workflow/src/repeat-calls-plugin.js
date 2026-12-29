@@ -144,12 +144,21 @@ async function repeatCallsPlugin(input, options) {
         ? await runReminder(session, options.workspace, options.runWindow, call) : undefined
       // Put the check beside the implementation, once per turn. Don't spend
       // context on it for questions, read-only reviews or other providers.
-      const verify = options.verifyEdits && session.reference === options.verifyEdits && session.agent === coordinator
-        && !session.checkedEdit && transcript.writesFiles(call.tool) && !transcript.toolFailed(call.tool, output)
+      const solo = options.verifyEdits && session.reference === options.verifyEdits && session.agent === coordinator
+      const verify = solo && !session.checkedEdit && transcript.writesFiles(call.tool) && !transcript.toolFailed(call.tool, output)
       const notes = [batch?.note, session.note, fontSearch(session, shell?.command), reminder].filter(Boolean)
       if (verify) {
         session.checkedEdit = true
-        notes.push("Before finishing, run the changed implementation against an independent boundary case beyond the supplied examples. Assert the expected result, fix failures and rerun. For decimal rounding include exact half-way values at small and large magnitudes. Avoid fixed epsilon corrections. Report what was actually checked.")
+        const implementation = call.args?.newString ?? call.args?.content ?? call.args?.patchText
+        const rounding = typeof implementation === "string" && /\b(?:round|toFixed|ROUND_HALF_UP)\b/i.test(implementation)
+        notes.push("Run the changed implementation against a boundary beyond the supplied examples. Use an executable assertion that fails on mismatch, not print statements. Fix failures and rerun before claiming success."
+          + (rounding ? " For decimal rounding test ties where binary arithmetic falls just below half, at small and large magnitudes. Compare with exact decimal arithmetic." : ""))
+      }
+      if (solo && session.checkedEdit && !session.warnedPrint && shell?.command && exit === 0
+          && /\b(?:node|python3?|bun)\s+-(?:e|c|p)\s/.test(shell.command) && /\b(?:console\.log|print)\s*\(/.test(shell.command)
+          && !/\b(?:assert\w*|throw|raise|exit|exitCode)\b/.test(shell.command)) {
+        session.warnedPrint = true
+        notes.push("This command printed values without checking for a mismatch. Exit zero only confirms execution. Run a failing-on-mismatch assertion against an independent expectation before reporting verification.")
       }
       if (!notes.length || typeof output?.output !== "string") return
       output.output = [output.output, ...notes].join("\n\n")

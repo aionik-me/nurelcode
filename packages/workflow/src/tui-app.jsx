@@ -5448,10 +5448,13 @@ export default {
         return untrack(() => watchMessages(shot.sessionID === current.sessionID ? shot.messages : [], current.local && current.sessionID
           ? api.state.session.messages(current.sessionID).slice(-WATCH_MESSAGES).map((info) => ({ info, parts: api.state.part(info.id) })) : []))
       })
+      const card = () => [...missionView().agents, ...councilMembers()].find((agent) => agent.id === id)
+      const awaiting = createMemo(() => card()?.awaitingOutput)
       const lines = createMemo(() => {
+        const awaitingOutput = awaiting()
         const shown = messages()
         const mail = sent()?.to === target().mail?.to ? sent()?.notes : undefined
-        return untrack(() => watchLines(shown, { now: Date.now(), root: workspace, sent: mail }))
+        return untrack(() => watchLines(shown, { now: Date.now(), root: workspace, sent: mail, awaitingOutput }))
       })
       const state = createMemo(() => {
         const shown = messages()
@@ -5469,7 +5472,7 @@ export default {
         })
       }
       return <box ref={ref} focusable position="absolute" left={0} top={0} width="100%" height="100%" zIndex={100}>
-        <WatchScreen rt={rt} design={design} card={() => [...missionView().agents, ...councilMembers()].find((agent) => agent.id === id)} target={target} lines={lines} state={state}
+        <WatchScreen rt={rt} design={design} card={card} target={target} lines={lines} state={state}
           error={() => snapshot().error} missing={() => snapshot().missing} note={screenNote} waiting={() => missionWaiting(missionView().current)}
           onBack={closeScreen} onAnswer={leaveScreens} onMessage={send} />
       </box>

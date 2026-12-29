@@ -283,3 +283,10 @@ test("the independent goal audit opens read-only on the reviewer's card", () => 
   assert.equal(watchTarget({ id: "explorer", status: current, tasks }).sessionID, undefined)
   assert.match(watchHeader({ target }).summary, /Independent goal verification/)
 })
+
+test("a busy session awaiting output keeps real text without implying active reasoning", () => {
+  const card = { awaitingOutput: true }
+  assert.equal(watchHeader({ card, target: { sessionID: "s" }, state: "working" }).state, "waiting for the model")
+  const parts = [{ id: "a", type: "text", text: "Plan" }, { id: "b", type: "reasoning", text: "" }]
+  assert.deepEqual(watchLines([{ info: { role: "assistant" }, parts }], card).map((line) => line.text), ["Plan"])
+})

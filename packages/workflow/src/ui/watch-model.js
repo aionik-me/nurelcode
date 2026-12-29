@@ -111,12 +111,12 @@ export function watchState(messages, native) {
 // The tail as lines: the agent's prompts (their first lines), reasoning and text as written,
 // one line per tool call, and what the user sent, in time order. A part still being written
 // that the runtime has not saved yet shows as thinking or writing, with how long it has taken.
-export function watchLines(messages, { now = Date.now(), root, sent = [] } = {}) {
+export function watchLines(messages, { now = Date.now(), root, awaitingOutput, sent = [] } = {}) {
   const entries = [...messages.map((message) => ({ at: message.info.time?.created ?? 0, message })),
     ...sent.map((note, index) => ({ at: note.at, note, index }))].sort((a, b) => a.at - b.at)
   return entries.flatMap((entry) => entry.note
     ? textLines(entry.note.text).map((text, index) => ({ key: `sent:${entry.index}:${index}`, kind: "sent", text: index ? `  ${text}` : `You, by urgent team mail: ${text}` }))
-    : shownLines(entry.message, { now, root })).slice(-LINES)
+    : shownLines(entry.message, { now, root, awaitingOutput })).slice(-LINES)
 }
 
 // One message the view cannot lay out (a shape it does not know) shows as one line, and the rest of
@@ -129,7 +129,7 @@ function shownLines(message, options) {
   }
 }
 
-function messageLines(message, { now, root }) {
+function messageLines(message, { now, root, awaitingOutput }) {
   const info = message.info
   const parts = message.parts ?? []
   if (info.role === "user") return parts.filter((part) => part.type === "text" && !part.ignored && part.text?.trim()).flatMap((part) => {
@@ -137,7 +137,7 @@ function messageLines(message, { now, root }) {
     return [...lines.slice(0, USER_LINES), ...(lines.length > USER_LINES ? [`… ${lines.length - USER_LINES} more lines`] : [])]
       .map((text, index) => ({ key: `${part.id}:${index}`, kind: "user", text: `${index ? " " : "›"} ${text}` }))
   })
-  const done = Boolean(info.time?.completed || info.error)
+  const done = Boolean(info.time?.completed || info.error || awaitingOutput)
   // A reply a model outage ended stopped nothing: the agent's turn waits for the model and goes on
   // (src/model-outage.js), as its card says.
   const failed = info.error ? errorText(info.error) : undefined
@@ -217,7 +217,7 @@ export function watchHeader({ card, target, state }) {
   return {
     title: `${card?.icon ? `${card.icon} ` : ""}${card?.title ?? target.title}${card?.role ? ` · ${card.role}` : ""}`,
     summary: [card?.statusText, target.kind === "audit" ? "Independent goal verification" : target.task ? `${target.task.title} (${target.task.state})` : "", card?.model, card?.where].filter(Boolean).join(" · "),
-    state: !target.sessionID ? "no session yet" : WATCH_STATE[state],
+    state: !target.sessionID ? "no session yet" : WATCH_STATE[state === "working" && card?.awaitingOutput ? "waiting" : state],
   }
 }
 

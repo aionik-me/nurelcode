@@ -277,7 +277,7 @@ const stream = async (reference, frames, usage) => {
   const wire = [...frames, frame({ choices: [{ delta: {}, finish_reason: "stop" }], usage }), "data: [DONE]\n\n"]
   const original = new Response(new ReadableStream({ start(output) { wire.forEach((value) => output.enqueue(new TextEncoder().encode(value))); output.close() } }), { headers: { "content-type": "text/event-stream" } })
   await replyStream(original, { observers: [observeRequest({ agent: "nurel", reference }, 0, { now: () => tick += 500, onTiming: (record) => records.push(record), onLive: (record) => live.push(record.live) })] }).text()
-  return { live: live.map((item) => [item.outputTokens, item.outputMs]), record: records[0] }
+  return { phases: live.map((item) => item.phase), live: live.map((item) => [item.outputTokens, item.outputMs]), record: records[0] }
 }
 const text = (content) => frame({ choices: [{ delta: { content } }] })
 
@@ -449,4 +449,12 @@ test("a final frame missing reasoning invalidates the earlier partial count", as
   assert.equal(record.reasoningStatus, "unknown")
   assert.equal(record.outputTokens, 100)
   assert.equal(record.reasoningTokens, undefined)
+})
+
+test("stream activity follows generated reasoning, text and tool arguments", async () => {
+  const frames = [{ reasoning_content: "abc" }, { content: "def" }, { tool_calls: [{ function: { arguments: "ghi" } }] }]
+    .flatMap((delta) => Array(6).fill(frame({ choices: [{ delta }] })))
+  const result = await stream("custom/local", frames, { completion_tokens: 18 })
+  assert.deepEqual([...new Set(result.phases)], ["thinking", "writing", "calling"])
+  assert.equal(result.record.live, undefined)
 })

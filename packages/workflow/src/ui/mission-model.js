@@ -26,14 +26,14 @@ const DOING = { thinking: "thinking", writing: "writing", reading: "reading", to
 // connections: connectionView(...) (src/connect-status.js), how each model, server and agent connects.
 // standing: each agent's standing from main's rewards (the team view's), whose rewards its card counts.
 // cast: the theme's (checkCast in src/ui/avatars.js), which an agent wears without an avatar of its own or its role's.
-export function missionAgents({ status, tools = {}, tasks = [], timings = {}, looks = {}, slots = {}, parts = {}, series = {}, avatars = new Map(), notices = {}, connections = {}, standing = {}, cast }) {
+export function missionAgents({ status, providers = {}, owners, tools = {}, tasks = [], timings = {}, looks = {}, slots = {}, parts = {}, series = {}, avatars = new Map(), notices = {}, connections = {}, standing = {}, cast }) {
   const shown = teamPanel(status, tasks, timings).flatMap((group) => group.items)
   const disabled = status.specialists.filter((item) => !item.enabled && !addableHelper(item)).map((item) => ({ ...item, label: "off", details: [] }))
-  return [...shown, ...disabled].map((item) => ({ ...card(item, { tools, looks, slots, parts, series, avatars, notices, timings, connections, cast }), ...(standing[item.id]?.rewards ? { stars: standing[item.id].rewards } : {}) }))
+  return [...shown, ...disabled].map((item) => ({ ...card(item, { providers, owners, tools, looks, slots, parts, series, avatars, notices, timings, connections, cast }), ...(standing[item.id]?.rewards ? { stars: standing[item.id].rewards } : {}) }))
     .map((agent, order) => ({ agent, order })).sort((a, b) => (RANK[a.agent.activity] ?? 0) - (RANK[b.agent.activity] ?? 0) || a.order - b.order).map(({ agent }) => agent)
 }
 
-function card(item, { tools, looks, slots, parts, series, avatars, notices, timings, connections, cast }) {
+function card(item, { providers, owners, tools, looks, slots, parts, series, avatars, notices, timings, connections, cast }) {
   const look = agentLook(looks, item)
   const reviewer = item.kind === "agent" && !item.main && !["coder", "primary"].includes(item.role)
   const slot = slots[item.id]
@@ -41,7 +41,15 @@ function card(item, { tools, looks, slots, parts, series, avatars, notices, timi
   const waiting = !capacity && LIVE.includes(item.status) ? gatewayWaitLabel(timings[item.id]) : undefined
   // A coder or reviewer waiting on its task (to start, for its review or the coordinator) runs no turn.
   const operations = item.status === "running" && !item.heldBy ? tools[item.id] ?? [] : []
-  const activity = item.enabled === false ? "off" : operations.length ? "tool" : waiting ? "waiting" : item.status === "waiting" && item.task
+  // Ollama keeps idle models resident. Only recent output from this session proves generation.
+  const ollamaTurn = providers[item.reference?.split("/")[0]]?.kind === "ollama" && !item.heldBy && !operations.length
+    && !waiting && ["running", "retrying"].includes(item.status)
+  const record = timings[item.id]
+  const phase = ollamaTurn && item.status === "running" && record?.reference === item.reference
+    && (!owners || owners.get(item.id) === record.sessionID) && liveSpeed(record) ? record.live.phase : undefined
+  const awaitingOutput = ollamaTurn && !phase
+  const activity = item.enabled === false ? "off" : operations.length ? "tool" : waiting || awaitingOutput ? "waiting"
+    : phase === "calling" ? "writing" : phase ? phase : item.status === "waiting" && item.task
     ? "waiting" : agentActivity({ status: item.status, role: reviewer ? "reviewer" : item.role, slot, part: reviewer && item.task ? undefined : parts[item.id] })
   // What the agent does comes first; an idle one shows how the check of its model went: the model
   // it runs on (main's chat model, which /models can switch), or the one saved for it while that
@@ -56,14 +64,14 @@ function card(item, { tools, looks, slots, parts, series, avatars, notices, timi
   // one at work shows its work instead.
   const after = activity === "idle" ? pendingNote(item) : undefined
   // A reply its gateway runs in extend says how far it has thought, its quiet folds included.
-  const doing = activity === "thinking" ? extendLabel(timings[item.id]) ?? DOING[activity] : DOING[activity]
+  const doing = awaitingOutput ? "awaiting output" : phase === "calling" ? "preparing tool" : activity === "thinking" ? extendLabel(timings[item.id]) ?? DOING[activity] : DOING[activity]
   return {
     id: item.id, title: agentTitle(item.id), icon: look.icon, color: look.color, enabled: item.enabled !== false, main: item.main === true, pending: item.pending,
     // A user avatar file draws in place of the pack; the role's pack stays as its fallback.
     pack: PACKS.includes(look.avatar) ? look.avatar : roleAvatar(item, cast), custom: PACKS.includes(look.avatar) ? undefined : avatars.get(look.avatar),
     role: item.main ? "COORDINATOR" : item.role === "primary" ? "CHAT" : item.role === "coder" ? saved.upstream === "@creative" ? "CREATIVE" : "CODER" : reviewer ? "REVIEWER" : item.kind === "vision" ? "VISION" : item.kind === "image" ? "IMAGE" : "HELPER",
     group: item.main || item.role === "primary" ? "lead" : item.role === "coder" ? "middle" : "side",
-    activity, stateColor: link ? CONNECTION_COLOR[link.state] : STATE_COLOR[activity], statusText: item.pending === "start" ? "not started" : operations.length ? toolWork(operations) : waiting ? "waiting for gateway" : link?.status ?? (item.status === "running" && !item.heldBy ? doing : undefined) ?? item.label ?? item.status,
+    activity, awaitingOutput, stateColor: link ? CONNECTION_COLOR[link.state] : STATE_COLOR[activity], statusText: item.pending === "start" ? "not started" : operations.length ? toolWork(operations) : waiting ? "waiting for gateway" : link?.status ?? (item.status === "running" && !item.heldBy ? doing : undefined) ?? item.label ?? item.status,
     connecting: link?.dim === true,
     // Its task's stage, beside the task while the agent is not generating: "ready to merge".
     stage: item.stage ?? "",

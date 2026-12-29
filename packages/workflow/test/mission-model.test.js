@@ -375,3 +375,20 @@ test("capacity waits name the source and show elapsed time and remaining starts 
   assert.equal(reviewer.statusText, "local wait 69s · 1 start left · large prompt")
   assert.equal(reviewer.notice, reviewer.statusText)
 })
+
+test("Ollama needs fresh output in this session and yields to running tools", () => {
+  const reference = "custom/local"
+  const main = { ...status.main, reference, slot: undefined }
+  const view = { status: { main, specialists: [] }, providers: { custom: { kind: "ollama" } },
+    owners: new Map([[main.id, "current"]]), parts: { nurel: { type: "reasoning" } } }
+  const card = (phase, age = 0, sessionID = "current", tools = {}) => missionAgents({ ...view, tools,
+    timings: { nurel: { sessionID, reference, live: { phase, at: Date.now() - age, outputTokens: 10, outputMs: 1000 } } } })[0]
+  assert.equal(missionAgents(view)[0].statusText, "awaiting output")
+  assert.equal(card("thinking").activity, "thinking")
+  assert.equal(card("writing").statusText, "writing")
+  assert.equal(card("calling").statusText, "preparing tool")
+  assert.equal(card("thinking", 5000).activity, "waiting")
+  assert.equal(card("writing", 0, "previous").awaitingOutput, true)
+  assert.equal(card("thinking", 0, "current", { nurel: ["bash"] }).statusText, "Shell")
+  assert.equal(missionAgents({ ...view, status: { ...view.status, main: { ...main, status: "idle" } } })[0].activity, "idle")
+})

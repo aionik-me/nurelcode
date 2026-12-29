@@ -28,7 +28,7 @@ import { LESSON_ROLES, carriedLessons, carriedWording, lessonBudget, lessonLabel
 import { loadRequestTiming } from "./request-timing.js"
 import { loadToolTiming, runningToolObserver } from "./tool-timing.js"
 import { teamTaskIDs, teamViewReader, observeTeamView } from "./team-view-runtime.js"
-import { mergeBlock } from "./team-panel.js"
+import { liveSpeed, mergeBlock } from "./team-panel.js"
 import { pauseHeadline } from "./team-pause.js"
 import { requestCapBanner } from "./team-request-cap.js"
 import { loadAgentProposals, decideAgentProposal, proposalDetails, proposalSummary } from "./agent-proposals.js"
@@ -2447,7 +2447,10 @@ export default {
     function Line(props) {
       const current = createMemo(() => props.sessionID === rt.route.sessionID() ? routeStatus() : status(props.sessionID))
       const active = createMemo(() => current().specialists.filter((item) => ["running", "retrying", "waiting", "waiting for you"].includes(item.status)))
-      const phase = createMemo(() => activity(current().main))
+      const turn = createMemo(() => props.sessionID === rt.route.sessionID() && current().main.status === "running"
+        && providerConfig()[current().main.reference?.split("/")[0]]?.kind === "ollama"
+        ? missionView().agents.find((agent) => agent.id === current().main.id) : undefined)
+      const phase = createMemo(() => turn()?.statusText ?? activity(current().main))
       // While main's server is not ready, the prompt says so: a message can be typed and sent
       // meanwhile, and one sent is retried by the runtime until the server answers.
       const waiting = () => !phase() && !active().length && ["idle", "running", "retrying"].includes(current().main.status) ? (noMain ? "no model server · /endpoint" : connect().brief) : undefined
@@ -2455,7 +2458,7 @@ export default {
       // runtime's own busy dots below the prompt have no hook short of replacing the whole prompt.
       const ticks = useCoveredTick()
       const mark = () => {
-        if (waiting()) return "◌"
+        if (waiting() || turn()?.awaitingOutput) return "◌"
         const frames = design().glyphs.spinner
         return ["running", "retrying"].includes(current().main.status) ? frames[ticks() % frames.length] : "●"
       }
@@ -2576,7 +2579,11 @@ export default {
         await loadRequestTiming(workspace, task.sessionID, "nurel-writer", task.model).catch(() => undefined)])))
       // A council member's requests are recorded under its seat's session, agent and model.
       entries.push(...await Promise.all(councilSeats().map(async (seat) => [seat.id, await loadRequestTiming(workspace, seat.sessionID, seat.agent, seat.reference).catch(() => undefined)])))
+      // Expire a silent stream even when the timing file stops changing.
       const next = Object.fromEntries(entries.filter(([, record]) => record))
+      for (const record of Object.values(next)) {
+        if (record.live?.phase && !record.live.held && !liveSpeed(record)) delete record.live
+      }
       const text = JSON.stringify(next)
       if (lifecycle.disposed || rt.route.sessionID() !== sessionID || text === lastRead.speeds) return
       lastRead.speeds = text
@@ -2650,7 +2657,7 @@ export default {
       const work = missionTools({ main: current.main.id, sessionID, children, team: teamView(), active: activeCalls(),
         state: sessionState, messages: (id) => api.state.session.messages(id), parts: (id) => api.state.part(id) })
       historyVersion()
-      const agents = missionAgents({ status: current, tools: work.tools, tasks: [...teamView().tasks, ...teamView().held ?? []], timings: speeds(), looks: looks(), cast: cast(),
+      const agents = missionAgents({ status: current, providers: providerConfig(), owners: work.owners, tools: work.tools, tasks: [...teamView().tasks, ...teamView().held ?? []], timings: speeds(), looks: looks(), cast: cast(),
         slots: Object.fromEntries([current.main, ...current.specialists].map((item) => [item.id, slotOf(item)])), parts: work.live, series: Object.fromEntries(speedHistory), avatars: avatarFiles(),
         connections: connect(), standing: teamView().standing,
         // A restarted llama.cpp server answers 503 while loading; the runtime keeps retrying meanwhile.
@@ -2696,13 +2703,14 @@ export default {
       speeds()
       recordSpeeds(false)
     })
-    const working = createMemo(() => [...missionView().agents, ...councilMembers()].some((agent) => ["thinking", "writing", "reading", "tool", "reviewing"].includes(agent.activity)))
+    const inTurn = (agent) => agent.awaitingOutput || ["thinking", "writing", "reading", "tool", "reviewing"].includes(agent.activity)
+    const working = createMemo(() => [...missionView().agents, ...councilMembers()].some(inTurn))
     // What holds the runtime's reload (src/live-config-plugin.js): a turn of main, a chat agent, a
     // helper or a council member, or a merge. A coding team's tasks and reviews run on across it.
     const holding = createMemo(() => {
       const team = running().roster.specialists.some((item) => item.enabled && item.role === "coder")
       const workers = new Set(team ? running().roster.specialists.filter((item) => item.kind === "agent" && item.role !== "primary").map((item) => item.id) : [])
-      return { turns: [...missionView().agents, ...councilMembers()].filter((agent) => !workers.has(agent.id) && ["thinking", "writing", "reading", "tool", "reviewing"].includes(agent.activity)),
+      return { turns: [...missionView().agents, ...councilMembers()].filter((agent) => !workers.has(agent.id) && inTurn(agent)),
         merging: teamView().tasks.some((task) => ["testing", "integrating"].includes(task.state)) }
     })
     const held = () => holding().turns.length > 0 || holding().merging

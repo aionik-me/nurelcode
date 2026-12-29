@@ -69,7 +69,7 @@ export function observeRequest(metadata, started, options) {
     const live = (at) => {
       state.liveAt = at
       const tokens = state.outputTokens ?? Math.round(state.chars * (PER_CHAR.get(metadata.reference) ?? DEFAULT_PER_CHAR))
-      const speed = state.firstOutput !== undefined && streamed() ? { outputTokens: tokens, outputMs: at - state.firstOutput } : {}
+      const speed = state.firstOutput !== undefined && streamed() ? { outputTokens: tokens, outputMs: at - state.firstOutput, phase: state.phase } : {}
       const thinking = state.extend && { folds: state.extend.folds, tokens: state.extend.tokens, quietMs: state.extend.net.silenceMs }
       try { Promise.resolve(options.onLive({ ...metadata, live: { at: Date.now(), ...speed, ...thinking ? { thinking } : {}, ...state.held ? { held: state.held } : {} } })).catch(() => {}) } catch {}
     }
@@ -200,6 +200,7 @@ export function observeRequest(metadata, started, options) {
         if (named) state.call = named.slice(0, 64)
         if (state.firstTool === undefined && (delta?.function_call || Array.isArray(delta?.tool_calls) && delta.tool_calls.length)) state.firstTool = at
         if (!chars) continue
+        state.phase = chars > generated + size(delta?.content) ? "calling" : size(delta?.content) ? "writing" : "thinking"
         state.events++
         state.chars += chars
         if (state.firstOutput === undefined) state.firstOutput = at

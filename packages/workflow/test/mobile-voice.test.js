@@ -160,3 +160,16 @@ test("Talk reads a passing summary over zero failure counts but preserves real c
     assert.notEqual(talkBrief(report + "\n" + problem), lead)
   }
 })
+
+test("Talk keeps a complete spoken opening before a friendly sign-off or adjacent written section", () => {
+  const greeting = "I'm doing well, thanks for asking!"
+  assert.equal(talkBrief(greeting + " 😊\n\nHow are you today?"), greeting + " How are you today?")
+  const answer = "The Moon’s phases change as we see more or less of its sunlit half."
+  for (const separator of ["\n\n", "\n### Why it happens\n", "\n**Details**\n", "\n- ", "\n|"]) {
+    assert.equal(talkBrief(answer + " 🌙" + separator + "Sunlight and shadow | Phase | Details |\n".repeat(700)), answer)
+  }
+  assert.notEqual(talkBrief("The release passed. ❌\n\nTests failed."), "The release passed.")
+  assert.notEqual(talkBrief("The release passed.\n- Deployment failed."), "The release passed.")
+  assert.notEqual(talkBrief("The release passed.\n### Details\nApproval pending."), "The release passed.")
+  assert.equal(talkBrief("Your password is example. 😊\n### Details\nMore text."), "Please review the written reply in private.")
+})

@@ -872,3 +872,23 @@ test("council member models are configured without becoming coordinator lanes, w
   assert.doesNotMatch(plain.agent.nurel.prompt, /workflow_council_ask/, "main is offered the council only while it has a member")
   assert.ok(Object.hasOwn(options(config, "effort-plugin.js").profiles, "ollama/second"), "a member model is shaped like any configured model")
 })
+
+test("scripted Ollama context discovery loads only cold Main and never sends a prompt", async () => {
+  const data = registry()
+  data.providers.ollama.models.main = { id: "cold:latest", tools: true }
+  data.main = "ollama/main"
+  data.specialists["code-review"].enabled = true
+  const loads = []
+  const transport = async (url, options) => {
+    if (url.endsWith("/api/generate")) {
+      loads.push(JSON.parse(options.body))
+      return Response.json({ done: true })
+    }
+    return Response.json({ models: loads.length ? [{ name: "cold:latest", context_length: 65536 }] : [] })
+  }
+  const results = await syncContext(data, "ollama", {}, transport, { loadMain: true })
+  assert.equal(results[0].context, 65536)
+  assert.equal(results[1].model, "ollama/review")
+  await syncContext(data, "ollama", {}, transport, { loadMain: true })
+  assert.deepEqual(loads, [{ model: "cold:latest", keep_alive: "5m" }])
+})

@@ -55,7 +55,7 @@ export async function detectContext(selected, env = process.env, transport = fet
   }
 }
 
-export async function syncContext(registry, providerID, env = process.env, transport = fetch) {
+export async function syncContext(registry, providerID, env = process.env, transport = fetch, options = {}) {
   // Offered models are discovered too: a model the user can switch to needs its real
   // allocation, and an unreachable one falls back like any other failed discovery.
   const active = [resolveModel(registry, registry.main), ...Object.entries(registry.specialists)
@@ -82,7 +82,9 @@ export async function syncContext(registry, providerID, env = process.env, trans
       continue
     }
     try {
-      const detected = await detectContext(item, env, transport)
+      // A scripted run needs Main’s actual allocation before building the prompt.
+      // Never evict Main just to inspect an idle specialist.
+      const detected = await detectContext(item, env, transport, { load: options.loadMain && model === registry.main, keepAlive: "5m" })
       item.model.context = detected.context
       if (item.model.outputMode === "server") item.model.serverOutput = detected.serverOutput ?? null
       results.push({ model, ...detected, ...outputPolicy(item.model),

@@ -3089,8 +3089,9 @@ optional and never generate or load weights. Reports detected capability
 separately from the explicit model vision setting, without saving changes.
 --probe makes real chat requests to check streaming, tool calls, and tool-result
 continuation where relevant. It can consume inference usage on paid providers.
-A launch's own checks (nurelcode run without --skip-checks) probe only servers you
-run yourself; a hosted API such as OpenRouter is probed only with --probe. An
+Normal launches read Ollama capabilities without generating sample answers.
+Use doctor --probe to exercise real model replies and tool calls. Launch probes
+are limited to self-hosted compatible endpoints unless you specify --probe. An
 OpenRouter key is checked against its account (GET /key, free), which also gives
 the credit and key limit the providers view shows; an account that cannot pay is
 a launch note, and a request it refuses (402) says how to add credit.

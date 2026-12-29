@@ -1446,7 +1446,7 @@ export async function main(args = process.argv.slice(2), { registry: shared = pr
     const checkCache = path.join(path.dirname(filename), "check-cache.json")
     const fingerprint = async () => createHash("sha256").update(JSON.stringify([await readFile(filename, "utf8").catch(() => ""), process.env[REGISTRY_BACKUP_VARIABLE] ?? "",
       workspace, parsed.values.agent ?? "", Boolean(parsed.values.probe), registryKeyNames(registry).map((name) => process.env[name] ?? "")])).digest("hex")
-    const reused = command === "run" ? await readFile(checkCache, "utf8").then(JSON.parse).then(async (saved) => saved.fingerprint === await fingerprint()
+    const reused = command === "run" && !parsed.values.probe ? await readFile(checkCache, "utf8").then(JSON.parse).then(async (saved) => saved.fingerprint === await fingerprint()
       && Date.now() - saved.at >= 0 && Date.now() - saved.at < 5 * 60000 && Array.isArray(saved.results) ? saved : undefined, () => undefined) : undefined
     if (reused) process.stderr.write(`Model checks from ${Math.round((Date.now() - reused.at) / 1000)} s ago reused; nurelcode doctor checks again.\n`)
     // Launches wait out a loading server; doctor reports its state immediately.
@@ -1563,7 +1563,7 @@ export async function main(args = process.argv.slice(2), { registry: shared = pr
     const contextCache = path.join(path.dirname(filename), "context-cache.json")
     const discovered = connection ? await startupStep("launcher", "context cache", () => cachedContexts(contextCache, registry)) : new Set()
     if (checked) {
-      const limits = await startupStep("launcher", "context read", () => syncContext(registry))
+      const limits = await startupStep("launcher", "context read", () => syncContext(registry, undefined, process.env, fetch, { loadMain: headless && !parsed.values.agent }))
       evidence.limits = limits
       for (const item of limits) if (!item.error) discovered.add(item.model)
       report?.write(`${JSON.stringify(limits, null, 2)}\n`)

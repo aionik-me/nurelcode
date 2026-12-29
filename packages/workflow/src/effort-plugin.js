@@ -13,7 +13,21 @@ async function effortPlugin(input, options) {
   // the current model no longer supports, must not fail every model request.
   const read = options.registry ? projectReader(options.registry, options.workspace) : async () => undefined
   const fallbacks = new Map()
+  // Decide once from the original user turn. Tool results must not flip the
+  // model's thinking mode (and invalidate its cached prefix) between steps.
+  const routine = new Map()
   return hooks({
+    ...options.ollamaMain ? { userMessage: async (hook, output) => {
+      if (!hook.sessionID || !output.message?.id) return
+      const parts = output.parts?.filter(part => !part.synthetic && !part.ignored) ?? []
+      // Scripted launches wrap the prompt as a quoted argument.
+      const text = parts.length === 1 && parts[0].type === "text" && parts[0].text?.trim().replace(/^"([\s\S]*)"$/, "$1")
+      if (text && text.length <= 480 && /^(?:please\s+)?(?:fix|edit|rename|format|run|update|list|read|show|explain|summarize)\b/i.test(text)
+          && !/\b(?:security|auth\w*|encrypt\w*|migrat\w*|concurren\w*|race|deadlock|architect\w*|production|deploy\w*|complex|deep\w*|reason\w*|think|payment\w*|critical|research|design|permissions?)\b/i.test(text)) {
+        routine.set(hook.sessionID, output.message.id)
+        if (routine.size > 64) routine.delete(routine.keys().next().value)
+      } else routine.delete(hook.sessionID)
+    } } : {},
     sampling: async (input, output) => {
       const reference = `${input.model.providerID}/${input.model.id}`
       if (!Object.hasOwn(options.profiles, reference)) return
@@ -27,7 +41,10 @@ async function effortPlugin(input, options) {
       // Main's level: the user's, else the one its model's tuning overlay sets (options.tuned, frozen
       // with the configuration, so it changes between sessions only).
       const setting = settings[input.agent] ?? (input.agent === "nurel" ? options.tuned?.[reference] : undefined)
-      const chosen = effortLevel(profile, setting)
+      const quick = input.agent === "nurel" && options.ollamaMain === reference && input.message?.id
+        && routine.get(input.sessionID) === input.message.id && !setting && !profile?.recommended
+      const chosen = effortLevel(profile, quick ? profile?.levels.find(level => level === "low")
+        ?? profile?.levels.find(level => level === "none") : setting)
       // Connect can briefly widen a role's effort levels while a fallback is
       // offline. Avoid rebuilding Main's cached prompt twice for a transient
       // restoration. A changed setting, route or user turn takes effect now.

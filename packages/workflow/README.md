@@ -2991,6 +2991,20 @@ sessions allow offered models on dedicated coordinator lanes; worker slots and
 unpinned worker servers remain reserved. Retained tasks keep their frozen models.
 `model withdraw` removes it from that list again.
 
+### Ollama coding sessions
+
+Normal launches use Ollama's advertised capabilities. A scripted Main run can
+load a cold model without a prompt to read its allocated context. Idle helpers
+stay unloaded. Run `nurelcode doctor --probe` for a real streaming and tool test.
+When Main uses Ollama, background title and summary generation are disabled.
+
+For short routine requests without a coding team, Main prefers an advertised
+low effort or, on a binary thinking model, none. More complex requests keep
+the model default. Explicit settings and tuning take precedence. Use
+`nurelcode effort set main high` if supported, or `nurelcode effort reset main`
+to return to automatic selection. Verify the resulting changes against the
+project's acceptance criteria, including boundary cases absent from its tests.
+
 ### Native image input
 
 Normal launches read llama.cpp's `/props` modalities and Ollama's `/api/show`

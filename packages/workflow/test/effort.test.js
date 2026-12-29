@@ -630,3 +630,33 @@ test("a native model's body reasoning_effort reaches the compatible SDK under it
   await updateEffort(filename, { machine: true }, "code-review", "high")
   assert.equal((await invoke()).reasoningEffort, "high", "an explicit level replaces it")
 })
+
+test("solo Ollama keeps auxiliary generation off and scopes routine effort to the current user turn", async (t) => {
+  const filename = await temporary(t)
+  const model = { id: "local:latest", tools: true, context: 32768, effort: ollamaEffort({ values: [false, true], default: true }) }
+  const data = validateRegistry({ version: 1, main: "local/model", providers: { local: { kind: "ollama", baseURL: "http://127.0.0.1:11434/v1", models: { model } } }, specialists: {} })
+  await saveRegistry(filename, data)
+  const config = buildConfig(data, filename, path.dirname(filename), {}, new Set(), { headless: true })
+  assert.equal(config.agent.title.disable, true)
+  assert.equal(config.agent.summary.disable, true)
+  assert.match(config.agent.nurel.prompt, /independently calculated/)
+  const hooks = await effortPlugin({}, config.plugin.find(([url]) => url.endsWith("effort-plugin.js"))[1])
+  const turn = async (text, id) => {
+    const input = { sessionID: "s", agent: "nurel", model: { providerID: "local", id: "model" }, message: { id } }
+    await hooks["chat.message"](input, { message: input.message, parts: [{ type: "text", text }] })
+    const output = { options: {} }
+    await hooks["chat.params"](input, output)
+    return output.options.reasoningEffort
+  }
+  assert.equal(await turn('"Fix the rounding bug."', "a"), "none")
+  assert.equal(await turn("Fix a race in production", "b"), undefined)
+  await saveRegistry(filename, { ...data, effort: { nurel: "high" } })
+  assert.equal(await turn("Run tests", "c"), "high")
+  const calls = []
+  const result = await doctor(data, "unmetered", {}, async (url) => {
+    calls.push(new URL(url).pathname)
+    return Response.json(url.endsWith("/api/tags") ? { models: [{ name: model.id }] } : { capabilities: ["tools"] })
+  })
+  assert.equal(result[0].ok, true)
+  assert.deepEqual(calls, ["/api/tags", "/api/show"])
+})

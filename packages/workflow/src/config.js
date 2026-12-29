@@ -164,6 +164,7 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
   const council = members.length > 0 && !launch.headless
   const clock = launch.headless && launch.runWindow ? { runWindow: launch.runWindow } : {}
   const asks = coders || delegates.length > 0 || helpers.length > 0
+  const solo = main.provider.kind === "ollama" && !active.length && launch.headless
   const overlay = (selected) => tuning[modelIdentity(selected.provider, selected.model)]
   // The skills an agent may load: never the runtime's built-in one (RUNTIME_SKILL), and main's tuned
   // skills only for main: the other agents that load skills (chat agents, cold council members) leave
@@ -268,6 +269,7 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
         "Give long commands enough time. Use line-buffered filters (grep --line-buffered) so progress stays visible.",
         APPROACH_CHECK,
         DELIVERY_CHECK,
+        ...main.provider.kind === "ollama" ? ["For a behavior change, test a boundary the supplied examples miss. For rounding, run exact decimal half-way cases at small and large magnitudes against independently calculated expectations. Avoid fixed epsilon corrections. Recheck after fixes and describe only verified coverage."] : [],
         "## Decisions",
         `Make the decisions the work needs: choose between reasonable options yourself${council ? ", and when a choice is risky, unclear or about access, ask the council and follow its answer" : ""}, saying in your reply what was decided and why. ${launch.headless
           ? "Nobody can answer questions during this run: proceed on the stated task with reasonable assumptions, and list them in your final reply. Skip a step that needs the user's authority (credentials, spending, deleting or publishing anything outside this project, or sending prompts to a server NurelCode is not configured to use) and say what you skipped."
@@ -276,17 +278,21 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
         ...active.some(([, item]) => item.role === "coder" && creativeModel(resolveModel(registry, item.model, false))) ? [`Use the team roster to route frontend, animation and visual design by specialty. Ask for committed previews and visual refinement. Require direct vision only when the coder must see images itself. Pass shot IDs and interfaces to follow-up coders after integration.${council ? " For visual council advice include the preview evidence and ask a member with matching strengths." : ""}`] : [],
         ...tagged ? ["When choosing council members, discovery or ideation helpers, prefer those whose model is tagged good for that kind of work."] : [],
         ...council ? renderCouncil(registry) : [],
-        "## Goals and plans",
-        "Long-horizon work is tracked in the goal ledger. A user message may end with a goal snapshot; call workflow_goal_status for the current state.",
-        // Goal proposals wait for the user's confirmation, which a headless run never gives.
-        ...launch.headless ? [] : [
-          "When the user states a goal in ordinary chat, propose it with workflow_goal_plan: a statement, 2-8 testable acceptance criteria and only stated constraints. The user confirms it; meanwhile work on the request. Do not propose goals for one-off questions, investigations or reviews.",
-          "An admission note saying the user set a goal means it is already confirmed by their /goal command. If it needs acceptance criteria, add 1-5 measurable criteria with workflow_goal_plan action add; do not replace the goal or treat an empty criterion list as completion.",
+        ...solo ? [
+          "For an active goal, check workflow_goal_status, sign off a workflow_plan_set plan, link work to criteria and record checks and inspected files with workflow_goal_record. Revise a stalled plan with workflow_plan_revise. Recheck stale evidence and report outstanding criteria before finishing. Keep todowrite current.",
+        ] : [
+          "## Goals and plans",
+          "Long-horizon work is tracked in the goal ledger. A user message may end with a goal snapshot; call workflow_goal_status for the current state.",
+          // Goal proposals wait for the user's confirmation, which a headless run never gives.
+          ...launch.headless ? [] : [
+            "When the user states a goal in ordinary chat, propose it with workflow_goal_plan: a statement, 2-8 testable acceptance criteria and only stated constraints. The user confirms it; meanwhile work on the request. Do not propose goals for one-off questions, investigations or reviews.",
+            "An admission note saying the user set a goal means it is already confirmed by their /goal command. If it needs acceptance criteria, add 1-5 measurable criteria with workflow_goal_plan action add; do not replace the goal or treat an empty criterion list as completion.",
+          ],
+          "For a goal with acceptance criteria, write the plan with workflow_plan_set and sign it off; revise it with workflow_plan_revise as soon as evidence shows a dead end or a better path.",
+          `Record evidence with workflow_goal_record (the exact command of a check you ran, the files you inspected${reviewers.length ? ", a background review's task_id" : ""}); a criterion is met only by passing evidence and turns stale when its inspected files change.`,
+          "Link work to criteria. Propose scope changes. Checkpoint milestones. Before finishing, call workflow_goal_status and report open, failing, stale or unknown criteria. Verify the original request. Add gaps and continue the same goal.",
+          `Mark each todo step completed as soon as it is done, and mark the next one in_progress with todowrite before starting it.${launch.headless ? "" : " The user may have set a pause there with /pause; if you stop there or the harness stops you, say what is ready to test and that the user's next reply continues."}`,
         ],
-        "For a goal with acceptance criteria, write the plan with workflow_plan_set and sign it off; revise it with workflow_plan_revise as soon as evidence shows a dead end or a better path.",
-        `Record evidence with workflow_goal_record (the exact command of a check you ran, the files you inspected${reviewers.length ? ", a background review's task_id" : ""}); a criterion is met only by passing evidence and turns stale when its inspected files change.`,
-        "Link work to criteria. Propose scope changes. Checkpoint milestones. Before finishing, call workflow_goal_status and report open, failing, stale or unknown criteria. Verify the original request. Add gaps and continue the same goal.",
-        `Mark each todo step completed as soon as it is done, and mark the next one in_progress with todowrite before starting it.${launch.headless ? "" : " The user may have set a pause there with /pause; if you stop there or the harness stops you, say what is ready to test and that the user's next reply continues."}`,
         "## Images",
         // Availability never changes this text, so an offline optional server keeps the cached prompt prefix.
         ...main.model.vision === true && !backing?.gateway ? []
@@ -294,7 +300,7 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
             ? [`Images the user attaches, or that read returns, reach you as descriptions written by a separate vision model, with a copy saved under .nurel/attachments. For details a description does not cover, or to inspect a new screenshot, call workflow_specialist_${vision.replaceAll("-", "_")} with an image_path inside the workspace (PNG, JPEG or WebP) and a specific question. If it reports an unreachable server, continue without it and say so.`]
             : backing?.gateway ? ["A gateway vision model can inspect images with workflow_image_check. Use the image library and its captions for screenshots, renders and attachments. Require evidence before claiming a visual pass."]
             : [`No vision model is configured, so you cannot see images. Attached images are saved under .nurel/attachments; verify visual output programmatically${launch.headless ? "" : " or ask the user to describe it"}.`],
-        `Every image agents see here (pasted, screenshots, renders, generated or read) is kept in the project's image library, named by a reference line [IMG-id · source · caption · size]. Only the newest few stay in your context in full: to see an earlier one again, part of one, or one beside its previous version, call workflow_image_view with its id (crop, compare) instead of reading its file again; workflow_image_find searches the library by caption, tag, text, source or task.${coders ? " When a coder's task depends on an image, name its IMG id in the task." : ""}`,
+        solo ? "Use the image library to recall earlier images by IMG-id." : `Every image agents see here (pasted, screenshots, renders, generated or read) is kept in the project's image library, named by a reference line [IMG-id · source · caption · size]. Only the newest few stay in your context in full: to see an earlier one again, part of one, or one beside its previous version, call workflow_image_view with its id (crop, compare) instead of reading its file again; workflow_image_find searches the library by caption, tag, text, source or task.${coders ? " When a coder's task depends on an image, name its IMG id in the task." : ""}`,
         ...asks ? [
           "## Delegation",
           ...foreground.length ? [`Use the task tool to hand ${foreground.join(", ")} work whose result you need before you can continue${reviewers.length ? "; prefer background agents for independent checks" : ""}.`] : [],
@@ -316,7 +322,7 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
           ...helpers.map(([id, item]) => `${id} (${item.kind}): ${item.description ?? id}`),
         ] : [],
         "## Agents and models",
-        `workflow_agents_status shows each agent's health as its server reports it (reachable, model listed${ollama ? ", Ollama loaded" : ""}). Check it before concluding a model is missing${ollama ? "; an unloaded Ollama model is loaded automatically when a review or task starts" : ""}. A plain request without the server's API key proves only that the port answers.${launch.headless ? "" : " To add, move, swap, re-role or disable an agent, use workflow_agent_propose; the user approves it."} Never change models on the inference servers or edit the agent registry yourself.`,
+        solo ? "Use workflow_agents_status for availability. Never change server models or the agent registry." : `workflow_agents_status shows each agent's health as its server reports it (reachable, model listed${ollama ? ", Ollama loaded" : ""}). Check it before concluding a model is missing${ollama ? "; an unloaded Ollama model is loaded automatically when a review or task starts" : ""}. A plain request without the server's API key proves only that the port answers.${launch.headless ? "" : " To add, move, swap, re-role or disable an agent, use workflow_agent_propose; the user approves it."} Never change models on the inference servers or edit the agent registry yourself.`,
         // Team settings are the coding team's (its setup, gate and checks). Main sets this project's at
         // once, headless too; the registry's, for every project, stay the user's.
         ...coders ? ["When a project test setting blocks the work (a setup the tests need, build output the checks must allow, a test or check command), set it with workflow_team_propose."] : [],
@@ -381,7 +387,7 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
       "workflow_app_view", "workflow_council_post", "workflow_council_report", "workflow_lessons"].map((tool) => [tool, "allow"])), skill: otherSkills } }
   // Auxiliary inference must not replace a pinned main conversation's prefix, and with a
   // team it would run beside a turn under that turn's identity, so it is off there too.
-  if (coders || native.some((item) => item.model.slot !== undefined)) {
+  if (main.provider.kind === "ollama" || coders || native.some((item) => item.model.slot !== undefined)) {
     agent.title = { disable: true }
     agent.summary = { disable: true }
   }
@@ -445,6 +451,9 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
       ...team,
       registry: path.resolve(filename),
       workspace: path.resolve(workspace),
+      ...(main.provider.kind === "ollama" && !coders && main.model.effort?.source === "ollama"
+        && main.model.body?.reasoning_effort === undefined && main.model.body?.think === undefined && main.model.reasoning !== false
+        ? { ollamaMain: registry.main } : {}),
       profiles: Object.fromEntries(configured.map((selected) => [`${selected.providerID}/${selected.alias}`, effortProfile(selected.provider, selected.model) ?? null])),
       // Main's default effort on each model whose overlay sets one, below the level the user set.
       ...(configured.some((selected) => tunedDefaults(overlay(selected), "main").effort) ? { tuned: Object.fromEntries(configured

@@ -330,7 +330,8 @@ export function serverLoading(provider, env = process.env, transport = fetch) {
 
 // only: which resolved models to check (a launch's connector checks one server at a time); all by default.
 // probe: true sends each active model doctor's chat probes (nurelcode doctor --probe); "unmetered" only
-// those on a server the user runs, as a launch's own checks do, since a hosted API bills each probe.
+// probes self-hosted compatible endpoints. Ollama exposes capabilities through /api/show.
+// A synthetic chat would load each model and compete with the actual coding request.
 export async function doctor(registry, probe = false, env = process.env, transport = fetch, only = () => true) {
   const main = resolveModel(registry, registry.main, false)
   const active = [main, ...Object.entries(registry.specialists).filter(([, item]) => item.enabled).map(([id]) => resolveSpecialist(registry, id))]
@@ -414,7 +415,7 @@ export async function doctor(registry, probe = false, env = process.env, transpo
       const taken = reasons === true ? thinkingCaps.get(capKey) : null
       const thinkingCap = taken ? JSON.stringify(taken) !== JSON.stringify(item.model.thinking) && { ...taken, observed: { baseURL: item.provider.baseURL, id: item.model.id } }
         : taken === undefined && item.model.thinking && { observed: { baseURL: item.provider.baseURL, id: item.model.id }, remove: true }
-      const probing = probe === true || probe === "unmetered" && (selfHosted(item.provider) || item.provider.kind === "ollama")
+      const probing = probe === true || probe === "unmetered" && selfHosted(item.provider)
       const checks = probing && !metadataOnly && !item.model.image ? await probeModel(item.provider, probeTarget(registry, main, item), env, transport) : {}
       // A self-hosted model's thinking dialect, probed after that probe (its reply is the baseline)
       // once per model and server (recorded in the registry, thinkingDialect), on the same slot. A

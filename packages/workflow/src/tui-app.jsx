@@ -1761,6 +1761,15 @@ export default {
       }
       const sessionID = rt.route.sessionID()
       const typed = /^\/(btw|goal)\s+(\S[\s\S]*)$/.exec(text)
+      if (sessionID && draft.voice?.owner === sessionID && draft.editor === rt.input.focused() && text.trim() && !/^\s*[/!]/.test(text)) {
+        if (talk()?.draft) endTalk()
+        // Only the native prompt can send files, mentions and pasted attachments.
+        if (held.pictures || leadOf(sessionID).agent !== "nurel") {
+          notify("Talk", "Sending through the regular prompt. This reply will be text only.", "info")
+          return false
+        }
+        return sendVoiceDraft(draft.voice, text)
+      }
       if (!sessionID || !typed) return false
       if (held.pictures) {
         notify(`/${typed[1]}`, `/${typed[1]} takes text only. Remove the picture from the prompt to send it, or leave out /${typed[1]} to send it to main with the picture.`, "warning")
@@ -2431,7 +2440,7 @@ export default {
     function TalkButton() {
       return <box flexShrink={0} onMouseUp={rt.input.click(() => openTalk())}>
         <text bg={talk() ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
-          <b>{talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : " 🎙 Talk "}</b>
+          <b>{talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : " 🎙 Talk "}</b>
         </text>
       </box>
     }
@@ -3229,6 +3238,10 @@ export default {
     // then left for the user's message (src/cut-off-plugin.js). Editor content changes publish a
     // transition immediately; the poll retries failed writes or editors without content events.
     const draft = { editor: undefined, stop: undefined }
+    const forgetSpokenDraft = () => {
+      draft.voice?.audio.close?.()
+      draft.voice = undefined
+    }
     const drafting = () => Boolean(focus.editor && !focus.editor.isDestroyed && focus.editor.plainText?.trim())
     const attachment = attachmentPublisher({ current: () => rt.route.sessionID(), main: mainOf,
       store: councilStore, draft: drafting, shown: setMainShown })
@@ -3271,16 +3284,21 @@ export default {
     const watchDraft = () => {
       if (draft.editor === focus.editor) return
       draft.stop?.()
+      forgetSpokenDraft()
       draft.editor = focus.editor
       setPromptEditor(focus.editor)
-      draft.stop = rt.input.onEditorChange(focus.editor, () => { void attachment.changed(); keepScreen() })
+      draft.stop = rt.input.onEditorChange(focus.editor, () => {
+        if (!drafting()) forgetSpokenDraft()
+        void attachment.changed()
+        keepScreen()
+      })
       void attachment.changed()
       bringBack(focus.editor)
     }
     focus.changed = watchDraft
     watchDraft()
     createEffect(() => {
-      rt.route.sessionID()
+      if (rt.route.sessionID() !== draft.voice?.owner) forgetSpokenDraft()
       untrack(() => { setMainShown(undefined); void publishAttached(); keepScreen() })
     })
     {
@@ -3647,6 +3665,7 @@ export default {
     rt.lifecycle.onDispose(() => link.close())
     rt.lifecycle.onDispose(rt.input.onTerminalFocus((focused) => {
       terminalFocus.focused = focused
+      if (!focused) forgetSpokenDraft()
       if (!focused && talk() && !["Approve on your Mac", "Allow microphone on your Mac"].includes(talk().phase)) endTalk()
       link.notify("session.focus", { focused })
     }))
@@ -3682,7 +3701,8 @@ export default {
     rt.lifecycle.onDispose(rt.input.prepend({ key(event) {
       if (!talk() || event.defaultPrevented || rt.dialog.depth() || screen() || panelHeld() || asking()) return
       if (event.name === "return" && talk().draft && !event.shift && rt.input.focused() === focus.editor) {
-        // Leave Enter to the prompt. A pending transcription must not enter the next draft.
+        // Stop capture before the submit binding. A late transcript must never
+        // spill into the next draft.
         endTalk()
         return
       }
@@ -3704,33 +3724,77 @@ export default {
       else return false
       return true
     }
+    const talkAnswer = (owner, side, receipt) => {
+      if (!side) {
+        if (["busy", "retry"].includes(rt.sessions.state(owner))) return
+        return rt.sessions.voiceAnswer(owner, receipt)
+      }
+      const entry = btwEntries().find(item => item.request.id === receipt)
+      if (!entry || entry.request.owner !== owner) throw new Error("The side conversation changed.")
+      if (entry.view.status === "refused") throw new Error(entry.view.label)
+      if (entry.view.status === "answered") return btwRecords()[receipt]?.consultation?.result?.answer ?? ""
+    }
+    const readDraftReply = (source, receipt, side = false) => {
+      const stop = new AbortController()
+      const signal = stop.signal
+      const show = (phase) => {
+        if (!signal.aborted) setTalk({ stop, owner: source.owner, side, mac: source.mac, replyOnly: true, phase, skip: () => endTalk() })
+      }
+      const notice = message => notify("Talk", message, "warning")
+      const check = () => {
+        signal.throwIfAborted()
+        if (lifecycle.disposed || talk() && talk().stop !== stop || rt.route.sessionID() !== source.owner
+          || source.mac && source.mac !== mac() || screen() || rt.dialog.depth() || asking() || (side ? !btw()?.focused : panelHeld()))
+          throw new Error("Chat changed. Playback cancelled.")
+      }
+      void source.readVoiceAnswer({ receipt, answer: id => talkAnswer(source.owner, side, id), check, show, notice,
+        target: side ? "/btw" : "Main", signal, speech: source.speech, audio: source.audio }).catch(error => {
+        if (!signal.aborted && !lifecycle.disposed) notice(error.message || "Playback unavailable. The answer is in chat.")
+      }).finally(() => {
+        source.audio.close?.()
+        if (talk()?.stop === stop) endTalk()
+      })
+    }
+    const sendVoiceDraft = async (source, text) => {
+      try {
+        const receipt = await rt.sessions.say(source.owner, { text, spoken: true, ...leadOf(source.owner), receipt: true })
+        if (draft.voice === source) {
+          draft.voice = undefined
+          readDraftReply(source, receipt)
+        }
+        return true
+      } catch (error) {
+        notify("Talk", error.message || "Could not send your draft.", "error")
+        return false
+      }
+    }
     const beginTalk = async (previous, side = false) => {
       if (talk() || rt.route.sessionID() !== previous || lifecycle.disposed) return
       const stop = new AbortController()
       const signal = stop.signal
-      let draft = true
+      let draftMode = true
       const remote = macOffers("talk.open") && mac()
       const show = (phase, skip, finish, text) => {
         const caption = text?.replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim().slice(-320)
         const preview = side ? { caption } : { transcript: caption }
-        if (!signal.aborted) setTalk({ stop, phase, skip, finish, side, draft, ...preview, owner: rt.route.sessionID(), mac: remote })
+        if (!signal.aborted) setTalk({ stop, phase, skip, finish, side, draft: draftMode, ...preview, owner: rt.route.sessionID(), mac: remote })
       }
       try {
         if (!remote && (sshService || mac())) throw new Error("Update NurelCode on both machines, then reconnect with nurelcode ssh. For a private browser link, use /voice.")
         stopVoice()
         show("Connecting")
         const { connectVoice } = await import("./voice-connect.js")
-        const { converse } = await import("./voice/conversation.js")
+        const { converse, readVoiceAnswer } = await import("./voice/conversation.js")
         const { voicePreferences } = await import("./voice/preferences.js")
         const [preference, settings] = await Promise.all([voicePreferences(), loadRegistry(filename, workspace)])
         if (resolveModel(settings, settings.main).provider.kind !== "nurel") throw new Error("Choose a Nurel Connect provider for Main before starting Talk.")
-        draft = !preference.autoSend
+        draftMode = !preference.autoSend
         const speech = connectVoice(settings, { preference })
         const capabilities = await speech.capabilities(signal)
         signal.throwIfAborted()
         const macVoice = !remote && process.platform === "darwin" && preference.macVoice
-        if (!capabilities.transcription?.formats.includes("audio/wav") || !draft && !macVoice && !capabilities.speech?.voices?.length)
-          throw new Error(draft ? "Talk needs Connect transcription. Check /connect." : "Auto-send needs Connect transcription and a playback voice. Check /connect or use /voice.")
+        if (!capabilities.transcription?.formats.includes("audio/wav") || !draftMode && !macVoice && !capabilities.speech?.voices?.length)
+          throw new Error(draftMode ? "Talk needs Connect transcription. Check /connect." : "Auto-send needs Connect transcription and a playback voice. Check /connect or use /voice.")
         if (macVoice) {
           const { macReply } = await import("./voice/mac.js")
           speech.reply = (text, current) => macReply(macVoice, text, current)
@@ -3754,16 +3818,22 @@ export default {
         signal.throwIfAborted()
         show(remote ? "Approve on your Mac" : "Opening microphone")
         const audio = remote
-          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draft)
-          : await (await import("./voice/audio.js")).openAudio({ signal, captureOnly: draft })
+          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draftMode)
+          : await (await import("./voice/audio.js")).openAudio({ signal, captureOnly: draftMode })
         const ended = await converse({ signal, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
-          insert: draft ? text => {
+          insert: draftMode ? text => {
+            const source = preference.draftReplies !== false && audio.draftPlayer
+              ? { owner, mac: remote, speech, audio: audio.draftPlayer, readVoiceAnswer } : undefined
+            if (!source && preference.draftReplies !== false) notify("Talk", "No playback device. This reply will be text only.", "warning")
             if (side) {
+              source?.audio.arm?.()
               endTalk()
-              askBtw(text)
+              askBtw(text, source)
               return
             }
             if (!appendDictation(text)) throw new Error("The chat prompt is unavailable. Nothing sent.")
+            source?.audio.arm?.()
+            draft.voice = source
           } : undefined,
           openSide: () => batch(() => {
             if (!workspace) throw new Error("Open a project to ask a side question.")
@@ -3798,17 +3868,7 @@ export default {
             const lead = leadOf(owner)
             return rt.sessions.say(owner, { text, spoken: true, agent: "nurel", model: lead.agent === "nurel" ? lead.model : undefined, receipt: true })
           },
-          answer: (receipt) => {
-            if (side) {
-              const entry = btwEntries().find(item => item.request.id === receipt)
-              if (!entry || entry.request.owner !== owner) throw new Error("The side conversation changed.")
-              if (entry.view.status === "refused") throw new Error(entry.view.label)
-              if (entry.view.status === "answered") return btwRecords()[receipt]?.consultation?.result?.answer ?? ""
-              return
-            }
-            if (["busy", "retry"].includes(rt.sessions.state(owner))) return
-            return rt.sessions.voiceAnswer(owner, receipt)
-          },
+          answer: receipt => talkAnswer(owner, side, receipt),
         })
         if (ended && !signal.aborted) notify("Talk", ended, "info")
       } catch (error) {
@@ -3884,7 +3944,8 @@ export default {
           ...(local && localWSL() ? [{ title: "Set up Windows audio", value: "wslAudio",
             description: "Check WSLg input and playback · confirm any package installation in Windows" }] : []),
           ...(local ? [{ title: "Microphone", value: "mic", description: preference.microphone?.replace(/^[^:]+:/, "") ?? "System default" }] : []),
-          { title: "Auto-send", value: "autoSend", description: preference.autoSend ? "On · switch to editable drafts" : "Off · enable hands-free sending and spoken replies" },
+          { title: "Auto-send", value: "autoSend", description: preference.autoSend ? "On · switch to editable drafts" : "Off · review before sending" },
+          { title: "Spoken draft replies", value: "draftReplies", description: preference.draftReplies === false ? "Off · text only" : "On · hear the summary after sending a Talk draft" },
           { title: "Live captions", value: "captions", description: preference.captions === false ? "Off · enable speech previews on Connect" : "On · send short speech previews to Connect" },
           ...(local ? [{ title: "Between turns", value: "releaseMic", description: preference.releaseMic ? "Release mic · switch to continuous" : "Keep mic open · switch to release" }] : []),
           { title: "Dictate a draft", value: "draft", description: "Open the private browser page to edit before sending" },
@@ -3918,6 +3979,14 @@ export default {
                   notify("Microphone", input.title, "success")
                 }, error => notify("Microphone", error.message, "error"))
               } })
+            }
+            if (item.value === "draftReplies") {
+              const draftReplies = preference.draftReplies === false
+              await saveVoicePreferences({ ...preference, draftReplies })
+              if (!draftReplies) forgetSpokenDraft()
+              rt.dialog.close()
+              notify(item.title, draftReplies ? "On for new Talk drafts" : "Off · text replies only for drafts", "success")
+              return
             }
             if (item.value === "autoSend") {
               const autoSend = !preference.autoSend
@@ -4541,18 +4610,19 @@ export default {
     })
     // The same signal an inline /btw sends (below): the server opens the request now instead of at its next sweep.
     const signalBtw = (request) => Promise.resolve().then(() => api.client.tui.publish({ body: { type: EVENT_TYPES.command, properties: { command: `nurel.btw:${request.id}` } } })).catch(() => {})
-    const askBtw = (value = "") => promptOnce({ title: "/btw · a side question", value, placeholder: "Answered from main's context; main's turn is untouched" }, (text) => {
+    const askBtw = (value = "", source) => promptOnce({ title: "/btw · a side question", value, placeholder: "Answered from main's context; main's turn is untouched" }, (text) => {
       const question = text.trim()
       if (!question) {
         btwFailed(new Error("Type a side question"))
         return setTimeout(askBtw, 0)
       }
       // Urgent: the user is waiting for this answer, so it queues ahead of new team requests.
-      publishCouncilRequest("btw", question, "urgent", {}).then((request) => {
+      publishCouncilRequest("btw", question, "urgent", source ? { spoken: true } : {}).then((request) => {
         rt.dialog.close()
         setScreenNote(undefined)
         showBtw(request, true, true)
         void signalBtw(request)
+        if (source) readDraftReply(source, request.id, true)
       }, btwFailed)
     })
     // `/btw <question>` typed in the chat never reaches main: where this machine holds the project's
@@ -5693,7 +5763,7 @@ export default {
       ].join("\n")),
     }, {
       title: "Talk to Main", id: "nurel.talk", category: "Session", slash: "talk",
-      description: "Start or stop hands-free voice in this terminal. A pause sends each turn.", run: openTalk,
+      description: "Dictate into the prompt. Press Enter to send or enable Auto-send in /voice.", run: openTalk,
     }, {
       title: "Voice settings and dictation", id: "nurel.voice", category: "Session", slash: "voice",
       description: "Choose a response voice, adjust acknowledgments or dictate an editable draft.", run: openVoice,

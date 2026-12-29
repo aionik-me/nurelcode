@@ -84,79 +84,7 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
       show(`Sending to ${target}`, undefined, undefined, message)
       const receipt = await send(message)
       if (!receipt) throw new Error("Check the chat before repeating your request.")
-      const waiting = () => show(`${target} working · mic paused`)
-      waiting()
-      const start = Date.now()
-      const pending = new AbortController()
-      let renewed = start
-      let cue
-      let playing = false
-      let reply
-      try {
-        while (reply === undefined) {
-          signal.throwIfAborted()
-          reply = answer(receipt)
-          if (reply !== undefined) break
-          // Tool and agent work can take minutes. Keep the receipt until it
-          // completes or Talk is stopped, without accepting new input.
-          if (Date.now() - renewed >= 60000) {
-            await audio.renew?.()
-            renewed = Date.now()
-            waiting()
-          }
-          if (acknowledgments && !cue && Date.now() - start >= 1800) {
-            // Main keeps running. A fast answer cancels a cue still in synthesis.
-            const sound = AbortSignal.any([signal, pending.signal, AbortSignal.timeout(5000)])
-            const interrupt = () => pending.abort()
-            const phrase = cues[nextCue]
-            nextCue = (nextCue + 1) % cues.length
-            cue = speak(phrase, speech, audio, sound, () => {
-              playing = true
-              show("Thinking", interrupt)
-            })
-              .catch(() => {}).finally(() => { if (!signal.aborted) waiting() })
-          }
-          await delay(Date.now() - start < 10000 ? 180 : 600, undefined, { signal })
-        }
-      } finally {
-        if (!playing || reply === undefined) pending.abort()
-        await cue
-      }
-      check()
-      const line = talkBrief(reply)
-      if (!line) {
-        notice(`No complete spoken answer from ${target}. Check chat for details.`)
-        continue
-      }
-      const skip = new AbortController()
-      const sound = AbortSignal.any([signal, skip.signal])
-      const interrupt = () => skip.abort()
-      show("Preparing reply", interrupt)
-      const speaking = (phase = "Speaking") => {
-        sound.throwIfAborted()
-        check()
-        if (answer(receipt) !== reply) throw new SupersededReply("The conversation changed. Check the latest response.")
-        turns.speaking(line)
-        show(audio.bargeIn ? phase + " · Talk to interrupt" : phase, interrupt)
-      }
-      try {
-        await speak(line, speech, audio, sound, speaking, true)
-      } catch (error) {
-        signal.throwIfAborted()
-        if (!skip.signal.aborted) {
-          if (!error.transient || error.voiceStage !== "speech") throw error
-          // Connect failed before playback. Keep the reply on this device.
-          if (audio.speakLocal) {
-            speaking("Speaking · Mac voice")
-            await audio.speakLocal(line, { signal: sound, interruptible: true }).catch(() => {
-              if (!sound.aborted) notice("Playback unavailable. The answer is in chat.")
-            })
-          } else {
-            check()
-            if (answer(receipt) === reply) notice("Playback unavailable. The answer is in chat.")
-          }
-        }
-      }
+      await readVoiceAnswer({ receipt, answer, target, speech, audio, signal, show, check, notice, acknowledgments, turns })
       // Give the output device a moment to drain before opening the mic again.
       await delay(100, undefined, { signal })
       if (audio.releaseMic) show("Opening microphone")
@@ -166,6 +94,85 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
     throw error
   } finally {
     audio.close()
+  }
+}
+
+// Both hands-free and manually submitted turns follow their own receipt.
+// Manual replies have no recorder, no listening loop and no holding cue.
+export async function readVoiceAnswer({ receipt, answer, target, speech, audio, signal, show, check, notice, acknowledgments, turns }) {
+  check()
+  const waiting = () => show(turns ? `${target} working · mic paused` : `${target} working · mic off`)
+  waiting()
+  const start = Date.now()
+  const pending = new AbortController()
+  let renewed = start
+  let cue
+  let playing = false
+  let reply
+  try {
+    while (reply === undefined) {
+      signal.throwIfAborted()
+      reply = answer(receipt)
+      if (reply !== undefined) break
+      // Tool and agent work can take minutes. Keep the receipt until it
+      // completes or Talk is stopped, without accepting new input.
+      if (Date.now() - renewed >= 60000) {
+        await audio.renew?.()
+        renewed = Date.now()
+        waiting()
+      }
+      if (acknowledgments && !cue && Date.now() - start >= 1800) {
+        // Main keeps running. A fast answer cancels a cue still in synthesis.
+        const sound = AbortSignal.any([signal, pending.signal, AbortSignal.timeout(5000)])
+        const interrupt = () => pending.abort()
+        const phrase = cues[nextCue]
+        nextCue = (nextCue + 1) % cues.length
+        cue = speak(phrase, speech, audio, sound, () => {
+          playing = true
+          show("Thinking", interrupt)
+        })
+          .catch(() => {}).finally(() => { if (!signal.aborted) waiting() })
+      }
+      await delay(Date.now() - start < 10000 ? 180 : 600, undefined, { signal })
+    }
+  } finally {
+    if (!playing || reply === undefined) pending.abort()
+    await cue
+  }
+  check()
+  const line = talkBrief(reply)
+  if (!line) {
+    notice(`No complete spoken answer from ${target}. Check chat for details.`)
+    return
+  }
+  const skip = new AbortController()
+  const sound = AbortSignal.any([signal, skip.signal])
+  const interrupt = () => skip.abort()
+  show("Preparing reply", interrupt)
+  const speaking = (phase = "Speaking") => {
+    sound.throwIfAborted()
+    check()
+    if (answer(receipt) !== reply) throw new SupersededReply("The conversation changed. Check the latest response.")
+    turns?.speaking(line)
+    show(audio.bargeIn ? phase + " · Talk to interrupt" : phase, interrupt)
+  }
+  try {
+    await speak(line, speech, audio, sound, speaking, true)
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!skip.signal.aborted) {
+      if (!error.transient || error.voiceStage !== "speech") throw error
+      // Connect failed before playback. Keep the reply on this device.
+      if (audio.speakLocal) {
+        speaking("Speaking · Mac voice")
+        await audio.speakLocal(line, { signal: sound, interruptible: true }).catch(() => {
+          if (!sound.aborted) notice("Playback unavailable. The answer is in chat.")
+        })
+      } else {
+        check()
+        if (answer(receipt) === reply) notice("Playback unavailable. The answer is in chat.")
+      }
+    }
   }
 }
 

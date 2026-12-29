@@ -178,3 +178,30 @@ test("Talk delivers recorder feedback across SSH without restarting capture", { 
   assert.deepEqual(data, wav)
   audio.close()
 })
+
+test("submitting an SSH draft gets one reply after mic release on the same socket only", { timeout: 5000 }, async (t) => {
+  const events = []
+  const server = await companion(t, {
+    openAudio: async options => {
+      assert.equal(options.captureOnly, true)
+      return {
+        close() { events.push("closed") },
+        draftPlayer: { play(data) { assert.deepEqual(data, wav); events.push("played") } },
+      }
+    },
+  })
+  const owner = await server.client()
+  const other = await server.client()
+  const life = new AbortController()
+  const audio = await remoteAudio(owner.link, talkID, life.signal, true)
+  audio.draftPlayer.arm()
+  life.abort()
+  await audio.draftPlayer.renew()
+  assert.deepEqual(events, ["closed"])
+  await assert.rejects(owner.link.request("talk.listen", { talkID }), /closed/)
+  await assert.rejects(other.link.request("talk.play", { talkID, data: wav.toString("base64") }), /closed/)
+  const signal = AbortSignal.timeout(2000)
+  await audio.draftPlayer.play(wav, { signal })
+  await assert.rejects(audio.draftPlayer.play(wav, { signal }), /closed/)
+  assert.deepEqual(events, ["closed", "played"])
+})

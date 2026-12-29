@@ -632,3 +632,20 @@ test("varying hum, pulsing tones, key resonance and fading chimes never start or
     }
   }
 })
+
+test("a submitted draft streams its answer through the player after capture is closed", async t => {
+  const device = await fixture(t)
+  await device.run(`
+    const capture = new AbortController()
+    const audio = await openAudio({ signal: capture.signal, captureOnly: true })
+    capture.abort()
+    audio.close()
+    const signal = AbortSignal.timeout(3000)
+    const pcm = Buffer.alloc(960, 7)
+    await audio.draftPlayer.playStream([pcm], 24000, { signal })
+    assert.deepEqual(await readFile(at("streamed")), pcm)
+  `)
+  const calls = await device.calls()
+  assert.equal(calls.filter(call => call.op === "stream").length, 1)
+  assert.ok(!calls.some(call => call.op === "record"))
+})

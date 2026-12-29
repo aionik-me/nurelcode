@@ -342,6 +342,8 @@ test("saved voices follow the selected model on streaming, WAV and phone replies
   assert.deepEqual(preference, { model: "reader", voice: "two", acknowledgments: false })
   await saveVoicePreferences({ ...preference, autoSend: true }, env)
   assert.deepEqual(await voicePreferences(env), { ...preference, autoSend: true })
+  await saveVoicePreferences({ ...preference, draftReplies: false }, env)
+  assert.deepEqual(await voicePreferences(env), { ...preference, draftReplies: false })
   await saveVoicePreferences({ ...preference, autoSend: "false" }, env)
   assert.deepEqual(await voicePreferences(env), preference)
   const selected = connectVoice(registry, { env, preference })

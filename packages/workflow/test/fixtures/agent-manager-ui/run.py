@@ -5782,7 +5782,29 @@ def check_companion():
     os.write(master, b"\x7f")
     step("Draft speech can be edited", lambda: focus_state().get("text") == expected[:-1])
     assert len([item for item in map(json.loads, (root / "trace.jsonl").read_text().splitlines()[trace_start:]) if item.get("voice") and item.get("tools")]) == 4
-    os.write(master, b"\x7f" * (len(expected) - 1))
+    assert not called("talk.reply")
+    os.write(master, b"\r")
+    step("Enter on an edited draft reads one summary without reopening the mic", lambda: len(called("talk.reply")) == 1, 20)
+    requests = [item for item in map(json.loads, (root / "trace.jsonl").read_text().splitlines()[trace_start:]) if item.get("voice") and item.get("tools")]
+    assert len(requests) == 5 and requests[-1]["sessionID"] == session and requests[-1]["editedVoiceDraft"], requests
+    assert len(called("talk.open")) == 5 and len(voice_turns) >= 5
+    assert voice_turns[-1]["input"] == "The harbor is open." and voice_turns[-1]["voice"] == "two", voice_turns
+    prompt_ready()
+    os.write(master, b"Tell me about the harbor. Typed only.\r")
+    step("The next typed request stays silent", lambda: any(item.get("voice") is False and item.get("tools") for item in map(json.loads, (root / "trace.jsonl").read_text().splitlines()[trace_start:])))
+    prompt_ready()
+    (mac / "side-prefix").touch()
+    (mac / "typed").touch()
+    command("/talk")
+    step("Draft BTW waits for manual confirmation", lambda: any("a side question" in line and "/btw" in line for line in screen()))
+    assert len(called("talk.reply")) == 1
+    os.write(master, b"\r")
+    step("Confirmed side draft plays its own answer", lambda: len(called("talk.reply")) == 2, 20)
+    requests = [item for item in map(json.loads, (root / "trace.jsonl").read_text().splitlines()[trace_start:]) if item.get("voice") and item.get("tools")]
+    assert len(requests) == 6 and requests[-1]["sessionID"] != session, requests
+    settle()
+    os.write(master, b"\x1b")
+    step("Leave the side panel after the reply", redrawn(lambda: not any("Q: Tell me about" in line for line in screen()) and any(" Talk " in line and "Ready" in line for line in screen())))
     prompt_ready()
     command("/screens")
     step("/screens lists the shot", redrawn(lambda: any(" SCREENS" in line.upper() for line in screen()) and any("open on your Mac" in line for line in screen())), 20)

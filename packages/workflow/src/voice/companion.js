@@ -8,7 +8,7 @@ export function companionAudio({ open, pressed, destination }) {
     active = undefined
     clearTimeout(current.timer)
     current.life.abort()
-    current.audio?.close()
+    current.audio?.close?.()
   }
   const owner = (message, session) => {
     if (!active || active.session !== session || active.id !== message.talkID) throw new Error("This voice session is closed.")
@@ -38,6 +38,7 @@ export function companionAudio({ open, pressed, destination }) {
     operations: !open ? {} : {
       "talk.open": async (message, session) => {
         if (typeof message.talkID !== "string" || !/^[0-9a-f]{32}$/.test(message.talkID)) throw new Error("Invalid voice session.")
+        if (active?.replyOnly && active.session === session) close(session)
         if (active) throw new Error("Finish the current conversation on this Mac first.")
         const current = { session, id: message.talkID, life: new AbortController() }
         active = current
@@ -52,7 +53,7 @@ export function companionAudio({ open, pressed, destination }) {
           current.audio = audio
           current.timer = setTimeout(() => close(session), 35000)
           current.timer.unref?.()
-          return { renew: true, bargeIn: audio.bargeIn === true }
+          return { renew: true, bargeIn: audio.bargeIn === true, ...(message.captureOnly && audio.draftPlayer && { draftReply: true }) }
         } catch (error) {
           if (active === current) close(session)
           throw error
@@ -62,6 +63,7 @@ export function companionAudio({ open, pressed, destination }) {
       // client can renew it. Both ends must allow in-progress captions.
       "talk.listen": (message, session) => use(message, session, async (audio, signal) => {
         const current = owner(message, session)
+        if (current.replyOnly) throw new Error("The microphone is closed.")
         if (!message.monitor) {
           return { data: (await audio.listen({ signal: AbortSignal.any([signal, AbortSignal.timeout(55000)]) }))?.toString("base64") }
         }
@@ -107,16 +109,33 @@ export function companionAudio({ open, pressed, destination }) {
         const { validWav } = await import("../voice-connect.js")
         if (!validWav(bytes)) throw new Error("Invalid voice playback.")
         signal.throwIfAborted()
-        await audio.play(bytes, { signal, interruptible: message.interruptible === true })
-        return {}
+        const current = owner(message, session)
+        try {
+          await audio.play(bytes, { signal, interruptible: message.interruptible === true })
+          return {}
+        } finally {
+          // Consume the one-shot grant even if the player fails.
+          if (current.replyOnly && active === current) {
+            clearTimeout(current.timer)
+            active = undefined
+          }
+        }
       }),
       "talk.interrupt": (message, session) => {
         owner(message, session).job?.abort()
         return {}
       },
       "talk.close": (message, session) => {
-        owner(message, session)
+        const current = owner(message, session)
+        const player = message.draftReply && current.audio?.draftPlayer
         close(session)
+        // One reply on the same approved socket. Release the microphone and
+        // its lock now, including a pending listen. No recording can resume.
+        if (player) {
+          const timer = setTimeout(() => close(session), 300000)
+          timer.unref?.()
+          active = { id: current.id, session, life: new AbortController(), audio: player, replyOnly: true, timer }
+        }
         return {}
       },
     },
@@ -126,11 +145,12 @@ export function companionAudio({ open, pressed, destination }) {
 export async function remoteAudio(link, talkID, signal, captureOnly = false) {
   const request = (op, data) => link.request("talk." + op, { talkID, ...data }, { timeout: 65000 })
   let closed = false
+  let draftReply = false
   const close = () => {
     if (closed) return
     closed = true
     signal.removeEventListener("abort", close)
-    void request("close").catch(() => {})
+    void request("close", { draftReply }).catch(() => {})
   }
   signal.throwIfAborted()
   signal.addEventListener("abort", close, { once: true })
@@ -139,6 +159,14 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false) {
   return {
     close,
     bargeIn: opened?.bargeIn === true,
+    draftPlayer: opened?.draftReply && {
+      arm() { draftReply = true },
+      play, renew: () => request("wait"),
+      close() {
+        draftReply = false
+        if (closed) void request("close").catch(() => {})
+      },
+    },
     renew: opened?.renew ? () => request("wait") : undefined,
     async listen({ show, preview } = {}) {
       while (!closed) {
@@ -149,11 +177,13 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false) {
         if (preview && typeof reply.preview === "string" && reply.preview.length <= 220000) preview(Buffer.from(reply.preview, "base64"))
       }
     },
-    async play(bytes, options) {
-      options.signal.throwIfAborted()
-      const interrupt = () => { if (!signal.aborted) void request("interrupt").catch(() => {}) }
-      options.signal.addEventListener("abort", interrupt, { once: true })
-      await request("play", { data: bytes.toString("base64"), interruptible: options.interruptible === true }).finally(() => options.signal.removeEventListener("abort", interrupt))
-    },
+    play,
+  }
+
+  async function play(bytes, options) {
+    options.signal.throwIfAborted()
+    const interrupt = () => { if (!signal.aborted || draftReply) void request("interrupt").catch(() => {}) }
+    options.signal.addEventListener("abort", interrupt, { once: true })
+    await request("play", { data: bytes.toString("base64"), interruptible: options.interruptible === true }).finally(() => options.signal.removeEventListener("abort", interrupt))
   }
 }

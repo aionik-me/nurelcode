@@ -1474,7 +1474,15 @@ then run nurelcode on the machine that holds the files, for example over SSH in 
 Click the microphone beside the prompt or type `/talk` and wait for **Listening**.
 By default each pause adds speech to your editable prompt. Keep talking to
 append another phrase. **Esc** stops listening and keeps the draft. Review
-your words and press **Enter** to send. Side questions open for review too.
+your words and press **Enter** to send. Main speaks a short summary with the
+mic off. Use **Skip audio** or **Esc** to stop playback. Side questions open
+for review too and get their own spoken answer after you confirm.
+
+Turn off **Spoken draft replies** under `/voice` for silent drafts.
+This setting is independent of **Auto-send**. Ordinary typed messages,
+attachments, commands, and specialist chats keep their usual text behavior.
+Clearing the draft, leaving the chat or losing terminal focus clears the
+request for speech. Over SSH, update both ends for draft playback.
 
 For hands-free conversation, enable **Auto-send** in `/voice`. This setting
 is saved on this host. Talk sends spoken turns separately from the text you

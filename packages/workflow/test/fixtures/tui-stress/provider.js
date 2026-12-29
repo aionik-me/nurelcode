@@ -32,9 +32,11 @@ export default async function stressProvider(_input, options) {
         const summary = headers.get("x-nurel-fixture-agent") === transcript.summaryAgent
         const sessionID = headers.get("x-nurel-fixture-session")
         await record({ event: "request", sessionID, model: body.model, tools: Boolean(body.tools), messages: body.messages.length, streaming, live, attached, summary,
+          ...(text?.includes("Typed first.") && { editedVoiceDraft: text.includes("Typed first. Tell me about the harbor. Tell me about the harbor") && !text.includes("harbor. Tell me about the harbor.") }),
           ...(text?.includes("Tell me about the harbor.") && { voice: text.includes("Voice mode for this turn only") }),
           ...(text?.includes("Earlier side discussion for context only") && { followUp: true }),
           ...(goal ? { goal: `${goal[1]}: ${goal[2]}` } : {}) })
+        if (body.tools && text?.includes("Typed first. Tell me about the harbor.")) return new Response(event({ content: "The harbor is open.\n\n" + Array.from({ length: 128 }, (_, index) => "Berth " + index + " · depth " + (100 + index) + " cm").join("\n") }, "stop") + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } })
         if (body.tools && text?.includes("Hold Main for side talk")) await setTimeout(9000, undefined, { signal: init.signal })
         // The screenshots gallery check: main checks the fixture's page for a team task with the
         // app view, once, then answers.

@@ -3443,9 +3443,12 @@ or nurelcode help video.`,
   voice: `Voice · talk to Main in the terminal
 
 Click the mic or type /talk. By default a pause adds your words to
-the editable prompt. Esc stops listening and keeps the draft. Enter sends.
-Enable Auto-send in /voice for hands-free sending and spoken replies.
-In that mode, if Main is busy, your message waits. Esc cancels it.
+the editable prompt. Esc stops listening and keeps the draft. Press Enter
+to send and hear one short summary with the mic off. Esc skips playback.
+In /voice, turn off Spoken draft replies for silent drafts. Regular typing
+stays silent. Attachments and specialist chats use the regular prompt.
+Enable Auto-send in /voice for hands-free conversation. If Main is busy
+in that mode, your message waits. Esc cancels the unsent message.
 Start with “BTW” or “by the way” to open a read-only
 side chat. Saying it later has no effect. While /btw has focus, Talk
 stays there. Press t there to start or stop Talk.

@@ -109,19 +109,14 @@ export async function openAudio({ confirm = false, signal, destination, captureO
       state.capture = undefined
       state.reopen = true
     }, signal),
-    // Only the local terminal can request system speech. Never send a
-    // spoken answer through process arguments or to a second service.
-    speakLocal: mac && !confirm && ((text, options) => play(async (current, monitor) => {
-      const child = spawn("/usr/bin/say", [], { stdio: ["pipe", "ignore", "ignore"], signal: current, timeout: 20000, killSignal: "SIGKILL" })
-      monitor?.attach(child)
-      const closed = new Promise((resolve, reject) => {
-        child.once("error", reject)
-        child.once("close", code => code === 0 ? resolve() : reject(new Error("Mac speech unavailable.")))
-      })
-      child.stdin.on("error", () => {})
-      child.stdin.end(text + "\n")
-      await closed
-    }, options)),
+    // Playback for a submitted draft outlives capture, without reopening
+    // the microphone, retaining the device lock or listening for barge-in.
+    draftPlayer: captureOnly && output && {
+      play: (bytes, { signal }) => playback(output, bytes, signal),
+      playStream: player && ((chunks, rate, { signal }) => playStream(player, chunks, rate, signal)),
+      speakLocal: mac && !confirm && ((text, { signal }) => systemSpeech(text, signal)),
+    },
+    speakLocal: mac && !confirm && ((text, options) => play((current, monitor) => systemSpeech(text, current, monitor), options)),
     playStream: player && ((chunks, rate, options) => {
       const reference = preference.bargeIn && options?.interruptible ? playbackReference(rate) : undefined
       return play((current, monitor) => playStream(player, reference ? reference.stream(chunks) : chunks, rate, current, monitor), options, reference)
@@ -134,6 +129,19 @@ export async function openAudio({ confirm = false, signal, destination, captureO
     },
     close,
   }
+}
+
+// Never send a spoken answer through process arguments or to a second service.
+async function systemSpeech(text, current, monitor) {
+  const child = spawn("/usr/bin/say", [], { stdio: ["pipe", "ignore", "ignore"], signal: current, timeout: 20000, killSignal: "SIGKILL" })
+  monitor?.attach(child)
+  const closed = new Promise((resolve, reject) => {
+    child.once("error", reject)
+    child.once("close", code => code === 0 ? resolve() : reject(new Error("Mac speech unavailable.")))
+  })
+  child.stdin.on("error", () => {})
+  child.stdin.end(text + "\n")
+  await closed
 }
 
 function audioEnvironment() {
@@ -225,7 +233,7 @@ async function approve(destination, signal, microphone, bargeIn) {
   const osascript = await executable(["osascript"])
   if (!osascript) throw new Error("Voice on your Mac needs osascript to ask for local approval.")
   const host = typeof destination === "string" && destination.slice(0, 120).replace(/[^A-Za-z0-9_.@:\[\]-]+/g, " ").trim()
-  const message = `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and, in auto-send mode, read replies aloud. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn. Use headphones." : ""}`
+  const message = `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and read replies aloud. In draft mode, one reply can play after you stop the mic and send your draft. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn. Use headphones." : ""}`
   const script = [
     "on run argv",
     'set choice to display dialog (item 1 of argv) with title "NurelCode Voice" buttons {"Cancel", "Start Voice"} default button "Cancel" cancel button "Cancel" giving up after 45',

@@ -443,6 +443,7 @@ export function fakeProvider(folder) {
       let turns = 0
       return {
         captions: true,
+        draftPlayer: { play: (bytes) => log({ op: "talk.reply", size: bytes.length }) },
         async listen({ preview }) {
           await log({ op: "talk.listen" })
           if (!turns && preview && existsSync(path.join(folder, "draft.wav"))) {

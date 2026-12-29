@@ -150,3 +150,13 @@ test("long terminal answers speak the result and a specific pointer, including a
   assert.notEqual(talkBrief("The build is ready.\n\nIt hasn't passed."), "The build is ready.")
   assert.equal(spokenBrief(guide + "\n\n" + table), handoff)
 })
+
+test("Talk reads a passing summary over zero failure counts but preserves real caveats", () => {
+  const lead = "The build passed."
+  const report = lead + "\n\n- Tests: 234 passed, 0 failures.\n- See `build.json`."
+  assert.equal(talkBrief(report), lead)
+  assert.equal(talkBrief(lead + "\n\nZero errors, 0 failed.\n\n| Status | Success |"), lead)
+  for (const problem of ["10 failures", "Production failed.", "Approval pending.", "Do you approve?", "1 error"]) {
+    assert.notEqual(talkBrief(report + "\n" + problem), lead)
+  }
+})

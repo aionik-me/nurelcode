@@ -61,7 +61,7 @@ Pick a conversation or start one in a project. Reconnect with the same command t
 
 **Run it there, open it here.** Press **Ctrl+X J** to open the terminal. Start your project’s preview server, then open `/services`. With **Mac connected** in the sidebar, select its port and press **o**. Your Mac opens the site through SSH, using another local port if needed. Press **o** again to close the forward.
 
-**Talk to Main.** Type [`/talk`](../../packages/workflow/README.md#voice-in-a-terminal-session) and approve the microphone on your Mac. Speak when the terminal shows **Listening**. Pausing adds your words to the draft. Edit and press **Enter** to send, or enable **Auto-send** in `/voice` for hands-free conversation.
+**Talk to Main.** Type [`/talk`](../../packages/workflow/README.md#voice-in-a-terminal-session) and approve the microphone on your Mac. Speak when the terminal shows **Listening**. Pausing adds your words to the draft. Edit and press **Enter** to send and hear one summary with the mic off, or enable **Auto-send** in `/voice` for hands-free conversation.
 
 Prefer a shell? Run `nurelcode ssh studio` for one connection, or `nurelcode companion install studio` once to bring the companion along with ordinary SSH.
 

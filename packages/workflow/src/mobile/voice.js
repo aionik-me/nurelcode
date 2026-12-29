@@ -26,7 +26,9 @@ export function talkBrief(text) {
   // negation in screen-only context is common even in a casual conversation.
   if (!/[.!?。！？]$/.test(lead) || !speakable(lead) || spokenBrief(lead) !== lead) return spokenBrief(text)
   if (boundary < 0) return lead
-  const details = plain.slice(boundary)
+  // A passing test tally often contains the words "failed" or "errors".
+  // Exempt only explicit zero counts, never a positive count or a later failure.
+  const details = plain.slice(boundary).replace(/(?:^|[\s|,(])(?:0|zero) (?:failures?|errors?|failed)(?=[.,;|)\s]|$)/gi, " ")
   // Check unqualified success claims against the rest of the answer.
   // A troubleshooting guide can mention failures without reporting one.
   const problem = /\b(?:blocked|failed|failing|broken|unsafe|denied|unavailable|incomplete|unverified|pending|awaiting|not ready)\b/i

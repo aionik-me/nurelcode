@@ -171,3 +171,16 @@ test("a shell command is the same call whatever description it gives, and a resu
   for (let index = 0; index < 9; index++) await call("ses_coder", "bash", { command: "tail -5 build.log" }, { result: "stuck" })
   await assert.rejects(call("ses_coder", "bash", { command: "tail -5 build.log" }), /10 times in a row this turn, and its result has not changed/)
 })
+
+test("solo verification follows only the first write on the selected route per user turn", async () => {
+  const { plugin, call } = await session({ verifyEdits: "local/model" })
+  const turn = (id, providerID) => plugin["chat.params"]({ sessionID: "s", agent: "nurel", model: { providerID, id: "model" }, message: { id } }, {})
+  await turn("a", "local")
+  assert.equal(await call("s", "read", { filePath: "a" }), "result")
+  assert.match(await call("s", "edit", { filePath: "a" }), /independent boundary/)
+  assert.equal(await call("s", "write", { filePath: "b" }), "result")
+  await turn("b", "other")
+  assert.equal(await call("s", "edit", { filePath: "a" }), "result")
+  await turn("c", "local")
+  assert.match(await call("s", "apply_patch", {}), /independent boundary/)
+})

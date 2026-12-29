@@ -269,7 +269,6 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
         "Give long commands enough time. Use line-buffered filters (grep --line-buffered) so progress stays visible.",
         APPROACH_CHECK,
         DELIVERY_CHECK,
-        ...main.provider.kind === "ollama" ? ["For a behavior change, test a boundary the supplied examples miss. For rounding, run exact decimal half-way cases at small and large magnitudes against independently calculated expectations. Avoid fixed epsilon corrections. Recheck after fixes and describe only verified coverage."] : [],
         "## Decisions",
         `Make the decisions the work needs: choose between reasonable options yourself${council ? ", and when a choice is risky, unclear or about access, ask the council and follow its answer" : ""}, saying in your reply what was decided and why. ${launch.headless
           ? "Nobody can answer questions during this run: proceed on the stated task with reasonable assumptions, and list them in your final reply. Skip a step that needs the user's authority (credentials, spending, deleting or publishing anything outside this project, or sending prompts to a server NurelCode is not configured to use) and say what you skipped."
@@ -434,6 +433,7 @@ export function buildConfig(saved, filename, workspace, env = process.env, disco
     // workspace: its reminders go to the workspace's timing log.
     // repeatLimit, cycleLimit: when it refuses a loop (team set --repeat-limit, --cycle-limit).
     [new URL("./repeat-calls-plugin.js", import.meta.url).href, { ...team, ...clock, workspace: path.resolve(workspace), coordinator: "nurel", chatAgents,
+      ...main.provider.kind === "ollama" && !coders ? { verifyEdits: registry.main } : {},
       ...registry.team?.repeatLimit ? { repeatLimit: registry.team.repeatLimit } : {}, ...registry.team?.cycleLimit ? { cycleLimit: registry.team.cycleLimit } : {} }],
     ...(coders ? [[new URL("./team-plugin.js", import.meta.url).href, { workspace: path.resolve(workspace), registry: path.resolve(filename), coordinator: "nurel",
       chatAgents, plugins, ...clock, ...(launch.headless ? { headless: true, ...(launch.headlessCommandDigest ? { headlessCommandDigest: launch.headlessCommandDigest } : {}) } : {}),

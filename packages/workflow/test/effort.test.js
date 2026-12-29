@@ -639,7 +639,7 @@ test("solo Ollama keeps auxiliary generation off and scopes routine effort to th
   const config = buildConfig(data, filename, path.dirname(filename), {}, new Set(), { headless: true })
   assert.equal(config.agent.title.disable, true)
   assert.equal(config.agent.summary.disable, true)
-  assert.match(config.agent.nurel.prompt, /independently calculated/)
+  assert.equal(config.plugin.find(([url]) => url.endsWith("repeat-calls-plugin.js"))[1].verifyEdits, data.main)
   const hooks = await effortPlugin({}, config.plugin.find(([url]) => url.endsWith("effort-plugin.js"))[1])
   const turn = async (text, id) => {
     const input = { sessionID: "s", agent: "nurel", model: { providerID: "local", id: "model" }, message: { id } }

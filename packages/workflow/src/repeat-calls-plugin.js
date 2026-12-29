@@ -142,7 +142,15 @@ async function repeatCallsPlugin(input, options) {
       // A selected primary agent leads this run too. Coders never own its deadline.
       const reminder = runReminder && session.agent !== WRITER && typeof output?.output === "string"
         ? await runReminder(session, options.workspace, options.runWindow, call) : undefined
+      // Put the check beside the implementation, once per turn. Don't spend
+      // context on it for questions, read-only reviews or other providers.
+      const verify = options.verifyEdits && session.reference === options.verifyEdits && session.agent === coordinator
+        && !session.checkedEdit && transcript.writesFiles(call.tool) && !transcript.toolFailed(call.tool, output)
       const notes = [batch?.note, session.note, fontSearch(session, shell?.command), reminder].filter(Boolean)
+      if (verify) {
+        session.checkedEdit = true
+        notes.push("Before finishing, run the changed implementation against an independent boundary case beyond the supplied examples. Assert the expected result, fix failures and rerun. For decimal rounding include exact half-way values at small and large magnitudes. Avoid fixed epsilon corrections. Report what was actually checked.")
+      }
       if (!notes.length || typeof output?.output !== "string") return
       output.output = [output.output, ...notes].join("\n\n")
       session.note = undefined

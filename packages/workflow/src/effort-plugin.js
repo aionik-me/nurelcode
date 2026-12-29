@@ -2,7 +2,7 @@ import { effortLevel, effortOptions, effortProfile } from "./effort-policy.js"
 import { modelIdentity } from "./model-identity.js"
 import { projectReader } from "./registry.js"
 import { frozenInstance } from "./team-config.js"
-import { hooks } from "./engine/index.js"
+import { hooks, transcript } from "./engine/index.js"
 import { startupTimed } from "./startup.js"
 
 export default startupTimed("effort-plugin", effortPlugin)
@@ -13,8 +13,8 @@ async function effortPlugin(input, options) {
   // the current model no longer supports, must not fail every model request.
   const read = options.registry ? projectReader(options.registry, options.workspace) : async () => undefined
   const fallbacks = new Map()
-  // Decide once from the original user turn. Tool results must not flip the
-  // model's thinking mode (and invalidate its cached prefix) between steps.
+  // Hold the initial effort across tools. A failed check after editing can
+  // restore the model default once, without oscillating between retries.
   const routine = new Map()
   return hooks({
     ...options.ollamaMain ? { userMessage: async (hook, output) => {
@@ -24,9 +24,14 @@ async function effortPlugin(input, options) {
       const text = parts.length === 1 && parts[0].type === "text" && parts[0].text?.trim().replace(/^"([\s\S]*)"$/, "$1")
       if (text && text.length <= 480 && /^(?:please\s+)?(?:fix|edit|rename|format|run|update|list|read|show|explain|summarize)\b/i.test(text)
           && !/\b(?:security|auth\w*|encrypt\w*|migrat\w*|concurren\w*|race|deadlock|architect\w*|production|deploy\w*|complex|deep\w*|reason\w*|think|payment\w*|critical|research|design|permissions?)\b/i.test(text)) {
-        routine.set(hook.sessionID, output.message.id)
+        routine.set(hook.sessionID, { id: output.message.id })
         if (routine.size > 64) routine.delete(routine.keys().next().value)
       } else routine.delete(hook.sessionID)
+    }, afterTool: async (call, output) => {
+      const turn = routine.get(call.sessionID)
+      if (!turn) return
+      if (transcript.writesFiles(call.tool)) turn.edited = true
+      if (turn.edited && output.metadata?.exit > 0 && transcript.shellCommand(call.tool, call.args)) routine.delete(call.sessionID)
     } } : {},
     sampling: async (input, output) => {
       const reference = `${input.model.providerID}/${input.model.id}`
@@ -42,7 +47,7 @@ async function effortPlugin(input, options) {
       // with the configuration, so it changes between sessions only).
       const setting = settings[input.agent] ?? (input.agent === "nurel" ? options.tuned?.[reference] : undefined)
       const quick = input.agent === "nurel" && options.ollamaMain === reference && input.message?.id
-        && routine.get(input.sessionID) === input.message.id && !setting && !profile?.recommended
+        && routine.get(input.sessionID)?.id === input.message.id && !setting && !profile?.recommended
       const chosen = effortLevel(profile, quick ? profile?.levels.find(level => level === "low")
         ?? profile?.levels.find(level => level === "none") : setting)
       // Connect can briefly widen a role's effort levels while a fallback is

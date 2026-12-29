@@ -3000,7 +3000,8 @@ When Main uses Ollama, background title and summary generation are disabled.
 
 For short routine requests without a coding team, Main prefers an advertised
 low effort or, on a binary thinking model, none. More complex requests keep
-the model default. Explicit settings and tuning take precedence. Use
+the model default. A nonzero shell exit after an edit restores that default
+for the rest of the turn. Explicit settings and tuning take precedence. Use
 `nurelcode effort set main high` if supported, or `nurelcode effort reset main`
 to return to automatic selection. Verify the resulting changes against the
 project's acceptance criteria, including boundary cases absent from its tests.

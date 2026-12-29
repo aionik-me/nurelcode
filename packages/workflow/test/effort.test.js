@@ -649,6 +649,19 @@ test("solo Ollama keeps auxiliary generation off and scopes routine effort to th
     return output.options.reasoningEffort
   }
   assert.equal(await turn('"Fix the rounding bug."', "a"), "none")
+  const next = async () => {
+    const output = { options: {} }
+    await hooks["chat.params"]({ sessionID: "s", agent: "nurel", model: { providerID: "local", id: "model" }, message: { id: "a" } }, output)
+    return output.options.reasoningEffort
+  }
+  const check = exit => hooks["tool.execute.after"]({ sessionID: "s", tool: "bash", args: { command: "node --test" } }, { metadata: { exit } })
+  await check(1)
+  assert.equal(await next(), "none")
+  await hooks["tool.execute.after"]({ sessionID: "s", tool: "edit" }, {})
+  await check(1)
+  assert.equal(await next(), undefined)
+  await check(0)
+  assert.equal(await next(), undefined)
   assert.equal(await turn("Fix a race in production", "b"), undefined)
   await saveRegistry(filename, { ...data, effort: { nurel: "high" } })
   assert.equal(await turn("Run tests", "c"), "high")

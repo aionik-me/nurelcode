@@ -8,6 +8,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   const play = by("play-reply")
   const stop = by("voice-stop")
   const conversation = by("live-conversation")
+  const automatic = by("auto-send")
   const skip = by("skip-reply")
   const note = by("voice-note")
   const limit = 8 * 1024 * 1024
@@ -19,10 +20,12 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   let enabled = false
   let misses = 0
   let turns
+  let autoSend = false
   let approvedSession
   let turn
   let active
   const live = liveVoice?.(window, {
+    autoSend: () => autoSend,
     ready: () => host.ready() && host.idle(), pause,
     message: (text) => {
       message(text)
@@ -53,7 +56,10 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     stop.textContent = live?.running ? "Stop live" : capture ? "Cancel" : "Stop"
     conversation.hidden = !live
     conversation.setAttribute("aria-pressed", String(Boolean(live?.running)))
-    conversation.title = live?.running ? "Stop live conversation" : "Talk to Main"
+    automatic.hidden = !live || Boolean(live.running || capture)
+    automatic.setAttribute("aria-pressed", String(autoSend))
+    automatic.textContent = autoSend ? "Auto-send on" : "Auto-send off"
+    conversation.title = live?.running ? "Stop live conversation" : autoSend ? "Talk to Main · Auto-send" : "Dictate to draft"
     conversation.setAttribute("aria-label", conversation.title)
     conversation.disabled = !live?.running && (!host.ready() || !host.idle() || Boolean(capture))
     skip.hidden = !active?.live || !["loading", "playing", "blocked"].includes(active.phase)
@@ -101,6 +107,8 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   }
 
   function reset() {
+    autoSend = false
+    approvedSession = undefined
     enabled = false
     pause()
   }
@@ -163,8 +171,8 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
         return live.listen(900)
       }
       if (!text) return fail(op, "No speech detected. Try again or type below.")
-      if (op.live) {
-        misses = 0
+      if (op.live) misses = 0
+      if (op.live && autoSend) {
         if (text.length > draft.maxLength) return pause("The spoken turn was too long. Start again with a shorter message.")
         discard("Sending your spoken turn…")
         if (!await host.send(text) && live.running) pause("Live conversation paused. Check the chat before starting again.")
@@ -172,9 +180,10 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
       }
       // Preserve edits made during recording or upload. Only the composer sends.
       const next = draft.value + (draft.value && !/\s$/.test(draft.value) ? " " : "") + text
-      if (next.length > draft.maxLength) return discard("That transcript won't fit. Shorten your draft and try again.")
+      if (next.length > draft.maxLength) return fail(op, "That transcript won't fit. Shorten your draft and try again.")
       draft.value = next
       discard("Added to draft. Review before sending.")
+      if (op.live) return live.listen(0)
       draft.focus({ preventScroll: true })
       draft.setSelectionRange(next.length, next.length)
     } catch {
@@ -305,12 +314,18 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     message("You’ll hear a summary of Main’s next answers. Full replies stay in chat.")
     render()
   }
+  automatic.onclick = () => {
+    if (!host.ready() || live?.running || active?.capture) return
+    autoSend = !autoSend
+    approvedSession = undefined
+    render()
+  }
   conversation.onclick = () => {
     if (live?.running) return pause()
     if (!live?.available) return message(window.isSecureContext ? "Live microphone input is unavailable in this browser. Choose audio or type below." : "Microphone blocked on HTTP. Open the private HTTPS link or choose an audio file.")
     if (!host.ready() || !host.idle()) return
-    if (approvedSession !== host.session() && !window.confirm("Live conversation automatically sends what you say to Main after a pause and speaks a summary of each reply. Listening stays on through silence. With echo cancellation, speaking during playback interrupts it and starts your next turn. Nearby speech can also be sent. Start listening?")) return
-    approvedSession = host.session()
+    if (autoSend && approvedSession !== host.session() && !window.confirm("Live conversation automatically sends what you say to Main after a pause and speaks a summary of each reply. Listening stays on through silence. With echo cancellation, speaking during playback interrupts it and starts your next turn. Nearby speech can also be sent. Start listening?")) return
+    if (autoSend) approvedSession = host.session()
     discard()
     turns = voiceTurns()
     void live.start()

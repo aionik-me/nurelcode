@@ -18,7 +18,7 @@ const FRAME_BYTES = RATE * 2 / 50
 const CAPTURE_MS = 30000
 const FRAME_LIMIT = CAPTURE_MS / 20
 
-export async function openAudio({ confirm = false, signal, destination } = {}) {
+export async function openAudio({ confirm = false, signal, destination, captureOnly = false } = {}) {
   signal?.throwIfAborted()
   const mac = process.platform === "darwin"
   if (!mac && (confirm || process.platform !== "linux")) throw new Error("Native voice needs a Mac or Linux audio session. SSH voice requires a Mac.")
@@ -30,8 +30,8 @@ export async function openAudio({ confirm = false, signal, destination } = {}) {
     mac && !confirm ? microphonePermission(signal) : undefined,
   ])
   signal?.throwIfAborted()
-  if (!output && localWSL()) throw new Error("Open /voice → Set up Windows audio to check WSLg and install missing playback tools.")
-  if (!output) throw new Error(mac ? "Voice playback needs afplay." : "Voice playback needs paplay, aplay or ffplay.")
+  if (!output && !captureOnly && localWSL()) throw new Error("Open /voice → Set up Windows audio to check WSLg and install missing playback tools.")
+  if (!output && !captureOnly) throw new Error(mac ? "Voice playback needs afplay." : "Voice playback needs paplay, aplay or ffplay.")
 
   const controller = new AbortController()
   const active = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal
@@ -225,7 +225,7 @@ async function approve(destination, signal, microphone, bargeIn) {
   const osascript = await executable(["osascript"])
   if (!osascript) throw new Error("Voice on your Mac needs osascript to ask for local approval.")
   const host = typeof destination === "string" && destination.slice(0, 120).replace(/[^A-Za-z0-9_.@:\[\]-]+/g, " ").trim()
-  const message = `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and read replies aloud. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn. Use headphones." : ""}`
+  const message = `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and, in auto-send mode, read replies aloud. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn. Use headphones." : ""}`
   const script = [
     "on run argv",
     'set choice to display dialog (item 1 of argv) with title "NurelCode Voice" buttons {"Cancel", "Start Voice"} default button "Cancel" cancel button "Cancel" giving up after 45',

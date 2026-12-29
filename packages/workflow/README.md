@@ -1472,7 +1472,13 @@ then run nurelcode on the machine that holds the files, for example over SSH in 
 ### Voice in a terminal session
 
 Click the microphone beside the prompt or type `/talk` and wait for **Listening**.
-Talk defaults to Main. If Main is busy, the message waits until Main is ready.
+By default each pause adds speech to your editable prompt. Keep talking to
+append another phrase. **Esc** stops listening and keeps the draft. Review
+your words and press **Enter** to send. Side questions open for review too.
+
+For hands-free conversation, enable **Auto-send** in `/voice`. This setting
+is saved on this host. Talk sends spoken turns separately from the text you
+already typed and speaks a short reply. If Main is busy, the message waits.
 Press **Esc** to cancel while it is unsent. Start a turn with **BTW** or
 **by the way** to open a read-only side conversation on Main’s model.
 You can say the prefix alone and ask the question next. A mention in the
@@ -1516,7 +1522,7 @@ Talk in a suitable space. Anything requiring an approval stays in the terminal.
   Talk sends short overlapping audio previews to Connect. Your words appear
   in the prompt, above any typed draft. The preview leaves that draft and
   its attachments intact. Side chat captions stay in the `/btw` panel.
-  Only the full transcript goes to chat.
+  Only the completed transcript enters the draft or goes to chat.
   Turning captions off limits uploads to complete turns. A preview already
   sent to Connect cannot be recalled by pressing Esc.
 - Talk waits longer for pauses in a sentence. Replies stay in chat and the
@@ -1545,7 +1551,7 @@ Talk in a suitable space. Anything requiring an approval stays in the terminal.
   through quiet pauses. Keep each turn under 30 seconds.
 - Talk uses FFmpeg’s rumble and noise filters when available and adapts to
   room noise. In a local terminal,
-  click **Send now** if noise keeps the turn open. If the transcript is
+  click **Add now** (**Send now** with Auto-send) if noise keeps the turn open. If the transcript is
   empty, Talk shows **No clear words** and listens again. After three misses,
   check your default microphone and start Talk again. Nearby voices can
   still trigger a turn. Use `/voice` to review before sending.
@@ -1555,7 +1561,7 @@ Talk in a suitable space. Anything requiring an approval stays in the terminal.
 - If macOS blocks recording, open **System Settings → Privacy & Security →
   Microphone**, allow your terminal app and reopen it. macOS remembers
   previous decisions and may skip the permission prompt.
-- Use a Connect provider for Main with WAV input and playback. Recordings
+- Use Connect with WAV transcription. Auto-send also needs playback. Recordings
   go to that gateway after a pause. On macOS use FFmpeg with AVFoundation
   and the built-in audio player. On Linux use FFmpeg with PulseAudio or
   `arecord` for input and `paplay`, `aplay` or `ffplay` for output.

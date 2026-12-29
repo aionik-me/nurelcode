@@ -44,7 +44,7 @@ export function companionAudio({ open, pressed, destination }) {
         try {
           await pressed("Start Talk from the active SSH terminal.")
           current.life.signal.throwIfAborted()
-          const audio = await open({ signal: current.life.signal, confirm: true, destination })
+          const audio = await open({ signal: current.life.signal, confirm: true, destination, captureOnly: message.captureOnly === true })
           if (active !== current) {
             audio.close()
             throw new Error("Talk was cancelled.")
@@ -123,7 +123,7 @@ export function companionAudio({ open, pressed, destination }) {
   }
 }
 
-export async function remoteAudio(link, talkID, signal) {
+export async function remoteAudio(link, talkID, signal, captureOnly = false) {
   const request = (op, data) => link.request("talk." + op, { talkID, ...data }, { timeout: 65000 })
   let closed = false
   const close = () => {
@@ -134,7 +134,7 @@ export async function remoteAudio(link, talkID, signal) {
   }
   signal.throwIfAborted()
   signal.addEventListener("abort", close, { once: true })
-  const opened = await request("open").catch((error) => { close(); throw error })
+  const opened = await request("open", { captureOnly }).catch((error) => { close(); throw error })
   signal.throwIfAborted()
   return {
     close,

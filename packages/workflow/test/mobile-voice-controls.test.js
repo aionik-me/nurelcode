@@ -87,7 +87,9 @@ async function phone(t, check) {
 test("live voice sends bounded turns, waits for matching replies, skips audio and preserves the typed draft", { skip: !browser }, async (t) => {
   await phone(t, async ({ host, run, wait }) => {
     host.includeSent = true
+    assert.equal(await run("by('auto-send').getAttribute('aria-pressed')"), "false")
     await run(`window.confirm = () => false
+      by('auto-send').click()
       by('draft').value = 'Keep this draft.'
       by('live-conversation').click()`)
     assert.equal(await run("by('voice-stop').hidden"), true)
@@ -114,7 +116,8 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
       }
       window.speak = (levels = [0.1, 0.05, 0.1, 0.08, 0.06]) => {
         for (const amplitude of [0, 0, ...levels, ...Array(12).fill(0)]) {
-          const signal = Float32Array.from({ length: 800 }, (_, i) => i % 2 ? amplitude : -amplitude)
+          const signal = Float32Array.from({ length: 800 }, (_, i) => amplitude * (Math.cos(i * Math.PI / 20)
+            + (Math.floor(i / 160) % 2 ? 0.22 : 0.48) * Math.cos(i * Math.PI / 4)))
           processor.onaudioprocess?.({ inputBuffer: { getChannelData: () => signal } })
         }
       }
@@ -173,6 +176,13 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
     assert.equal(await run("!window.silence && track.enabled && by('composer').contains(by('live-conversation'))"), true)
     await run("by('live-conversation').click()")
     assert.equal(await run("track.stopped && by('voice-stop').hidden && by('draft').value === 'Keep this draft.'"), true)
+    host.transcript = "An editable phrase."
+    await run("by('auto-send').click(); by('live-conversation').click()")
+    await wait("window.track.enabled && Boolean(window.processor?.onaudioprocess)")
+    await run("speak()")
+    await wait("by('draft').value === 'Keep this draft. An editable phrase.' && track.enabled")
+    assert.equal(host.sent.length, 3)
+    await run("by('voice-stop').click()")
     await run(`window.confirm = () => false
       navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("blocked", "NotAllowedError") }
       by('live-conversation').click()`)
@@ -184,7 +194,7 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
       document.dispatchEvent(new Event('visibilitychange'))
       window.allow(microphone())`)
     await wait("window.track.stopped && by('voice-stop').hidden")
-    assert.equal(host.clips.length, 5)
+    assert.equal(host.clips.length, 6)
     assert.deepEqual(host.played, ["turn-1", "turn-2", "turn-3"].map(receipt => ({ id: "one", receipt })))
   })
 })

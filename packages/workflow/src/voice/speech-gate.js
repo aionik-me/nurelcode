@@ -9,6 +9,8 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
   let loud = 0
   let quiet = 0
   let voiced = 0
+  let low = Infinity
+  let high = 0
   let started = false
   let reference = 0
   let duration = 0
@@ -20,7 +22,24 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
   // within a voiced sound before opening the gate. Sample at about 8 kHz
   // and skip this work entirely during silence.
   function periodic(frame, mean) {
-    const step = Math.max(1, Math.floor(rate / 8000))
+    const step = Math.max(1, Math.round(rate / 8000))
+    // A ringing key, fan or alert can have a changing envelope and a pitch.
+    // A single tone still predicts its neighbours almost exactly. Compare
+    // their sum with the centre sample, independent of volume and pitch.
+    let power = 0
+    let adjacent = 0
+    let cross = 0
+    let changes = 0
+    for (let i = step; i + step < frame.length; i += step) {
+      const centre = frame[i] - mean
+      const neighbours = frame[i - step] + frame[i + step] - 2 * mean
+      power += centre * centre
+      adjacent += neighbours * neighbours
+      cross += centre * neighbours
+      changes += (frame[i] - frame[i - step]) ** 2
+    }
+    if (power <= 0 || changes < 0.012 * power || changes > 2.4 * power
+      || adjacent - cross * cross / power < 0.001 * power) return false
     const end = Math.min(rate / 75, frame.length * 0.65)
     for (let lag = Math.ceil(rate / 450); lag <= end; lag += step) {
       let dot = 0
@@ -31,7 +50,13 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
         dot += a * b
         energy += a * a + b * b
       }
-      if (2 * dot > 0.5 * energy) return true
+      if (2 * dot > 0.5 * energy) {
+        // A multi-tone chime can fade without changing its spectral balance.
+        const slope = changes / power
+        low = Math.min(low, slope)
+        high = Math.max(high, slope)
+        return true
+      }
     }
     return false
   }
@@ -43,6 +68,23 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
     playbackStopped() { afterPlayback = 0 },
     get confirmed() { return afterPlayback === undefined || continued >= rate * 0.08 },
     push(level, samples, frame, mean = 0) {
+      // Browser buffers can span several syllables. Use the same short
+      // analysis windows as the terminal, retaining the original audio.
+      if (frame && samples > rate * 0.03) {
+        const count = Math.round(samples / (rate * 0.02))
+        for (let i = 0; i < count; i++) {
+          const slice = frame.subarray(Math.floor(i * samples / count), Math.floor((i + 1) * samples / count))
+          let total = 0
+          let energy = 0
+          for (const sample of slice) {
+            total += sample
+            energy += sample * sample
+          }
+          const average = total / slice.length
+          if (this.push(Math.sqrt(Math.max(0, energy / slice.length - average ** 2)), slice.length, slice, average)) return true
+        }
+        return false
+      }
       if (!started) {
         const audible = level > Math.max(0.007, floor * 2.4)
         // During playback a single vowel can be speaker bleed. Require a
@@ -52,6 +94,8 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
           const speech = audible && (!frame || periodic(frame, mean))
           gap = speech ? 0 : gap + samples
           if (gap >= 0.16 * rate) {
+            low = Infinity
+            high = 0
             candidate.length = 0
             loud = voiced = 0
           }
@@ -67,7 +111,7 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
             loud -= first.samples
             if (first.level) voiced -= first.samples
           }
-          if (!speech || loud < 0.46 * rate || voiced < 0.22 * rate) return false
+          if (!speech || frame && high < low * 1.16 || loud < 0.46 * rate || voiced < 0.22 * rate) return false
           const levels = candidate.map(item => item.level).filter(Boolean)
           peak = Math.max(...levels)
           if (peak < Math.min(...levels) * (peak < 0.035 ? 1.8 : 1.3)) return false
@@ -81,15 +125,26 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
           voiced = 0
           peak = 0
           minimum = 1
+          low = Infinity
+          high = 0
           return false
         }
         if (level < peak * 0.2) {
           peak = 0
           minimum = 1
+          low = Infinity
+          high = 0
           loud = 0
           voiced = 0
         }
-        voiced = !frame || periodic(frame, mean) ? voiced + samples : 0
+        const speech = !frame || periodic(frame, mean)
+        gap = speech ? 0 : gap + samples
+        if (gap > rate * 0.06) {
+          voiced = 0
+          low = Infinity
+          high = 0
+        }
+        if (speech) voiced += samples
         peak = Math.max(peak, level)
         loud += samples
         // Some recorders start with zeros before a fan or hum fades in.
@@ -101,7 +156,7 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
           if (loud >= 0.16 * rate) floor = (minimum + peak) / 2
           return false
         }
-        started = loud >= attack * rate && voiced >= 0.04 * rate
+        started = speech && (!frame || high >= low * 1.16) && loud >= attack * rate && voiced >= 0.08 * rate
         if (started) phrase = loud
         return false
       }

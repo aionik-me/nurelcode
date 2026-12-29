@@ -2466,7 +2466,7 @@ export default {
         <TalkButton />
         <Show when={talk()?.finish}>
           <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.finish?.())}>
-            <text bg={rt.colors.primary} fg={rt.colors.background}><b> Send now </b></text>
+            <text bg={rt.colors.primary} fg={rt.colors.background}><b>{talk()?.draft ? " Add now " : " Send now "}</b></text>
           </box>
         </Show>
         <box flexShrink={1} onMouseUp={rt.input.click(() => { if (!talk() && stopped()) resumeMain(stopped().interrupted) })}><text fg={talk() ? rt.colors.primary : rt.colors.textMuted}>
@@ -3680,20 +3680,40 @@ export default {
         || screen() || (current.side ? !btw()?.focused : panelHeld()) || asking() || rt.dialog.depth() > 0) endTalk()
     })
     rt.lifecycle.onDispose(rt.input.prepend({ key(event) {
-      if (!talk() || event.name !== "escape" || event.defaultPrevented || rt.dialog.depth() || screen() || panelHeld() || asking()) return
+      if (!talk() || event.defaultPrevented || rt.dialog.depth() || screen() || panelHeld() || asking()) return
+      if (event.name === "return" && talk().draft && !event.shift && rt.input.focused() === focus.editor) {
+        // Leave Enter to the prompt. A pending transcription must not enter the next draft.
+        endTalk()
+        return
+      }
+      if (event.name !== "escape") return
       event.preventDefault()
       event.stopPropagation()
       interruptTalk()
     } }))
+    const appendDictation = words => {
+      const editor = focus.editor
+      if (!rt.input.isEditor(editor) || screen() || panelHeld() || rt.dialog.depth() || missionWaiting(missionView().current)) return false
+      const draft = rt.input.draftOf(editor)
+      const append = (draft.text && !/\s$/.test(draft.text) ? " " : "") + words
+      // Direct insertion keeps attachments and never interprets voice as a file paste.
+      if (editor.gotoBufferEnd && editor.insertText) {
+        editor.gotoBufferEnd()
+        editor.insertText(append)
+      } else if (!draft.held) rt.input.setDraft(editor, draft.text + append)
+      else return false
+      return true
+    }
     const beginTalk = async (previous, side = false) => {
       if (talk() || rt.route.sessionID() !== previous || lifecycle.disposed) return
       const stop = new AbortController()
       const signal = stop.signal
+      let draft = true
       const remote = macOffers("talk.open") && mac()
       const show = (phase, skip, finish, text) => {
         const caption = text?.replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim().slice(-320)
         const preview = side ? { caption } : { transcript: caption }
-        if (!signal.aborted) setTalk({ stop, phase, skip, finish, side, ...preview, owner: rt.route.sessionID(), mac: remote })
+        if (!signal.aborted) setTalk({ stop, phase, skip, finish, side, draft, ...preview, owner: rt.route.sessionID(), mac: remote })
       }
       try {
         if (!remote && (sshService || mac())) throw new Error("Update NurelCode on both machines, then reconnect with nurelcode ssh. For a private browser link, use /voice.")
@@ -3704,12 +3724,13 @@ export default {
         const { voicePreferences } = await import("./voice/preferences.js")
         const [preference, settings] = await Promise.all([voicePreferences(), loadRegistry(filename, workspace)])
         if (resolveModel(settings, settings.main).provider.kind !== "nurel") throw new Error("Choose a Nurel Connect provider for Main before starting Talk.")
+        draft = !preference.autoSend
         const speech = connectVoice(settings, { preference })
         const capabilities = await speech.capabilities(signal)
         signal.throwIfAborted()
         const macVoice = !remote && process.platform === "darwin" && preference.macVoice
-        if (!capabilities.transcription?.formats.includes("audio/wav") || !macVoice && !capabilities.speech?.voices?.length)
-          throw new Error("Talk needs Connect transcription and a playback voice. Check /connect or use /voice.")
+        if (!capabilities.transcription?.formats.includes("audio/wav") || !draft && !macVoice && !capabilities.speech?.voices?.length)
+          throw new Error(draft ? "Talk needs Connect transcription. Check /connect." : "Auto-send needs Connect transcription and a playback voice. Check /connect or use /voice.")
         if (macVoice) {
           const { macReply } = await import("./voice/mac.js")
           speech.reply = (text, current) => macReply(macVoice, text, current)
@@ -3733,9 +3754,17 @@ export default {
         signal.throwIfAborted()
         show(remote ? "Approve on your Mac" : "Opening microphone")
         const audio = remote
-          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal)
-          : await (await import("./voice/audio.js")).openAudio({ signal })
+          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draft)
+          : await (await import("./voice/audio.js")).openAudio({ signal, captureOnly: draft })
         const ended = await converse({ signal, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
+          insert: draft ? text => {
+            if (side) {
+              endTalk()
+              askBtw(text)
+              return
+            }
+            if (!appendDictation(text)) throw new Error("The chat prompt is unavailable. Nothing sent.")
+          } : undefined,
           openSide: () => batch(() => {
             if (!workspace) throw new Error("Open a project to ask a side question.")
             // Update the mic target and panel focus together. Either alone
@@ -3855,6 +3884,7 @@ export default {
           ...(local && localWSL() ? [{ title: "Set up Windows audio", value: "wslAudio",
             description: "Check WSLg input and playback · confirm any package installation in Windows" }] : []),
           ...(local ? [{ title: "Microphone", value: "mic", description: preference.microphone?.replace(/^[^:]+:/, "") ?? "System default" }] : []),
+          { title: "Auto-send", value: "autoSend", description: preference.autoSend ? "On · switch to editable drafts" : "Off · enable hands-free sending and spoken replies" },
           { title: "Live captions", value: "captions", description: preference.captions === false ? "Off · enable speech previews on Connect" : "On · send short speech previews to Connect" },
           ...(local ? [{ title: "Between turns", value: "releaseMic", description: preference.releaseMic ? "Release mic · switch to continuous" : "Keep mic open · switch to release" }] : []),
           { title: "Dictate a draft", value: "draft", description: "Open the private browser page to edit before sending" },
@@ -3888,6 +3918,13 @@ export default {
                   notify("Microphone", input.title, "success")
                 }, error => notify("Microphone", error.message, "error"))
               } })
+            }
+            if (item.value === "autoSend") {
+              const autoSend = !preference.autoSend
+              await saveVoicePreferences({ ...preference, autoSend })
+              rt.dialog.close()
+              notify(item.title, autoSend ? "On · Talk sends after a pause. Nearby speech can be sent too." : "Off · review your draft before sending.", "success")
+              return
             }
             if (item.value === "bargeIn") {
               const bargeIn = !preference.bargeIn
@@ -3990,16 +4027,7 @@ export default {
           active, connect: connectVoice(registry), look: { theme: theme(), themes: themes() },
           latest: () => rt.sessions.lastReply(owner),
           insert: (words) => {
-            const editor = focus.editor
-            if (screen() || rt.dialog.depth() || !rt.input.isEditor(editor) || missionWaiting(missionView().current)) return false
-            const draft = rt.input.draftOf(editor)
-            const append = (draft.text && !/\s$/.test(draft.text) ? " " : "") + words
-            // Avoid the file/path interpretation of paste, and keep any attachments.
-            if (draft.held) {
-              if (!editor.gotoBufferEnd || !editor.insertText) return false
-              editor.gotoBufferEnd()
-              editor.insertText(append)
-            } else rt.input.setDraft(editor, draft.text + append)
+            if (!appendDictation(words)) return false
             notify("Voice", "Added to the draft. Review before sending.", "success")
             return true
           },
@@ -4513,7 +4541,7 @@ export default {
     })
     // The same signal an inline /btw sends (below): the server opens the request now instead of at its next sweep.
     const signalBtw = (request) => Promise.resolve().then(() => api.client.tui.publish({ body: { type: EVENT_TYPES.command, properties: { command: `nurel.btw:${request.id}` } } })).catch(() => {})
-    const askBtw = () => promptOnce({ title: "/btw · a side question", placeholder: "Answered from main's context; main's turn is untouched" }, (text) => {
+    const askBtw = (value = "") => promptOnce({ title: "/btw · a side question", value, placeholder: "Answered from main's context; main's turn is untouched" }, (text) => {
       const question = text.trim()
       if (!question) {
         btwFailed(new Error("Type a side question"))
@@ -4588,7 +4616,7 @@ export default {
         <BtwPanel rt={rt} design={design} width={() => shape().width} entries={btwEntries} pinned={() => btw()?.pinned === true} focused={held} note={screenNote}
           toggleKey={toggle} toggleLabel={keyHint(keys.print("nurel.btw"))}
           talk={() => talk()?.side ? talk() : undefined} onTalk={openBtwTalk} onInterrupt={interruptTalk}
-          onSend={sendBtw} onAsk={askBtw} onCouncil={btwToCouncil} onPin={() => { void stepBtw({ type: "pin" }) }} onLeave={() => { void stepBtw({ type: "leave" }) }}
+          onSend={sendBtw} onAsk={() => askBtw()} onCouncil={btwToCouncil} onPin={() => { void stepBtw({ type: "pin" }) }} onLeave={() => { void stepBtw({ type: "leave" }) }}
           onClose={() => { void stepBtw({ type: "close" }) }} />
       </box>
     }

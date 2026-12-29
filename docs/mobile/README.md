@@ -44,7 +44,7 @@ Expand the status beside Main to inspect the last eight tool calls. The average 
 
 ## Dictate and hear replies
 
-In Chat, tap the **microphone beside Send** on a secure connection for spoken turns that send after a pause. Use **Dictate** and **Finish** to add speech to your editable draft. **Speak summary** plays a short answer from Main after you send. It starts off. Direct microphone access needs loopback or private HTTPS. An HTTP pairing can use **Choose audio** instead. See [Talk to Main](voice.md) for controls, privacy and Connect requirements.
+In Chat, tap the **microphone beside Send** on a secure connection to add each phrase to your editable draft. Tap **Auto-send** before starting the mic to opt into hands-free conversation. Use **Dictate** and **Finish** to add speech to your editable draft. **Speak summary** plays a short answer from Main after you send. It starts off. Direct microphone access needs loopback or private HTTPS. An HTTP pairing can use **Choose audio** instead. See [Talk to Main](voice.md) for controls, privacy and Connect requirements.
 
 ## Connect over SSH
 

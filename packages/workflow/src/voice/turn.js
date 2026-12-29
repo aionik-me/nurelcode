@@ -19,7 +19,8 @@ export function voiceTurns() {
       const line = tokens.join(" ")
       if (!/[\p{L}\p{N}]/u.test(line) || /[\uFFFD\p{Co}\p{Cs}]/u.test(text)) return false
       if (/^(?:[a-z]|blank audio|silence|no speech|background noise|inaudible|music playing|no audio)$/.test(line)
-        || /^\s*[\[（(](?:music|noise|typing|applause|static|breathing|unintelligible)[\]）)]\s*$/i.test(text)
+        || /^(?:keyboard (?:clicks|typing)|mouse clicks?|background (?:sounds?|music)|no speech detected)$/.test(line)
+        || /^\s*(?:[\[（(][^\]）)\n]{1,80}[\]）)][.!?]?\s*)+$/u.test(text)
         || tokens.length >= 5 && new Set(tokens).size === 1) return false
       // Echoes often contain only the final few words of the spoken reply.
       if (playback === " " + line + " " || tokens.length >= 3 && playback.includes(" " + line + " ")) return false

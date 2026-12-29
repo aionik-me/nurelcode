@@ -12,7 +12,7 @@ class SupersededReply extends Error {}
 // A mention later in the sentence or in a draft stays with the current chat.
 const sidePrefix = /^\s*(?:btw|b[.\s]+t[.\s]+w|by\s+the\s+way)(?=$|[\s.,!?;:…—–-])[\s.,!?;:…—–-]*/iu
 
-export async function converse({ signal, audio, speech, ready, send, answer, show, notice = () => {}, openSide, target = "Main", acknowledgments = true, captions = true }) {
+export async function converse({ signal, audio, speech, ready, send, answer, show, insert, notice = () => {}, openSide, target = "Main", acknowledgments = true, captions = true }) {
   const check = () => {
     signal.throwIfAborted()
     if (!ready()) throw new Error("Chat changed or needs your attention. Resume with /talk.")
@@ -44,8 +44,8 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
       const bytes = await Promise.resolve(audio.listen({ signal, preview, show: (phase, sendNow) => {
         finish = sendNow
         if (caption) return
-        if (phase !== "Listening") return show(phase, undefined, finish)
-        show(misses ? "No clear words · listening again" : "Listening · pause to send")
+        if (phase !== "Listening") return show(insert ? phase.replace("pause to send", "pause to add") : phase, undefined, finish)
+        show(misses ? "No clear words · listening again" : insert ? "Listening · draft only" : "Listening · auto-send")
       } })).finally(() => draft.abort())
       check()
       if (!bytes) return "Microphone closed. Start Talk again."
@@ -73,6 +73,12 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
         check()
       }
       if (!message) continue
+      if (insert) {
+        // The draft path never requests a model turn or starts playback.
+        show("Adding to draft")
+        insert(message)
+        continue
+      }
       if (audio.releaseMic) await audio.pause?.()
       check()
       show(`Sending to ${target}`, undefined, undefined, message)

@@ -48,9 +48,9 @@ export function liveVoice(window, host, speechGate) {
     const lead = Math.ceil((playing ? 0.85 : 0.35) * rate / current.processor.bufferSize)
     const maximum = Math.min(25 * rate, (8 * 1024 * 1024 - 44) / 2 - current.processor.bufferSize)
     let frames = 0
-    const gate = speechGate(rate, 0.14, Boolean(playing))
+    const gate = speechGate(rate, 0.1, Boolean(playing))
     current.stream.getAudioTracks().forEach((track) => { track.enabled = true })
-    host.message(playing ? "Speaking · Talk to interrupt" : "Listening · Your next spoken turn sends automatically.")
+    host.message(playing ? "Speaking · Talk to interrupt" : host.autoSend() ? "Listening · Auto-send on" : "Listening · Draft only")
     current.processor.onaudioprocess = (event) => {
       if (current !== conversation || !host.ready()) return
       const input = event.inputBuffer.getChannelData(0)
@@ -77,7 +77,7 @@ export function liveVoice(window, host, speechGate) {
         }
         speech.push(...before)
         frames = speech.reduce((count, block) => count + block.length, 0)
-        host.message("Speech detected · Pause to send.")
+        host.message(host.autoSend() ? "Speech detected · Pause to send." : "Speech detected · Pause to add to draft.")
         return
       }
       speech.push(Float32Array.from(input))

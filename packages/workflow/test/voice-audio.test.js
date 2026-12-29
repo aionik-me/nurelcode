@@ -14,10 +14,16 @@ const supported = mac || process.platform === "linux"
 const run = promisify(execFile)
 const FRAME = 640
 
-// Mock syllables need a changing envelope. A constant tone is room noise.
+// Model changing vowel harmonics and intensity. A pulsing tone alone is noise.
 function syllable(index, amplitude = 4000) {
   const level = Math.floor(index / FRAME) % 4 === 1 ? amplitude * 0.55 : amplitude
-  return index % 4 ? -level : level
+  return vowel(index, level)
+}
+
+function vowel(index, level) {
+  const phase = index * Math.PI / 80
+  const mix = Math.floor(index / 640) % 2 ? 1.1 : 0.65
+  return Math.round(level * (Math.cos(phase) + mix * Math.sin(phase * 5)))
 }
 
 // Every audio command resolves inside this temporary PATH. A fixture sends raw
@@ -89,6 +95,7 @@ if (name === "ffmpeg" && args.includes("-list_devices")) {
       import { setTimeout as delay } from "node:timers/promises"
       import { openAudio } from ${JSON.stringify(audio)}
       const at = (file) => path.join(process.env.NUREL_AUDIO_TEST_FOLDER, file)
+      ${vowel}
       ${body}
     `], { timeout: 10000, env: { ...process.env, HOME: folder, XDG_CONFIG_HOME: folder, PATH: folder, NUREL_AUDIO_TEST_FOLDER: folder, ...env } })).stdout,
   }
@@ -322,7 +329,7 @@ test("Talk reuses the microphone, discards input between turns and releases it w
     const status = []
     const turn = audio.listen({ show: phase => status.push(phase) })
     assert.deepEqual(status, ["Listening"])
-    for (let i = 0; i < 25 * ${FRAME}; i += 2) next.writeInt16LE(i % 4 ? -5000 : i >= 640 && i < 1280 ? 1000 : 5000, i)
+    for (let i = 0; i < 25 * ${FRAME}; i += 2) next.writeInt16LE(vowel(i, i >= 640 && i < 1280 ? 1800 : 5000), i)
     await writeFile(at("next"), Buffer.concat([Buffer.from([200]), next]))
     process.kill(pid, "SIGUSR2")
     const second = await turn
@@ -406,7 +413,7 @@ test("key taps and overlapping typing never start a turn or delay a short voiced
     const age = ms < 1000 ? ms % 250 : ms % 55
     seed = (seed * 16807) % 2147483647
     const tap = age < 80 ? (seed / 2147483647 - 0.5) * 24000 * Math.exp(-age / 25) : 0
-    const voice = ms >= 2400 && ms < 2560 ? (ms < 2440 ? 6000 : 3400) * Math.sin(2 * Math.PI * 180 * ms / 1000) : 0
+    const voice = ms >= 2400 && ms < 2560 ? vowel((i - 20) * 2, ms < 2440 ? 6000 : 3400) : 0
     pcm.writeInt16LE(voice || (ms >= 2040 && ms < 2560 ? 0 : tap), i * 2)
   }
   const device = await fixture(t, pcm)
@@ -426,7 +433,7 @@ test("a pause inside a sentence and softer words stay in one turn", { skip: !sup
   const pcm = Buffer.alloc(FRAME * 180)
   for (let i = 0; i < pcm.length; i += 2) {
     const amplitude = i < FRAME * 38 ? 5400 : i >= FRAME * 82 && i < FRAME * 104 ? 310 : 0
-    pcm.writeInt16LE(i < FRAME * 38 ? syllable(i, amplitude) : i % 4 ? -amplitude : amplitude, i)
+    pcm.writeInt16LE(i < FRAME * 38 ? syllable(i, amplitude) : vowel(i, amplitude), i)
   }
   const device = await fixture(t, pcm)
   await device.run(`
@@ -454,7 +461,7 @@ test("headset interruption stops playback, keeps the first syllable and never re
       const first = await audio.listen()
       const recorder = (await events()).find(call => call.op === "record")
       const next = await readFile(at("pcm"))
-      for (let i = 0; i < 48 * ${FRAME}; i += 2) next.writeInt16LE(i % 4 ? -5500 : i >= 640 && i < 1280 ? 1000 : 5500, i)
+      for (let i = 0; i < 48 * ${FRAME}; i += 2) next.writeInt16LE(vowel(i, i >= 640 && i < 1280 ? 1800 : 5500), i)
       for (const op of ["play", "stream"]) {
         const options = { signal: AbortSignal.timeout(2500), interruptible: true }
         const played = op === "play" ? audio.play(first, options) : audio.playStream([Buffer.alloc(640)], 24000, options)
@@ -571,7 +578,7 @@ test("speaker bleed keeps playing and an unconfirmed interruption cannot preview
       await inject(echo)
       assert.equal(finished, false)
       const burst = Buffer.alloc(${FRAME} * 23)
-      for (let i = 0; i < burst.length; i += 2) burst.writeInt16LE((i % 4 ? -1 : 1) * (2800 + Math.floor(i / 640) * 500), i)
+      for (let i = 0; i < burst.length; i += 2) burst.writeInt16LE(vowel(i, 2800 + Math.floor(i / 640) * 500), i)
       await inject(burst.subarray(0, 20 * 640))
       await inject(Buffer.alloc(640 * 30))
       await delay(520)
@@ -599,4 +606,29 @@ test("speaker bleed keeps playing and an unconfirmed interruption cannot preview
       assert.equal(utterance.length, 44 + 640 * (46 + 8))
     } finally { audio.close() }
   `, { NUREL_AUDIO_TEST_BLOCK_PLAY: "yes" })
+})
+
+test("varying hum, pulsing tones, key resonance and fading chimes never start or interrupt Talk", () => {
+  const tone = (hz, t) => Math.sin(2 * Math.PI * hz * t)
+  const sounds = [
+    ...[60, 120, 180, 240, 440, 1000, 3200].map(hz => t => (0.08 + 0.06 * tone(4, t)) * tone(hz, t)),
+    t => 0.32 * Math.exp(-(t % 0.18) * 22) * tone(920, t),
+    t => 0.3 * Math.exp(-(t % 0.34) * 18) * tone(105, t),
+    t => (0.11 + 0.07 * tone(5, t)) * (tone(60, t) + 0.35 * tone(120, t) + 0.2 * tone(180, t)),
+    t => 0.18 * Math.exp(-t * 3) * (tone(770, t) + 0.45 * tone(1540, t)),
+  ]
+  for (const [rate, size] of [[16000, 320], [48000, 2048]]) {
+    for (const sound of sounds) {
+      const gates = [speechGate(rate, 0.1), speechGate(rate, 0.1, true)]
+      for (let offset = 0; offset < 2 * rate; offset += size) {
+        const frame = Float32Array.from({ length: size }, (_, i) => sound((offset + i) / rate))
+        const mean = frame.reduce((sum, x) => sum + x, 0) / size
+        const rms = Math.sqrt(frame.reduce((sum, x) => sum + (x - mean) ** 2, 0) / size)
+        for (const gate of gates) {
+          gate.push(rms, size, frame, mean)
+          assert.equal(gate.started, false, rate + " Hz at sample " + offset + " for " + sound)
+        }
+      }
+    }
+  }
 })

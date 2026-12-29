@@ -30,7 +30,7 @@ test("Talk explains unclear turns, sends only words and returns to listening aft
   })
   assert.deepEqual(messages, ["How is the build?"])
   assert.equal(phases.filter((phase) => phase.includes("No clear words")).length, 2)
-  assert.deepEqual(phases.slice(-4), ["Speaking", "Played", "Listening · pause to send", "Closed"])
+  assert.deepEqual(phases.slice(-4), ["Speaking", "Played", "Listening · auto-send", "Closed"])
 })
 
 test("Talk stops repeated unclear captures without sending anything", async () => {
@@ -299,4 +299,20 @@ test("a spoken prefix alone opens BTW without sending it, and a focused panel ne
     assert.equal(opened, target === "Main" ? 1 : 0)
     assert.deepEqual(sent, ["How is it going?"])
   }
+})
+
+test("draft dictation inserts only completed words and cannot send, play, or forward a noise label", async () => {
+  const words = ["[Keyboard clacking] (fan running)", "Mouse clicks.", "Yes.", "By the way, check that."]
+  const drafts = []
+  let side = false
+  await converse({
+    ready: () => true, signal: AbortSignal.timeout(2000),
+    audio: { listen: () => words.length ? Buffer.alloc(44) : undefined, close() {} },
+    speech: { transcribe: () => words.shift() },
+    openSide() { side = true },
+    insert(text) { drafts.push({ side, text }) },
+    send: () => assert.fail("Draft was sent"), answer: () => assert.fail("Draft requested a reply"),
+    show: phase => assert.doesNotMatch(phase, /Sending|Speaking|auto-send/i),
+  })
+  assert.deepEqual(drafts, [{ side: false, text: "Yes." }, { side: true, text: "check that." }])
 })

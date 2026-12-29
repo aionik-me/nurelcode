@@ -3442,22 +3442,24 @@ verification. For testing and video workflows, use nurelcode help testing
 or nurelcode help video.`,
   voice: `Voice · talk to Main in the terminal
 
-Click the mic beside the prompt or type /talk to start hands-free voice.
-Talk goes to Main. If Main is busy, your message waits. Esc cancels
-the unsent message. Start with “BTW” or “by the way” to open a read-only
+Click the mic or type /talk. By default a pause adds your words to
+the editable prompt. Esc stops listening and keeps the draft. Enter sends.
+Enable Auto-send in /voice for hands-free sending and spoken replies.
+In that mode, if Main is busy, your message waits. Esc cancels it.
+Start with “BTW” or “by the way” to open a read-only
 side chat. Saying it later has no effect. While /btw has focus, Talk
 stays there. Press t there to start or stop Talk.
 Wait for Listening to start. Over SSH, approve access on your Mac.
 On Windows, choose Set up Windows audio in /voice. Check WSLg input and
 playback and confirm any missing distribution tools in the Windows terminal.
 FFmpeg reduces background noise when its filters are available.
-In a noisy room, click Send now after speaking in a local terminal.
+In a local terminal, Add now finishes a phrase. Auto-send uses Send now.
 Local playback streams with ffplay and a compatible Connect voice.
 If you see No clear words, try again or check your default microphone.
 Live captions send short audio previews to Connect as you speak. Your words
 appear in the prompt above any typed draft. Side captions stay in /btw.
-The preview can change. Only the full transcript goes to chat after a
-pause. Nearby speech can also be sent. Turn off Live captions in /voice to
+Only the final transcript is added. With Auto-send, nearby speech can
+also be sent. Turn off Live captions in /voice to
 send audio only after you finish a turn. Replies appear once in chat.
 Main speaks a short answer and can point to a section of a longer reply.
 Talk filters brief clicks before transcription. If Connect playback fails

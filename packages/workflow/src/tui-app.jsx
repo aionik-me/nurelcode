@@ -8,7 +8,7 @@ import { existsSync, unwatchFile, watchFile } from "node:fs"
 import { randomBytes } from "node:crypto"
 import path from "node:path"
 import manifest from "../package.json"
-import { TalkTranscript } from "./ui/talk.jsx"
+import { AdvisorCard, TalkTranscript } from "./ui/talk.jsx"
 import { workflowRoster, workflowStatus, specialistSessions, sessionCalls, agentStatusLabel, interruptedTurn, interruptionStep } from "./status.js"
 import { sessionUsage, mergeUsageMessages, loadUsageMessages, contextUsageLabel, turnUsageLabel } from "./usage.js"
 import { MACHINE_DEFAULTS, updateMachine } from "./machine-config.js"
@@ -2440,6 +2440,7 @@ export default {
     function TalkButton() {
       const label = () => {
         const current = talk()
+        if (current?.advisor) return " ■ Stop Advisor "
         if (current?.manual && current.finish) return current.draft ? " ■ Add draft " : " ■ Send "
         if (current?.manual && current.skip && !current.side) return " 🎙 Interrupt "
         if (current?.resume) return " 🎙 Talk "
@@ -2482,9 +2483,18 @@ export default {
       const detail = () => stopped() ? `Main interrupted ${stopped().reason} · ${resumeKey()} resumes`
         : waiting() ?? (phase() ? `${phase()}${active().length ? ` · ${active().length} active` : ""}` : active().length ? `${active().length} active` : current().main.status === "idle" ? "Ready" : agentStatusLabel(current().main))
       const chatWidth = () => !sidebarHint() && dimensions().width >= 120 ? dimensions().width - 44 : dimensions().width
-      const line = () => talk() ? `${talk().side && !talk().phase.includes("/btw") ? "/btw · " : ""}${talk().phase} · Esc ${talk().skip ? "skips audio" : "ends Talk only"}` : promptStatusLine({ queued: queued(), status: detail(), paste: pasteHints().prompt, sidebar: sidebarHint(), width: chatWidth() - 10 })
+      const line = () => talk()?.advisor ? talk().phase + " · Esc stops" : talk() ? `${talk().side && !talk().phase.includes("/btw") ? "/btw · " : ""}${talk().phase} · Esc ${talk().skip ? "skips audio" : "ends Talk only"}` : promptStatusLine({ queued: queued(), status: detail(), paste: pasteHints().prompt, sidebar: sidebarHint(), width: chatWidth() - 10 })
       return <box flexDirection="row" gap={1}>
         <TalkButton />
+        <Show when={talk()?.advice?.brief}>
+          <box flexShrink={0} onMouseUp={rt.input.click(() => {
+            const brief = talk()?.advice?.brief
+            if (brief && !appendDictation("Meeting notes for context only. Verify before acting. " + brief))
+              notify("Advisor", "Return to the chat prompt to add the brief.", "warning")
+          })}>
+            <text fg={rt.colors.secondary}>Add brief</text>
+          </box>
+        </Show>
         <Show when={talk()?.resume}>
           <box flexShrink={0} onMouseUp={rt.input.click(endTalk)}>
             <text fg={rt.colors.textMuted}>End Talk</text>
@@ -3694,7 +3704,7 @@ export default {
       // The Mac consent dialog takes focus while the SSH shortcut opens.
       if (focused || !shortcutApproval.pending) setTerminalVisible(focused)
       if (!focused) forgetSpokenDraft()
-      if (!focused && talk() && !["Approve on your Mac", "Allow microphone on your Mac"].includes(talk().phase)) endTalk()
+      if (!focused && talk() && !talk().advisor && !["Approve on your Mac", "Allow microphone on your Mac"].includes(talk().phase)) endTalk()
       link.notify("session.focus", { focused })
     }))
     const macOffers = (op) => Boolean(mac()?.ops.includes(op))
@@ -3815,7 +3825,7 @@ export default {
       rt.route.sessionID()
       clearRecoveries()
     })
-    const beginTalk = async (previous, side = false, shortcut) => {
+    const beginTalk = async (previous, side = false, shortcut, advisor = false) => {
       let manual = false
       if (talk() || rt.route.sessionID() !== previous || lifecycle.disposed) return
       const stop = shortcut?.stop ?? new AbortController()
@@ -3825,7 +3835,7 @@ export default {
       const show = (phase, skip, finish, text, resume) => {
         const caption = text?.replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim().slice(-320)
         const preview = side ? { caption } : { transcript: caption }
-        if (!signal.aborted) setTalk({ stop, phase, skip, finish, resume, side, manual, draft: draftMode, ...preview, owner: rt.route.sessionID(), mac: remote })
+        if (!signal.aborted) setTalk({ stop, phase, skip, finish, resume, side, manual, advisor, draft: !advisor && draftMode, ...preview, owner: rt.route.sessionID(), mac: remote })
       }
       try {
         if (!remote && (sshService || mac())) throw new Error("Update NurelCode on both machines, then reconnect with nurelcode ssh. For a private browser link, use /voice.")
@@ -3837,8 +3847,8 @@ export default {
         const { voicePreferences } = await import("./voice/preferences.js")
         const [preference, settings] = await Promise.all([voicePreferences(), loadRegistry(filename, workspace)])
         if (resolveModel(settings, settings.main).provider.kind !== "nurel") throw new Error("Choose a Nurel Connect provider for Main before starting Talk.")
-        draftMode = !preference.autoSend
-        manual = Boolean(preference.pushToTalk)
+        draftMode = advisor || !preference.autoSend
+        manual = !advisor && Boolean(preference.pushToTalk)
         const hold = Boolean(shortcut)
         setOptionMode(preference.pushToTalk === "option")
         if (shortcut && (!manual || preference.pushToTalk !== "option" || draftMode !== shortcut.draft)) return
@@ -3848,7 +3858,7 @@ export default {
         const macVoice = !remote && process.platform === "darwin" && preference.macVoice
         if (!capabilities.transcription?.formats.includes("audio/wav") || !draftMode && !macVoice && !capabilities.speech?.voices?.length)
           throw new Error(draftMode ? "Talk needs Connect transcription. Check /connect." : "Auto-send needs Connect transcription and a playback voice. Check /connect or use /voice.")
-        if (macVoice) {
+        if (macVoice && !advisor) {
           const { macReply } = await import("./voice/mac.js")
           speech.reply = (text, current) => macReply(macVoice, text, current)
         }
@@ -3870,9 +3880,26 @@ export default {
         if (!ready()) throw new Error("Return to your chat and answer any open requests before starting Talk.")
         signal.throwIfAborted()
         if (!shortcut) show(remote ? "Approve on your Mac" : "Opening microphone")
+        if (advisor) {
+          const { meetingAdvisor, runAdvisor } = await import("./voice/advisor.js")
+          const advise = meetingAdvisor(settings, workspace, () => ({
+            goal: goalHeader()?.statement?.slice(0, 600),
+            progress: goalHeader()?.direction,
+            tasks: teamView().tasks.slice(-8).map(item => ({ title: item.title?.slice(0, 160), state: item.state })),
+            lastReply: rt.sessions.lastReply(owner).slice(0, 1200),
+          }))
+          const audio = remote
+            ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, { captureOnly: true, advisor: true })
+            : await (await import("./voice/audio.js")).openAudio({ signal, advisor: true, captureOnly: true })
+          return await runAdvisor({ audio, speech, advise, signal, show: advice => {
+            if (signal.aborted || owner !== rt.route.sessionID()) return
+            const phase = [advice.phase, advice.transcribing && "transcribing", advice.thinking && "checking", advice.missed && "audio gaps"].filter(Boolean).join(" · ")
+            setTalk({ stop, owner, advisor, advice, phase, mac: remote })
+          } })
+        }
         const keepManual = manual && !side && !preference.releaseMic
         const audio = shortcut?.audio ?? (remote
-          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draftMode, hold, keepManual)
+          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, { captureOnly: draftMode, hold, keepManual })
           : await (await import("./voice/audio.js")).openAudio({ signal, hold, keepManual, captureOnly: draftMode }))
         const ended = await converse({ signal, manual, hold, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
           recover: ({ text, bytes, reason }) => {
@@ -4001,6 +4028,7 @@ export default {
         }
         const recoverable = Array.from(recoveries).reverse()
         selectOnce({ title: "Voice · settings and dictation", current, onClose: () => preview.abort(), options: [
+          { title: "Meeting Advisor", value: "advisor", description: "Listen continuously · silent answers, risks and a live brief" },
           ...recoverable.map((item, index) => ({
             title: "Recover recording" + (index ? " · earlier " + index : ""),
             description: "Add to draft only · " + (item.text ? "transcript available" : "retry transcription"),
@@ -4028,6 +4056,15 @@ export default {
           { title: "While Main works", value: "cue", description: preference.acknowledgments ? "One short acknowledgment · turn off" : "Silent · turn on" },
         ], onSelect: async (item) => {
           try {
+            if (item.value === "advisor") {
+              const owner = rt.route.sessionID()
+              return openDialog(() => <rt.dialog.Confirm title="Start Meeting Advisor?"
+                message="Get everyone's consent first. Your mic stays on, including while using another app. Nurel Connect receives meeting speech, the project goal, task titles, Main’s last reply and matching documentation. Gateway retention may apply. Suggestions stay on screen. No auto-send or spoken replies. Esc stops and clears Advisor."
+                onConfirm={() => {
+                  rt.dialog.close()
+                  if (rt.route.sessionID() === owner) void beginTalk(owner, false, undefined, true)
+                }} />)
+            }
             if (item.value.startsWith("recover.")) {
               const entry = recoverable[Number(item.value.slice(8))]
               if (!recoveries.has(entry)) return notify("Voice", "This recording has expired.", "warning")
@@ -4209,7 +4246,7 @@ export default {
         const draft = !preference.autoSend
         if (remote) shortcutApproval.pending = stop
         const audio = remote
-          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draft, true, !preference.releaseMic).finally(() => {
+          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, { captureOnly: draft, hold: true, keepManual: !preference.releaseMic }).finally(() => {
             if (shortcutApproval.pending === stop) shortcutApproval.pending = undefined
           })
           : await (await import("./voice/audio.js")).openAudio({ signal, hold: true, keepManual: !preference.releaseMic, captureOnly: draft })
@@ -5842,6 +5879,9 @@ export default {
       // One screen at a time. The /btw panel and the Files panel share the dock, the one opened last on top; a
       // pinned /btw panel waits under any screen.
       overlay: () => <>
+        <Show keyed when={talk()?.advice && talk().owner === rt.route.sessionID() && promptEditor()}>
+          {editor => <AdvisorCard editor={editor} rt={rt} advice={() => talk()?.advice} />}
+        </Show>
         <Show keyed when={talk()?.transcript && talk().owner === rt.route.sessionID() && promptEditor()}>
           {editor => <TalkTranscript editor={editor} rt={rt} text={() => talk()?.transcript ?? ""} />}
         </Show>

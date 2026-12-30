@@ -476,7 +476,7 @@ export async function askMain(registry, prompt, images, workspace, env = process
   const main = resolveModel(registry, registry.main)
   const model = probeTarget(registry, main, main)
   const body = { ...askedOptions(main.provider, model, registry.effort?.nurel, asked), model: model.id }
-  return askModel({ ...main, model }, body, { prompt, images, workspace }, env, transport, "vision", signal)
+  return askModel({ ...main, model }, body, { system: asked.system, prompt, images, workspace }, env, transport, asked.agent ?? "vision", signal)
 }
 
 // A model's request options for one of NurelCode's own asks: the effort the user set for it, else

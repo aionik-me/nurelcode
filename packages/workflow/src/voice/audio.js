@@ -19,8 +19,9 @@ const FRAME_BYTES = RATE * 2 / 50
 const FRAME_LIMIT = 30 * 50
 const MANUAL_FRAMES = 120 * 50
 
-export async function openAudio({ confirm = false, approvedHold = false, signal, destination, hold = false, keepManual = false, captureOnly = false } = {}) {
+export async function openAudio({ confirm = false, approvedHold = false, signal, destination, hold = false, keepManual = false, advisor = false, captureOnly = false } = {}) {
   signal?.throwIfAborted()
+  if (advisor && (!captureOnly || hold || keepManual)) throw new Error("Advisor requires a separate listening session.")
   const mac = process.platform === "darwin"
   if (!mac && (confirm || process.platform !== "linux")) throw new Error("Native voice needs a Mac or Linux audio session. SSH voice requires a Mac.")
   if (hold && !mac) throw new Error("Right Option requires a Mac. Choose the button in /voice.")
@@ -46,7 +47,7 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
   // A shortcut waiting for a key must never reserve the microphone.
   if (!hold) await ownMicrophone(active)
   try {
-    if (confirm && !(hold && approvedHold)) await approve(destination, active, input.label, bargeIn, hold, warm)
+    if (confirm && !(hold && approvedHold)) await approve(destination, active, input.label, bargeIn, hold, warm, advisor)
     if (mac) state.prompt = confirm ? await microphonePermission(active) : permission
   } catch (error) {
     close()
@@ -97,11 +98,13 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
   }
 
   const audio = {
+    advisor,
     warm,
     bargeIn,
     releaseMic: preference.releaseMic === true,
     captions: preference.captions !== false,
     listen: ({ signal, show, preview, manual = false } = {}) => perform(async (current) => {
+      if (advisor && manual) throw new Error("End Advisor before using push-to-talk.")
       if (warm && !manual) throw new Error("End push-to-talk before switching to hands-free.")
       if (!manual && state.resumeAt > Date.now()) await delay(state.resumeAt - Date.now(), undefined, { signal: current })
       // A device can disappear while muted. Reopen only on an explicit press.
@@ -118,7 +121,7 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
           input.args[input.args.indexOf(option) + 1] = device.input
         }
         current.throwIfAborted()
-        state.capture = capture(input, active, state.prompt && !state.reopen)
+        state.capture = capture(input, active, state.prompt && !state.reopen, advisor)
       }
       // finish() detaches the turn synchronously. The same pipe drains to
       // discard until the next press installs a fresh detector and callbacks.
@@ -138,7 +141,7 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
     }, signal),
     // Playback for a submitted draft outlives capture, without reopening
     // the microphone, retaining the device lock or listening for barge-in.
-    draftPlayer: captureOnly && output && {
+    draftPlayer: !advisor && captureOnly && output && {
       play: (bytes, { signal }) => playback(output, bytes, signal),
       playStream: player && ((chunks, rate, { signal }) => playStream(player, chunks, rate, signal)),
       speakLocal: mac && !confirm && ((text, { signal }) => systemSpeech(text, signal)),
@@ -288,11 +291,13 @@ async function recorder(mac, signal, microphone) {
   throw new Error(mac ? "Voice capture needs FFmpeg with AVFoundation support on your Mac." : "Voice capture needs FFmpeg with PulseAudio support, parec on a PulseAudio session, or arecord. For browser dictation use /voice.")
 }
 
-async function approve(destination, signal, microphone, bargeIn, hold, warm) {
+async function approve(destination, signal, microphone, bargeIn, hold, warm, advisor) {
   const osascript = await executable(["osascript"])
   if (!osascript) throw new Error("Voice on your Mac needs osascript to ask for local approval.")
   const host = typeof destination === "string" && destination.slice(0, 120).replace(/[^A-Za-z0-9_.@:\[\]-]+/g, " ").trim()
-  const message = hold || warm ? `Allow push-to-talk for ${host || "this SSH connection"}? Until this SSH client disconnects, ${hold ? "hold right Option in the foreground terminal to record." : "use the Talk button to start and finish each recording."}${warm ? " The microphone stays open while Talk is active. Between turns input is discarded on this Mac." : ""} Live captions can send short previews to Nurel Connect before release. Auto-send can send the result to Main.` : `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and read replies aloud. In draft mode, one reply can play after you stop the mic and send your draft. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn." : ""}`
+  const message = advisor
+    ? `Start Advisor for ${host || "this SSH connection"}? This Mac’s mic stays open and sends meeting speech over SSH to Nurel Connect until you stop Advisor or leave the chat. Make sure everyone agrees before starting.`
+    : hold || warm ? `Allow push-to-talk for ${host || "this SSH connection"}? Until this SSH client disconnects, ${hold ? "hold right Option in the foreground terminal to record." : "use the Talk button to start and finish each recording."}${warm ? " The microphone stays open while Talk is active. Between turns input is discarded on this Mac." : ""} Live captions can send short previews to Nurel Connect before release. Auto-send can send the result to Main.` : `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and read replies aloud. In draft mode, one reply can play after you stop the mic and send your draft. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn." : ""}`
   const script = [
     "on run argv",
     'set choice to display dialog (item 1 of argv) with title "NurelCode Voice" buttons {"Cancel", "Start Voice"} default button "Cancel" cancel button "Cancel" giving up after 45',
@@ -327,9 +332,12 @@ async function microphonePermission(signal) {
 
 // Drain and discard between turns except during opted-in playback monitoring.
 // No preview or upload is possible until listen takes ownership of the turn.
-function capture(input, active, prompt) {
+function capture(input, active, prompt, advisor) {
   const child = spawn(input.file, input.args, { env: audioEnvironment(), stdio: ["ignore", "pipe", "ignore"] })
   const state = { ready: false, odd: false }
+  // Keep detecting speech on the recording device even while the SSH
+  // client is fetching the previous clip. Never spool meeting audio to disk.
+  const meeting = advisor && { vad: detector(), clips: [], dropped: false }
   const stop = () => child.kill("SIGKILL")
   const timer = setTimeout(stop, prompt ? 45000 : 8000)
   const watchdog = setInterval(() => {
@@ -342,6 +350,13 @@ function capture(input, active, prompt) {
     state.turn = undefined
     if (turn.signal !== active) turn.signal.removeEventListener("abort", stop)
     if (turn.signal.aborted) return turn.reject(turn.signal.reason)
+    if (meeting) {
+      if (error) return turn.reject(error)
+      const bytes = meeting.clips.shift()
+      if (!meeting.dropped) return turn.resolve(bytes)
+      meeting.dropped = false
+      return turn.resolve({ bytes, dropped: true })
+    }
     if (turn.finish && (turn.done || error) && turn.vad.started) {
       return turn.resolve({ bytes: turn.vad.audio(), draftOnly: error ? "Microphone interrupted" : "Two-minute limit reached" })
     }
@@ -351,6 +366,22 @@ function capture(input, active, prompt) {
   }
 
   function consume(bytes) {
+    if (meeting) {
+      if (active.aborted) return
+      while (meeting.vad.add(bytes, 500)) {
+        const vad = meeting.vad
+        bytes = vad.remainder
+        meeting.vad = detector()
+        if (!vad.confirmed) continue
+        if (meeting.clips.length === 3) {
+          meeting.clips.shift()
+          meeting.dropped = true
+        }
+        meeting.clips.push(vad.audio())
+        if (state.turn) finish(state.turn)
+      }
+      return
+    }
     const turn = state.turn ?? state.monitor
     const odd = state.odd
     state.odd = odd !== Boolean(bytes.length % 2)
@@ -434,6 +465,7 @@ function capture(input, active, prompt) {
     if (manual) turn.finish = () => finish(turn)
     state.turn = turn
     if (signal !== active) signal.addEventListener("abort", stop, { once: true })
+    if (meeting && meeting.clips.length) return finish(turn)
     if (turn.done && turn.vad.confirmed) return finish(turn)
     if (turn.done) {
       turn.vad = detector()
@@ -524,7 +556,8 @@ function detector(interrupting = false, reference, manual = false) {
     get nearLimit() { return state.duration >= MANUAL_FRAMES - 15 * 50 },
     get paused() { return gate.quiet > RATE * 0.15 },
     get cutoff() { return gate.started && !state.ended },
-    add(bytes) {
+    get remainder() { return state.pending },
+    add(bytes, limit = FRAME_LIMIT) {
       const pcm = state.pending.length ? Buffer.concat([state.pending, bytes]) : bytes
       const end = pcm.length - pcm.length % FRAME_BYTES
       state.pending = pcm.subarray(end)
@@ -567,7 +600,10 @@ function detector(interrupting = false, reference, manual = false) {
           if (++state.duration >= MANUAL_FRAMES) return true
           continue
         }
-        if (state.ended || spoken.length >= FRAME_LIMIT) return true
+        if (state.ended || spoken.length >= limit) {
+          state.pending = pcm.subarray(offset + FRAME_BYTES)
+          return true
+        }
       }
       return false
     },

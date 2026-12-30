@@ -3443,6 +3443,13 @@ verification. For testing and video workflows, use nurelcode help testing
 or nurelcode help video.`,
   voice: `Voice · talk to Main in the terminal
 
+For meetings, choose Meeting Advisor in /voice. Get everyone's consent,
+then confirm. It listens through the selected mic even while you use
+another app. Nurel Connect receives speech and project context. Read the
+suggestions on screen. Add brief puts meeting notes in your draft for
+review. Esc or Stop Advisor closes the mic and clears the panel. Over
+SSH update the Mac companion and the project host before connecting.
+
 Click the mic or type /talk. By default a pause adds your words to
 the editable prompt. Esc stops listening and keeps the draft. Press Enter
 to send and hear one short summary with the mic off. Esc skips playback.

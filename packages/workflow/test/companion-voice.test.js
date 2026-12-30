@@ -266,7 +266,7 @@ test("submitting an SSH draft gets one reply after mic release on the same socke
   const owner = await server.client()
   const other = await server.client()
   const life = new AbortController()
-  const audio = await remoteAudio(owner.link, talkID, life.signal, true)
+  const audio = await remoteAudio(owner.link, talkID, life.signal, { captureOnly: true })
   audio.draftPlayer.arm()
   life.abort()
   await audio.draftPlayer.renew()
@@ -295,7 +295,7 @@ test("right Option stays on the Mac and the SSH peer cannot manufacture a releas
     }
   } })
   const owner = await server.client()
-  const audio = await remoteAudio(owner.link, talkID, AbortSignal.timeout(4000), true, true)
+  const audio = await remoteAudio(owner.link, talkID, AbortSignal.timeout(4000), { captureOnly: true, hold: true })
   const result = audio.listen({ manual: true, show(phase, finish) {
     assert.equal(finish, undefined)
     pressed.resolve(phase)
@@ -344,7 +344,7 @@ test("SSH right Option can interrupt playback without cancelling the next record
   }) })
   const owner = await server.client()
   const signal = AbortSignal.timeout(4000)
-  const audio = await remoteAudio(owner.link, talkID, signal, false, true)
+  const audio = await remoteAudio(owner.link, talkID, signal, { hold: true })
   assert.equal(audio.interruptHold, true)
   const reader = new AbortController()
   const input = audio.listen({ manual: true, show(phase) {
@@ -372,7 +372,7 @@ test("a warm SSH mic accepts only explicit manual turns and reuses its lease", a
     }
   } })
   const owner = await server.client()
-  const audio = await remoteAudio(owner.link, talkID, AbortSignal.timeout(5000), true, false, true)
+  const audio = await remoteAudio(owner.link, talkID, AbortSignal.timeout(5000), { captureOnly: true, keepManual: true })
   assert.equal(audio.warm, true)
   await assert.rejects(audio.listen(), /requires push-to-talk/)
   for (let i = 0; i < 2; i++) {
@@ -381,4 +381,26 @@ test("a warm SSH mic accepts only explicit manual turns and reuses its lease", a
   }
   await owner.link.request("talk.close", { talkID })
   assert.deepEqual(events, ["open", "record", "record", "close"])
+})
+
+test("Advisor approval cannot authorize playback, manual turns or a later draft reader", async t => {
+  const server = await companion(t, { openAudio: async options => {
+    assert.equal(options.advisor, true)
+    assert.equal(options.captureOnly, true)
+    return { advisor: true, draftPlayer: {}, close() {} }
+  } })
+  const owner = await server.client()
+  const audio = await remoteAudio(owner.link, talkID, AbortSignal.timeout(5000), { captureOnly: true, advisor: true })
+  assert.equal(audio.draftPlayer, undefined)
+  await assert.rejects(audio.listen({ manual: true }), /monitored session/)
+  await assert.rejects(audio.play(wav, { signal: AbortSignal.timeout(5000) }), /no playback permission/)
+  await owner.link.request("talk.close", { talkID, draftReply: true })
+  await assert.rejects(owner.link.request("talk.wait", { talkID }), /closed/)
+})
+
+test("an older companion cannot silently fall back to ordinary Talk for Advisor", async () => {
+  const calls = []
+  const link = { async request(op) { calls.push(op); return { manual: true } } }
+  await assert.rejects(remoteAudio(link, talkID, AbortSignal.timeout(2000), { advisor: true, captureOnly: true }), /Update the Mac companion/)
+  assert.deepEqual(calls, ["talk.open", "talk.close"])
 })

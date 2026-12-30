@@ -857,3 +857,24 @@ test("warm push-to-talk drops muted audio across twenty presses on one recorder"
     assert.throws(() => process.kill(pid, 0), { code: "ESRCH" })
   `)
 })
+
+test("Advisor segments continuous speech without dropping the next clip or reopening capture", { skip: !supported }, async t => {
+  const pcm = Buffer.alloc(FRAME * 1050)
+  for (let i = 0; i < pcm.length; i += 2) pcm.writeInt16LE(syllable(i, i < 500 * FRAME ? 4000 : 5500), i)
+  const device = await fixture(t, Buffer.concat([pcm, Buffer.alloc(80 * FRAME)]))
+  await device.run(`
+    const audio = await openAudio({ advisor: true, captureOnly: true, signal: AbortSignal.timeout(5000) })
+    try {
+      const first = await audio.listen()
+      await delay(120)
+      const second = await audio.listen()
+      const third = await audio.listen()
+      const actual = Buffer.concat([first, second, third].map(bytes => bytes.subarray(44)))
+      const expected = await readFile(at("pcm"))
+      assert.equal(first.length, 44 + 500 * 640)
+      assert.equal(second.length, first.length)
+      assert.ok(actual.subarray(0, 1050 * 640).equals(expected.subarray(0, 1050 * 640)))
+    } finally { audio.close() }
+  `)
+  assert.equal((await device.calls()).filter(event => event.op === "record").length, 1)
+})

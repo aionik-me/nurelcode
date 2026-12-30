@@ -644,7 +644,13 @@ if scenario == "companion":
 
         def do_POST(self):
             data = self.rfile.read(int(self.headers["content-length"]))
-            if self.path.endswith("/transcriptions") and draft_audio in data:
+            if self.path.endswith("/chat/completions") and self.headers.get("X-Nurel-Agent", "").endswith("/advisor"):
+                request = json.loads(data)
+                assert "tools" not in request and self.headers.get("X-Nurel-Project")
+                assert "Tell me about the harbor." in request["messages"][-1]["content"][0]["text"]
+                answer = json.dumps(dict(brief="Harbor access is unresolved.", say="We should verify the tide window.", source=""))
+                self.reply(json.dumps(dict(choices=[dict(message=dict(content=answer), finish_reason="stop")])).encode())
+            elif self.path.endswith("/transcriptions") and draft_audio in data:
                 self.reply(json.dumps(dict(text="Harbor draft caption")).encode())
             elif self.path.endswith("/transcriptions") and audio in data:
                 if (mac / "offline").exists():
@@ -5808,6 +5814,30 @@ def check_companion():
     settle()
     os.write(master, b"\x1b")
     step("Leave the side panel after the reply", redrawn(lambda: not any("Q: Tell me about" in line for line in screen()) and any(" Talk " in line and "Ready" in line for line in screen())))
+    prompt_ready()
+    before = len(called("talk.open"))
+    played = len(voice_turns)
+    command("/voice")
+    dialog_ready()
+    os.write(master, b"meeting advisor")
+    settle()
+    os.write(master, b"\r")
+    step("Advisor asks before listening", redrawn(lambda: any("Start Meeting Advisor?" in line for line in screen())))
+    assert len(called("talk.open")) == before
+    (mac / "typed").touch()
+    lines = screen()
+    row = next(i for i, line in enumerate(lines) if "Cancel  Confirm" in line)
+    click_cell("Consent to meeting audio", row, lines[row].index("Confirm") + 2, lines)
+    step("Advisor shows silent guidance", redrawn(lambda: any("verify the tide window" in line for line in screen())), 15)
+    assert not focus_state().get("text") and len(voice_turns) == played
+    save_screen("meeting-advisor")
+    lines = screen()
+    row = next(i for i, line in enumerate(lines) if "Add brief" in line)
+    click_cell("Add the brief for review", row, lines[row].index("Add brief") + 2, lines)
+    step("Brief remains unsent", lambda: "Harbor access is unresolved." in focus_state().get("text", ""))
+    escape()
+    step("Esc clears the panel and closes Advisor", redrawn(lambda: len(called("talk.close")) == before + 1 and not any("Stop Advisor" in line for line in screen())))
+    os.write(master, b"\x01\x0b")
     prompt_ready()
     command("/voice")
     step("Voice offers Push to talk", redrawn(lambda: any("Push to talk" in line for line in screen())))

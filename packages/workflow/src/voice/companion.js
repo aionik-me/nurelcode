@@ -46,10 +46,12 @@ export function companionAudio({ open, pressed, destination }) {
         const current = { session, id: message.talkID, life: new AbortController() }
         active = current
         try {
+          const advisor = message.advisor === true
+          if (advisor && (message.hold || message.keepManual || !message.captureOnly)) throw new Error("Invalid Advisor session.")
           const approvedHold = message.hold === true && shortcuts.get(session) === (message.keepManual === true)
           if (!approvedHold) await pressed("Start Talk from the active SSH terminal.")
           current.life.signal.throwIfAborted()
-          const audio = await open({ signal: current.life.signal, confirm: true, destination, ...(message.keepManual === true && { keepManual: true }), ...(message.hold === true && { hold: true, approvedHold }), captureOnly: message.captureOnly === true })
+          const audio = await open({ signal: current.life.signal, confirm: true, destination, ...(advisor && { advisor }), ...(message.keepManual === true && { keepManual: true }), ...(message.hold === true && { hold: true, approvedHold }), captureOnly: message.captureOnly === true })
           if (active !== current) {
             audio.close()
             throw new Error("Talk was cancelled.")
@@ -59,7 +61,7 @@ export function companionAudio({ open, pressed, destination }) {
           current.interruptHold = message.hold === true && audio.interruptHold === true
           current.timer = setTimeout(() => close(session), 35000)
           current.timer.unref?.()
-          return { renew: true, manual: true, ...(audio.warm && { warm: true }), ...(current.interruptHold && { interruptHold: true }), hold: message.hold === true, bargeIn: audio.bargeIn === true, ...(message.captureOnly && audio.draftPlayer && { draftReply: true }) }
+          return { renew: true, manual: true, ...(audio.advisor && { advisor: true }), ...(audio.warm && { warm: true }), ...(current.interruptHold && { interruptHold: true }), hold: message.hold === true, bargeIn: audio.bargeIn === true, ...(!advisor && message.captureOnly && audio.draftPlayer && { draftReply: true }) }
         } catch (error) {
           if (active === current) close(session)
           throw error
@@ -71,6 +73,7 @@ export function companionAudio({ open, pressed, destination }) {
         const current = owner(message, session)
         if (current.replyOnly) throw new Error("The microphone is closed.")
         const manual = message.manual === true
+        if (audio.advisor && (manual || !message.monitor)) throw new Error("Advisor requires a monitored session.")
         if (audio.warm && !manual) throw new Error("This session requires push-to-talk.")
         if (current.capture && current.capture.manual !== manual) throw new Error("Finish listening before changing modes.")
         if (!message.monitor) {
@@ -97,6 +100,7 @@ export function companionAudio({ open, pressed, destination }) {
                 capture.error = new Error("Manual recording interrupted. Update NurelCode on both machines for draft recovery.")
                 return
               }
+              capture.dropped = bytes?.dropped
               capture.draftOnly = bytes?.draftOnly
               capture.data = (bytes?.bytes ?? bytes)?.toString("base64")
             },
@@ -109,8 +113,8 @@ export function companionAudio({ open, pressed, destination }) {
         if (capture.done || capture.error) {
           current.capture = undefined
           if (capture.error) throw capture.error
-          if (!manual && audio.releaseMic) await audio.pause?.()
-          return { data: capture.data, ...(capture.draftOnly && { draftOnly: capture.draftOnly }) }
+          if (!manual && !audio.advisor && audio.releaseMic) await audio.pause?.()
+          return { data: capture.data, ...(capture.dropped && { dropped: true }), ...(capture.draftOnly && { draftOnly: capture.draftOnly }) }
         }
         capture.update = Promise.withResolvers()
         const preview = capture.preview
@@ -132,6 +136,7 @@ export function companionAudio({ open, pressed, destination }) {
         return {}
       }),
       "talk.play": (message, session) => use(message, session, async (audio, signal) => {
+        if (audio.advisor) throw new Error("Advisor has no playback permission.")
         if (typeof message.data !== "string" || message.data.length > 24 * 1024 * 1024) throw new Error("Invalid voice playback.")
         const bytes = Buffer.from(message.data, "base64")
         const { validWav } = await import("../voice-connect.js")
@@ -157,7 +162,7 @@ export function companionAudio({ open, pressed, destination }) {
       },
       "talk.close": (message, session) => {
         const current = owner(message, session)
-        const player = message.draftReply && current.audio?.draftPlayer
+        const player = message.draftReply && !current.audio?.advisor && current.audio?.draftPlayer
         close(session)
         // One reply on the same approved socket. Release the microphone and
         // its lock now, including a pending listen. No recording can resume.
@@ -172,7 +177,7 @@ export function companionAudio({ open, pressed, destination }) {
   }
 }
 
-export async function remoteAudio(link, talkID, signal, captureOnly = false, hold = false, keepManual = false) {
+export async function remoteAudio(link, talkID, signal, { captureOnly = false, hold = false, keepManual = false, advisor = false } = {}) {
   const request = (op, data) => link.request("talk." + op, { talkID, ...data }, { timeout: 65000 })
   let closed = false
   let draftReply = false
@@ -184,8 +189,12 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false, hol
   }
   signal.throwIfAborted()
   signal.addEventListener("abort", close, { once: true })
-  const opened = await request("open", { captureOnly, ...(keepManual && { keepManual }), ...(hold && { hold }) }).catch((error) => { close(); throw error })
+  const opened = await request("open", { captureOnly, ...(advisor && { advisor }), ...(keepManual && { keepManual }), ...(hold && { hold }) }).catch((error) => { close(); throw error })
   signal.throwIfAborted()
+  if (advisor && !opened?.advisor) {
+    close()
+    throw new Error("Update the Mac companion to use Advisor over SSH.")
+  }
   return {
     close,
     warm: keepManual && opened?.warm === true,
@@ -222,6 +231,7 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false, hol
           signal.throwIfAborted()
           if (!reply.pending) {
             const bytes = reply.data ? Buffer.from(reply.data, "base64") : undefined
+            if (advisor && reply.dropped) return { bytes, dropped: true }
             return reply.draftOnly ? { bytes, draftOnly: reply.draftOnly } : bytes
           }
           if (reply.phase) show?.(reply.phase, manual && reply.canFinish ? finish : undefined)

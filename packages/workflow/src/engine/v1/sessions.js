@@ -92,13 +92,6 @@ export function uiSessions(api, ready = () => true) {
       const ids = messages.slice(last + 1).filter((message) => message.role === "user").map((message) => message.id)
       return { ids, stopped: !busy && ids.length > 0 && messages[last]?.error?.name === "MessageAbortedError" }
     },
-    // What the server says each session of this screen's project is doing now, by id ({ id: "busy" |
-    // "retry" }; a session missing from it is idle), asked afresh rather than from the TUI's store.
-    async serverStates(signal) {
-      const reply = await api.client.session.status({ directory: api.state.path.directory }, signal ? { signal } : undefined)
-      if (!reply?.data || typeof reply.data !== "object" || Array.isArray(reply.data)) throw stateFailure("invalid_response")
-      return Object.fromEntries(Object.entries(reply.data).map(([id, entry]) => [id, stateType(entry) ?? "unknown"]))
-    },
     // Whether the TUI holds the session's record yet (reactive): its chat draws nothing until it does.
     loaded: (sessionID) => typeof sessionID === "string" && Boolean(api.state?.session?.get?.(sessionID)),
     // The session it was started from, for a child session (reactive); undefined for one of its own.
@@ -129,10 +122,12 @@ export function uiSessions(api, ready = () => true) {
 // sessions; no periodic poll runs. Positive native events always override these owned primitive values.
 function liveStates(api, ready) {
   const listeners = new Set()
-  const live = { context: undefined, unwatch: undefined }
+  const live = { context: undefined, unwatch: undefined, reads: new WeakMap(), repairs: new WeakMap() }
   const invalidate = () => {
     live.context?.controller.abort()
     live.context = undefined
+    live.reads = new WeakMap()
+    live.repairs = new WeakMap()
   }
   const current = (context) => listeners.size > 0 && live.context === context && !context.controller.signal.aborted
     && !api.lifecycle?.signal?.aborted && api.state === context.host && api.client === context.client
@@ -144,18 +139,15 @@ function liveStates(api, ready) {
     context.pending.clear()
     context.reading = true
     const outcome = await withTimeout(4000, (signal) => stateRead(context.client, context.directory, signal), context.controller.signal, api.lifecycle?.signal)
-      .then((reply) => {
-        const status = reply?.response?.status
-        if (reply?.error || status >= 400) throw stateFailure("request_failed", reply?.error, status)
-        if (!reply?.data || typeof reply.data !== "object" || Array.isArray(reply.data)
-          || Object.values(reply.data).some((entry) => !stateType(entry))) throw stateFailure("invalid_response")
-        return { states: ids.map(([id, loaded]) => [id, loaded, Object.hasOwn(reply.data, id) ? stateType(reply.data[id]) : "idle"]) }
+      .then((states) => {
+        return { states: ids.map(([id, loaded]) => [id, loaded, states[id] ?? "idle"]) }
       }).catch((error) => ({ error: error instanceof EngineError ? error : stateFailure("request_failed", error, error?.status ?? error?.response?.status ?? error?.cause?.status) }))
     context.reading = false
     if (!current(context)) return
     // Scope is checked again after IO: a session that moved or disappeared cannot inherit idle.
     for (const [id, loaded, value] of outcome.states ?? ids.map(([id, loaded]) => [id, loaded, "unknown"])) {
       const session = context.host.session.get(id)
+      if (!context.cache.has(loaded)) continue
       if (session === loaded && session?.id === id && session.directory === context.directory) context.cache.set(loaded, value)
       else context.cache.delete(loaded)
     }
@@ -168,6 +160,31 @@ function liveStates(api, ready) {
     queueMicrotask(() => { void sample(context) })
   }
   return {
+    // Refresh this turn only. A completed reply can outlive its final idle
+    // event in the native store. Never restart an instance to repair a label.
+    async refreshState(sessionID, signal) {
+      const host = api.state
+      const client = api.client
+      const directory = host.path?.directory
+      const loaded = host.session.get(sessionID)
+      if (!directory || !sessionID || loaded?.id !== sessionID || loaded.directory !== directory || !listeners.size) return "unknown"
+      const native = host.session.status(sessionID)
+      const type = stateType(native)
+      if (native !== undefined && !type) return "unknown"
+      const last = host.session.messages(sessionID).at(-1)?.id
+      const request = {}
+      live.reads.set(loaded, request)
+      const states = await withTimeout(4000, current => stateRead(client, directory, current), signal, api.lifecycle?.signal)
+      if (signal?.aborted || api.lifecycle?.signal?.aborted || live.reads.get(loaded) !== request
+        || host !== api.state || client !== api.client || host.path.directory !== directory || host.session.get(sessionID) !== loaded
+        || loaded.directory !== directory || host.session.status(sessionID) !== native || stateType(native) !== type || host.session.messages(sessionID).at(-1)?.id !== last) return "unknown"
+      const value = states[sessionID] ?? "idle"
+      const before = live.repairs.get(loaded)?.value ?? type ?? live.context?.cache.get(loaded)
+      live.repairs.set(loaded, { native, type, last, value, host, client, directory })
+      live.context?.cache.delete(loaded)
+      if (value !== before) for (const entry of listeners) entry.listener()
+      return value
+    },
     state(sessionID) {
       if (typeof sessionID !== "string" || !sessionID || api.lifecycle?.signal?.aborted) return "unknown"
       const host = api.state
@@ -177,35 +194,53 @@ function liveStates(api, ready) {
       if (typeof host?.session?.status !== "function") return "unknown"
       const native = host.session.status(sessionID)
       const type = stateType(native)
-      if (type) return type
+      const loaded = host.session.get?.(sessionID)
+      const repair = live.repairs.get(loaded)
+      if (repair) {
+        if (repair.native === native && repair.type === type && repair.host === host && repair.client === api.client && repair.directory === host.path.directory
+          && repair.directory === loaded.directory && repair.last === host.session.messages(sessionID).at(-1)?.id) return repair.value
+        live.repairs.delete(loaded)
+      }
+      if (type) {
+        live.context?.cache.delete(loaded)
+        return type
+      }
       if (native !== undefined || !listeners.size || api.lifecycle?.signal?.aborted
         || typeof host.session.get !== "function" || typeof host.path?.directory !== "string" || !host.path.directory) return "unknown"
-      const session = host.session.get(sessionID)
-      if (session?.id !== sessionID || session.directory !== host.path.directory) {
-        live.context?.cache.delete(session)
+      if (loaded?.id !== sessionID || loaded.directory !== host.path.directory) {
+        live.context?.cache.delete(loaded)
         return "unknown"
       }
-      if (!live.context || live.context.host !== host || live.context.client !== api.client || live.context.directory !== host.path.directory) {
-        invalidate()
+      if (!live.context) {
         // The native lookup returns the loaded store object. Weak keys retain no session that the
         // runtime has released, and a large loaded view cannot evict itself into repeated requests.
         live.context = { host, client: api.client, directory: host.path.directory, controller: new AbortController(), cache: new WeakMap(), pending: new Map(), reading: false, scheduled: false }
       }
       const context = live.context
-      if (context.cache.has(session)) return context.cache.get(session)
+      if (context.cache.has(loaded)) return context.cache.get(loaded)
       if (!ready() || typeof context.client?.session?.status !== "function" || context.pending.size >= 64) return "unknown"
-      context.cache.set(session, "unknown")
-      context.pending.set(sessionID, session)
+      context.cache.set(loaded, "unknown")
+      context.pending.set(sessionID, loaded)
       schedule(context)
       return "unknown"
     },
     observe(listener) {
       if (typeof listener !== "function") throw new TypeError("A session state observer must be a function")
       const entry = { listener }
-      if (!listeners.size && typeof api.event?.on === "function") live.unwatch = api.event.on("server.connected", () => {
-        invalidate()
-        for (const observer of listeners) observer.listener()
-      })
+      if (!listeners.size && typeof api.event?.on === "function") {
+        const reconnect = api.event.on("server.connected", () => {
+          invalidate()
+          for (const observer of listeners) observer.listener()
+        })
+        const status = api.event.on("session.status", event => {
+          const session = api.state.session.get?.((event.properties ?? event).sessionID)
+          live.reads.delete(session)
+          const repaired = live.repairs.delete(session)
+          const sampled = live.context?.cache.delete(session)
+          if (repaired || sampled) for (const observer of listeners) observer.listener()
+        })
+        live.unwatch = () => { reconnect?.(); status?.() }
+      }
       listeners.add(entry)
       return () => {
         listeners.delete(entry)
@@ -230,7 +265,12 @@ async function stateRead(client, directory, signal) {
   signal.addEventListener("abort", abort, { once: true })
   try {
     signal.throwIfAborted()
-    return await Promise.race([Promise.resolve().then(() => { signal.throwIfAborted(); return client.session.status({ directory }, { signal }) }), stopped.promise])
+    const reply = await Promise.race([Promise.resolve().then(() => { signal.throwIfAborted(); return client.session.status({ directory }, { signal }) }), stopped.promise])
+    const status = reply?.response?.status
+    if (reply?.error || status >= 400) throw stateFailure("request_failed", reply?.error, status)
+    if (!reply?.data || typeof reply.data !== "object" || Array.isArray(reply.data)
+      || Object.values(reply.data).some(entry => !stateType(entry))) throw stateFailure("invalid_response")
+    return Object.fromEntries(Object.entries(reply.data).map(([id, entry]) => [id, stateType(entry)]))
   } finally { signal.removeEventListener("abort", abort) }
 }
 

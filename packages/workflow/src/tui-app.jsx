@@ -54,7 +54,7 @@ import { ASK_GRACE, askDetail, askPrompt, asksElsewhere } from "./ui/ask-model.j
 import { HOSTED_UI, STOP_HOST, confirmOnce, restartPlan, stopNotice } from "./ui/restart-model.js"
 import { liveProviders, liveRoster, pendingNote } from "./ui/live-roster.js"
 import { LIVE_VARIABLE, liveFiles, readRunning, requestReload } from "./live-config.js"
-import { SETTLE_MS, serverIdle, staleStep, turnSignature } from "./ui/stale-busy.js"
+import { staleStep, turnSignature } from "./ui/stale-busy.js"
 import { Mission } from "./ui/mission.jsx"
 import { Workflow } from "./ui/workflow.jsx"
 import { Sidebar } from "./ui/sidebar.jsx"
@@ -2448,7 +2448,7 @@ export default {
       const current = createMemo(() => props.sessionID === rt.route.sessionID() ? routeStatus() : status(props.sessionID))
       const active = createMemo(() => current().specialists.filter((item) => ["running", "retrying", "waiting", "waiting for you"].includes(item.status)))
       const turn = createMemo(() => props.sessionID === rt.route.sessionID() && current().main.status === "running"
-        && providerConfig()[current().main.reference?.split("/")[0]]?.kind === "ollama"
+        && ["ollama", "nurel"].includes(providerConfig()[current().main.reference?.split("/")[0]]?.kind)
         ? missionView().agents.find((agent) => agent.id === current().main.id) : undefined)
       const phase = createMemo(() => turn()?.statusText ?? activity(current().main))
       // While main's server is not ready, the prompt says so: a message can be typed and sent
@@ -3454,27 +3454,21 @@ export default {
       noteTimer.id = setTimeout(() => { if (!lifecycle.disposed) setScreenNote(undefined) }, duration)
     }
     if (filesMemory.recovered) setTimeout((kept) => { if (!lifecycle.disposed && filesMemory.recovered === kept) notify("Files", `Your unsaved edits to ${kept.path} were kept from the last run: open Files to get them back`, "warning") }, 1000, filesMemory.recovered)
-    // A session this screen shows busy while nothing about it changes is checked with the server: a
-    // turn's end the screen missed would leave the prompt holding the next message (src/ui/stale-busy.js).
+    // Reconcile the displayed turn without restarting the host, including
+    // when other sessions in the same workspace are still running.
     const stale = { watched: {}, checking: false }
     const staleTimer = setInterval(() => {
       if (lifecycle.disposed || stale.checking) return
       const sessionID = rt.route.sessionID()
-      const step = staleStep({ watched: stale.watched, sessionID, shown: sessionID ? rt.sessions.state(sessionID) : "idle", signature: sessionID ? turnSignature(rt.sessions.recent(sessionID, 1)[0]) : "", now: Date.now() })
+      const shown = sessionID ? rt.sessions.state(sessionID) : "idle"
+      const last = ["busy", "retry"].includes(shown) ? rt.sessions.recent(sessionID, 1)[0] : undefined
+      const step = staleStep({ watched: stale.watched, sessionID, shown, signature: turnSignature(last),
+        completed: last?.info.role === "assistant" && last.info.time?.completed && last.info.finish !== "tool-calls", now: Date.now() })
       stale.watched = step.watched
       if (!step.ask) return
       stale.checking = true
-      void rt.sessions.serverStates().then(async (states) => {
-        if (lifecycle.disposed || !serverIdle(states)) return
-        stale.watched = { until: Date.now() + SETTLE_MS }
-        notify("Session", "This screen had missed that the turn ended (the server runs nothing): it reads its state from the server again", "info")
-        await rt.instance.restart()
-      }).catch(() => {}).finally(() => {
-        stale.checking = false
-        // A check that found the session running waits another quiet spell before asking again.
-        if (stale.watched.id) stale.watched = { ...stale.watched, since: Date.now() }
-      })
-    }, 5000)
+      void rt.sessions.refreshState(sessionID).catch(() => {}).finally(() => { stale.checking = false })
+    }, 2000)
     rt.lifecycle.onDispose(() => clearInterval(staleTimer))
     // Main's interrupted turn (src/status.js interruptedTurn): a host restart, a quit or a crash
     // stopped it, and main waits idle. It is told once where the user looks (a toast), and stays in
@@ -3792,7 +3786,7 @@ export default {
         stopVoice()
         show("Connecting")
         const { connectVoice } = await import("./voice-connect.js")
-        const { converse, readVoiceAnswer } = await import("./voice/conversation.js")
+        const { converse, readVoiceAnswer, sendVoiceTurn } = await import("./voice/conversation.js")
         const { voicePreferences } = await import("./voice/preferences.js")
         const [preference, settings] = await Promise.all([voicePreferences(), loadRegistry(filename, workspace)])
         if (resolveModel(settings, settings.main).provider.kind !== "nurel") throw new Error("Choose a Nurel Connect provider for Main before starting Talk.")
@@ -3864,17 +3858,8 @@ export default {
             }
             // Keep a busy Main's turn separate. Esc cancels this unsent
             // message without touching the running request.
-            const timers = await import("node:timers/promises")
-            while (ready()) {
-              const state = (await rt.sessions.serverStates(signal))[owner]
-              if (!state && !["busy", "retry"].includes(rt.sessions.state(owner))) break
-              if (state && !["busy", "retry"].includes(state)) throw new Error("Cannot confirm Main is ready. Nothing sent.")
-              show("Waiting for Main · unsent", undefined, undefined, text)
-              await timers.setTimeout(1000, undefined, { signal })
-            }
-            if (!ready()) throw new Error("Chat changed. Nothing sent.")
-            const lead = leadOf(owner)
-            return rt.sessions.say(owner, { text, spoken: true, agent: "nurel", model: lead.agent === "nurel" ? lead.model : undefined, receipt: true })
+            return sendVoiceTurn({ signal, ready, sessions: rt.sessions, owner, text, leadOf,
+              waiting: () => show("Waiting for Main · unsent", undefined, undefined, text) })
           },
           answer: receipt => talkAnswer(owner, side, receipt),
         })

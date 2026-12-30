@@ -399,3 +399,77 @@ for (const kind of ["main", "chat", "helper"]) test(`restart with unknown ${kind
   assert.match(restartPlan({ card, target, busy: false, status: "idle" }).refusal, /no turn running/)
   assert.match(restartPlan({ card, target: { kind }, status: "unknown" }).refusal, /no (?:chat|turn)/i)
 })
+
+test("a fresh server read releases a spoken turn despite stale busy and a working sibling", async t => {
+  const { sendVoiceTurn, converse } = await import("../src/voice/conversation.js")
+  for (const explicit of [false, true]) {
+    const current = fixture(() => ({ data: { sibling: { type: "busy" }, ...(explicit && { chat: { type: "idle" } }) } }))
+    const sessions = current.rt.sessions
+    current.sync.data.message = { chat: [{ id: "previous", role: "assistant", finish: "stop", time: { completed: 10 } }] }
+    current.sync.data.session_status = { chat: { type: "busy" }, sibling: { type: "busy" } }
+    const watch = observe(t, current)
+    const sent = []
+    current.api.client.session.promptAsync = async request => { sent.push(request); return {} }
+    const signal = AbortSignal.timeout(2000)
+    const ready = () => true
+    assert.equal(sessions.state("chat"), "busy")
+    await converse({ signal, ready, show() {}, acknowledgments: false,
+      audio: { listen: () => sent.length ? undefined : Buffer.alloc(44), play() {}, close() {} },
+      speech: { transcribe: () => "Can you hear me?", reply: text => text },
+      send: text => sendVoiceTurn({ signal, ready, sessions, owner: "chat", text, leadOf: () => ({ agent: "nurel" }),
+        waiting: () => assert.fail("idle was held") }),
+      answer: receipt => { assert.equal(receipt, sent[0].messageID); return "Yes." },
+    })
+    assert.equal(sent.length, 1)
+    assert.equal(sessions.state("chat"), "idle")
+    assert.equal(sessions.state("sibling"), "busy")
+    assert.equal(watch.changes.length, 1)
+    current.events.emit("session.status", { properties: { sessionID: "chat", status: { type: "busy" } } })
+    assert.equal(sessions.state("chat"), "busy")
+  }
+})
+
+test("a newer message, status event, reconnect or owner change invalidates an incoming idle read", async t => {
+  for (const change of ["message", "status", "reconnect", "project", "cancel"]) {
+    const response = Promise.withResolvers()
+    const current = fixture(() => response.promise)
+    current.sync.data.message = { chat: [] }
+    current.sync.data.session_status.chat = { type: "busy" }
+    observe(t, current)
+    const stop = new AbortController()
+    const read = current.rt.sessions.refreshState("chat", stop.signal)
+    await new Promise(resolve => setImmediate(resolve))
+    if (change === "message") current.sync.data.message.chat.push({ id: "new" })
+    if (change === "status") current.events.emit("session.status", { properties: { sessionID: "chat" } })
+    if (change === "reconnect") current.events.emit("server.connected")
+    if (change === "project") current.sync.path.directory = "/another"
+    if (change === "cancel") stop.abort()
+    response.resolve({ data: {} })
+    if (change === "cancel") await assert.rejects(read)
+    else assert.equal(await read, "unknown", change)
+    assert.equal(current.rt.sessions.state("chat"), "busy", change)
+  }
+})
+
+test("auto-send waits through busy and retry, submits once and never sends on cancellation or unreadable status", async t => {
+  const { sendVoiceTurn } = await import("../src/voice/conversation.js")
+  const states = ["busy", "retry", "idle"]
+  const current = fixture(() => ({ data: { chat: { type: states.shift() } } }))
+  current.sync.data.message = { chat: [] }
+  current.sync.data.session_status.chat = { type: "busy" }
+  observe(t, current)
+  const sent = []
+  let notices = 0
+  const options = { ready: () => true, sessions: current.rt.sessions, owner: "chat", text: "Is it ready?",
+    leadOf: () => ({ agent: "nurel" }), waiting: () => { notices++ }, signal: AbortSignal.timeout(8000) }
+  current.api.client.session.promptAsync = async request => { sent.push(request); return {} }
+  const receipt = await sendVoiceTurn(options)
+  assert.equal(receipt, sent[0].messageID)
+  assert.equal(notices, 1)
+  assert.equal(current.calls.length, 3)
+  const cancel = new AbortController()
+  states.push("busy", "unrecognized")
+  await assert.rejects(sendVoiceTurn({ ...options, signal: cancel.signal, waiting: () => cancel.abort() }), { name: "AbortError" })
+  await assert.rejects(sendVoiceTurn(options), /Nothing sent/)
+  assert.equal(sent.length, 1)
+})

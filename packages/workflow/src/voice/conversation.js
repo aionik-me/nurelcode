@@ -12,6 +12,29 @@ class SupersededReply extends Error {}
 // A mention later in the sentence or in a draft stays with the current chat.
 const sidePrefix = /^\s*(?:btw|b[.\s]+t[.\s]+w|by\s+the\s+way)(?=$|[\s.,!?;:…—–-])[\s.,!?;:…—–-]*/iu
 
+// A sparse server snapshot can prove idle even when the terminal missed
+// the completion event. Recheck ownership after every asynchronous read.
+export async function sendVoiceTurn({ signal, ready, sessions, owner, text, leadOf, waiting }) {
+  let shown = false
+  let failures = 0
+  while (ready()) {
+    signal.throwIfAborted()
+    const state = await sessions.refreshState(owner, signal).catch(() => "unknown")
+    signal.throwIfAborted()
+    if (!ready()) break
+    if (state === "idle") {
+      const lead = leadOf(owner)
+      return sessions.say(owner, { text, spoken: true, agent: "nurel", model: lead.agent === "nurel" ? lead.model : undefined, receipt: true })
+    }
+    if (state === "busy" || state === "retry") failures = 0
+    else if (++failures >= 3) throw new Error("Cannot confirm Main is ready. Nothing sent.")
+    if (!shown) waiting()
+    shown = true
+    await delay(1000, undefined, { signal })
+  }
+  throw new Error("Chat changed. Nothing sent.")
+}
+
 export async function converse({ signal, audio, speech, ready, send, answer, show, insert, notice = () => {}, openSide, target = "Main", acknowledgments = true, captions = true }) {
   const check = () => {
     signal.throwIfAborted()

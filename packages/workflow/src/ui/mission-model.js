@@ -41,13 +41,13 @@ function card(item, { providers, owners, tools, looks, slots, parts, series, ava
   const waiting = !capacity && LIVE.includes(item.status) ? gatewayWaitLabel(timings[item.id]) : undefined
   // A coder or reviewer waiting on its task (to start, for its review or the coordinator) runs no turn.
   const operations = item.status === "running" && !item.heldBy ? tools[item.id] ?? [] : []
-  // Ollama keeps idle models resident. Only recent output from this session proves generation.
-  const ollamaTurn = providers[item.reference?.split("/")[0]]?.kind === "ollama" && !item.heldBy && !operations.length
+  // A busy runtime can be waiting for output. Confirm generation from this session’s stream.
+  const streamTurn = ["ollama", "nurel"].includes(providers[item.reference?.split("/")[0]]?.kind) && !item.heldBy && !operations.length
     && !waiting && ["running", "retrying"].includes(item.status)
   const record = timings[item.id]
-  const phase = ollamaTurn && item.status === "running" && record?.reference === item.reference
+  const phase = streamTurn && item.status === "running" && record?.reference === item.reference
     && (!owners || owners.get(item.id) === record.sessionID) && liveSpeed(record) ? record.live.phase : undefined
-  const awaitingOutput = ollamaTurn && !phase
+  const awaitingOutput = streamTurn && !phase
   const activity = item.enabled === false ? "off" : operations.length ? "tool" : waiting || awaitingOutput ? "waiting"
     : phase === "calling" ? "writing" : phase ? phase : item.status === "waiting" && item.task
     ? "waiting" : agentActivity({ status: item.status, role: reviewer ? "reviewer" : item.role, slot, part: reviewer && item.task ? undefined : parts[item.id] })

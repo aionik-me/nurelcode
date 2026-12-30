@@ -376,10 +376,10 @@ test("capacity waits name the source and show elapsed time and remaining starts 
   assert.equal(reviewer.notice, reviewer.statusText)
 })
 
-test("Ollama needs fresh output in this session and yields to running tools", () => {
+for (const kind of ["ollama", "nurel"]) test(`${kind} needs fresh output in this session and yields to running tools`, () => {
   const reference = "custom/local"
   const main = { ...status.main, reference, slot: undefined }
-  const view = { status: { main, specialists: [] }, providers: { custom: { kind: "ollama" } },
+  const view = { status: { main, specialists: [] }, providers: { custom: { kind } },
     owners: new Map([[main.id, "current"]]), parts: { nurel: { type: "reasoning" } } }
   const card = (phase, age = 0, sessionID = "current", tools = {}) => missionAgents({ ...view, tools,
     timings: { nurel: { sessionID, reference, live: { phase, at: Date.now() - age, outputTokens: 10, outputMs: 1000 } } } })[0]

@@ -9,6 +9,7 @@ export function liveVoice(window, host, speechGate) {
     const playing = conversation?.playing
     if (!playing) return
     conversation.playing = undefined
+    window.clearTimeout(playing.timer)
     if (playing.monitoring) {
       conversation.processor.onaudioprocess = null
       conversation.stream.getAudioTracks().forEach(track => { track.enabled = false })
@@ -51,6 +52,7 @@ export function liveVoice(window, host, speechGate) {
     const gate = speechGate(rate, 0.1, Boolean(playing))
     current.stream.getAudioTracks().forEach((track) => { track.enabled = true })
     host.message(playing ? "Speaking · Talk to interrupt" : host.autoSend() ? "Listening · Auto-send on" : "Listening · Draft only")
+    const detected = () => host.message(host.autoSend() ? "Speech detected · Pause to send." : "Speech detected · Pause to add to draft.")
     current.processor.onaudioprocess = (event) => {
       if (current !== conversation || !host.ready()) return
       const input = event.inputBuffer.getChannelData(0)
@@ -70,20 +72,31 @@ export function liveVoice(window, host, speechGate) {
         if (!gate.started) return
         if (playing) {
           if (current.playing !== playing) return
-          playing.monitoring = false
-          interrupt()
+          // The microphone may still hear the speaker with browser AEC.
+          // Preserve the decoded reply until fresh speech confirms a cut-in.
+          playing.pause()
           gate.playbackStopped()
-          playing.cutIn()
+          playing.timer = window.setTimeout(() => {
+            if (current !== conversation || current.playing !== playing) return
+            playing.resume()
+            listen(0, playing)
+          }, 550)
         }
         speech.push(...before)
         frames = speech.reduce((count, block) => count + block.length, 0)
-        host.message(host.autoSend() ? "Speech detected · Pause to send." : "Speech detected · Pause to add to draft.")
+        if (!playing) detected()
         return
+      }
+      if (playing && !playing.source && current.playing === playing && gate.confirmed) {
+        playing.monitoring = false
+        interrupt()
+        playing.cutIn()
+        detected()
       }
       speech.push(Float32Array.from(input))
       frames += n
       if (!ended && frames < maximum) return
-      if (!gate.confirmed) return listen()
+      if (!gate.confirmed) return
       if (!ended) return host.pause("Live conversation paused. Try a shorter spoken turn.")
       current.processor.onaudioprocess = null
       current.stream.getAudioTracks().forEach((track) => { track.enabled = false })
@@ -126,18 +139,31 @@ export function liveVoice(window, host, speechGate) {
       if (current.context.state !== "running") await current.context.resume()
       const buffer = await current.context.decodeAudioData(await audio.arrayBuffer())
       if (conversation !== current || current.playing !== playing) return
-      const source = current.context.createBufferSource()
-      source.buffer = buffer
-      source.connect(current.context.destination)
-      source.onended = () => {
-        if (conversation !== current || current.playing !== playing) return
+      let offset = 0
+      let started
+      playing.pause = () => {
+        offset += Math.max(0, current.context.currentTime - started)
+        playing.source.onended = null
+        playing.source.stop()
+        playing.source.disconnect()
         playing.source = undefined
-        interrupt()
-        source.disconnect()
-        done()
       }
-      source.start()
-      playing.source = source
+      playing.resume = () => {
+        const source = current.context.createBufferSource()
+        source.buffer = buffer
+        source.connect(current.context.destination)
+        source.onended = () => {
+          if (conversation !== current || current.playing !== playing || playing.source !== source) return
+          playing.source = undefined
+          interrupt()
+          source.disconnect()
+          done()
+        }
+        started = current.context.currentTime
+        source.start(0, offset)
+        playing.source = source
+      }
+      playing.resume()
       if (cutIn && current.stream.getAudioTracks()[0]?.getSettings?.().echoCancellation === true) {
         playing.monitoring = true
         playing.cutIn = cutIn

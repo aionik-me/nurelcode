@@ -72,7 +72,7 @@ export async function openAudio({ confirm = false, signal, destination, captureO
   // acoustic echo cancellation, so the headset option is off by default.
   function play(operation, { signal, interruptible } = {}, reference) {
     return perform(async current => {
-      if (!interruptible || !preference.bargeIn || !state.capture) return operation(current)
+      if (!interruptible || !reference || !preference.bargeIn || !state.capture) return operation(current)
       const cut = new AbortController()
       const monitor = state.capture.monitor(() => cut.abort(), reference)
       try {
@@ -469,7 +469,7 @@ function detector(interrupting = false, reference) {
           // rejected speaker audio as the next utterance's first syllable.
           if (reference) {
             history.push(frame)
-            if (history.length > 20) history.shift()
+            if (history.length > 40) history.shift()
           }
           if (gate.started && reference?.matches(history)) {
             gate = speechGate(RATE, 0.1, interrupting)
@@ -504,10 +504,32 @@ function detector(interrupting = false, reference) {
   }
 }
 
+// Smooth short gaps at stream startup without buffering the entire answer.
+// Flush short replies at EOF and pass later chunks through with backpressure.
+async function* bufferStart(chunks, rate) {
+  const first = []
+  const minimum = rate * 2 * 0.12
+  let size = 0
+  for await (const chunk of chunks) {
+    if (size >= minimum) {
+      yield chunk
+      continue
+    }
+    first.push(chunk)
+    size += chunk.length
+    if (size >= minimum) {
+      yield Buffer.concat(first)
+      first.length = 0
+    }
+  }
+  if (first.length) yield Buffer.concat(first)
+}
+
 async function playStream(player, chunks, rate, signal, monitor) {
   signal.throwIfAborted()
+  // SDL taking foreground focus on macOS can trigger Talk’s privacy stop.
   const child = spawn(player, ["-nodisp", "-autoexit", "-loglevel", "error", "-f", "s16le", "-ar", String(rate),
-    "-probesize", "32", "-analyzeduration", "1", "-af", "highpass=f=85,highpass=f=85", "pipe:0"], { env: audioEnvironment(), stdio: ["pipe", "ignore", "ignore"] })
+    "-probesize", "32", "-analyzeduration", "1", "-af", "highpass=f=85,highpass=f=85", "pipe:0"], { env: { ...audioEnvironment(), SDL_MAC_BACKGROUND_APP: "1" }, stdio: ["pipe", "ignore", "ignore"] })
   const stop = () => child.kill("SIGKILL")
   monitor?.attach(child)
   const timeout = setTimeout(stop, 125000)
@@ -515,7 +537,7 @@ async function playStream(player, chunks, rate, signal, monitor) {
   child.on("error", () => {})
   signal.addEventListener("abort", stop, { once: true })
   try {
-    await pipeline(chunks, child.stdin, { signal })
+    await pipeline(bufferStart(chunks, rate), child.stdin, { signal })
     const code = await closed
     signal.throwIfAborted()
     if (code !== 0) throw new Error("Could not stream voice audio. Check the sound output device.")

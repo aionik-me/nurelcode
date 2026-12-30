@@ -20,9 +20,16 @@ export function TalkTranscript(props) {
   // it hasn't already replaced ours when the prompt changed modes.
   createEffect(() => {
     if (occupied() || editor.isDestroyed) return
-    const previous = editor.placeholder
-    const preview = " " + rows().at(-1)
-    editor.placeholder = preview
+    // Keep the hint mounted across caption updates. Restoring and rewriting
+    // it on every partial transcript makes the prompt flash.
+    let previous = editor.placeholder
+    let preview
+    createEffect(() => {
+      if (editor.isDestroyed) return
+      if (editor.placeholder !== preview) previous = editor.placeholder
+      preview = " " + rows().at(-1)
+      if (editor.placeholder !== preview) editor.placeholder = preview
+    })
     onCleanup(() => {
       if (!editor.isDestroyed && editor.placeholder === preview) editor.placeholder = previous
     })

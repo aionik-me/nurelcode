@@ -649,3 +649,28 @@ test("a submitted draft streams its answer through the player after capture is c
   assert.equal(calls.filter(call => call.op === "stream").length, 1)
   assert.ok(!calls.some(call => call.op === "record"))
 })
+
+test("echo matching distinguishes room reflections from a different phrase with the same volume pattern", async () => {
+  const { playbackReference } = await import("../src/voice/echo.js")
+  const voice = shift => {
+    const pcm = Buffer.alloc(40 * FRAME)
+    for (let i = 0; i < pcm.length; i += 2) {
+      const segment = Math.floor(i / (4 * FRAME))
+      const pitch = 135 + (segment * 31 + shift) % 140
+      const phase = Math.PI * pitch * i / 16000
+      pcm.writeInt16LE((5000 + 2500 * Math.sin(i / 720)) * (Math.sin(phase) + 0.6 * Math.sin(phase * 3)), i)
+    }
+    return pcm
+  }
+  const source = voice(0)
+  const reference = playbackReference(16000)
+  reference.add(source)
+  const frames = pcm => Array.from({ length: 40 }, (_, i) => pcm.subarray(i * FRAME, (i + 1) * FRAME))
+  const echo = Buffer.alloc(source.length)
+  for (let i = 0; i < echo.length; i += 2) {
+    const delayed = ms => i < ms * 32 ? 0 : source.readInt16LE(i - ms * 32)
+    echo.writeInt16LE((delayed(0) + 0.62 * delayed(41) + 0.44 * delayed(76) + 0.24 * delayed(124)) / 4, i)
+  }
+  assert.ok(reference.matches(frames(echo)))
+  assert.equal(reference.matches(frames(voice(64))), false)
+})

@@ -1540,7 +1540,9 @@ Talk in a suitable space. Anything requiring an approval stays in the terminal.
   recording your voice. Speak for about half a second, then keep talking
   as the reply pauses. If speech stops with the player, Talk discards the
   interruption and resumes the reply. Press **Esc** to skip immediately.
-  Talk checks for echoes, but loudspeakers can still trigger unwanted turns.
+  Talk compares the mic with the playing reply on the recording device.
+  If Talk hears its own voice through your speakers, turn off **Speak to
+  interrupt**. You can still use **Esc** and speak when **Listening** returns.
   Choosing **Between turns → Release mic** switches off voice interruption.
 - Live Talk filters likely playback echoes, noise labels and unexpected
   changes of writing system before sending. If a real reply is skipped, repeat
@@ -1549,7 +1551,8 @@ Talk in a suitable space. Anything requiring an approval stays in the terminal.
 - Paired phones use the same summary selection. In live conversation,
   **Talk to interrupt** appears when the browser reports active echo
   cancellation. Speak for about half a second and continue after the reply
-  stops. Tap **Skip** to take the next turn immediately.
+  pauses. If the sound fades, playback resumes at the same point without
+  uploading the sound. Tap **Skip** to take the next turn immediately.
   Keep the chat focused to hear a long-running answer.
   Only a completed answer matching your turn is eligible for a short spoken
   summary. Code, tools and background agents stay in the written chat.

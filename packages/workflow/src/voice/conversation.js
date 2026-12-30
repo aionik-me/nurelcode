@@ -131,7 +131,7 @@ export async function readVoiceAnswer({ receipt, answer, target, speech, audio, 
           playing = true
           show("Thinking", interrupt)
         })
-          .catch(() => {}).finally(() => { if (!signal.aborted) waiting() })
+          .catch(() => {}).finally(() => { if (!signal.aborted && reply === undefined) waiting() })
       }
       await delay(Date.now() - start < 10000 ? 180 : 600, undefined, { signal })
     }
@@ -149,18 +149,27 @@ export async function readVoiceAnswer({ receipt, answer, target, speech, audio, 
   const sound = AbortSignal.any([signal, skip.signal])
   const interrupt = () => skip.abort()
   show("Preparing reply", interrupt)
+  let started = false
   const speaking = (phase = "Speaking") => {
     sound.throwIfAborted()
     check()
     if (answer(receipt) !== reply) throw new SupersededReply("The conversation changed. Check the latest response.")
+    started = true
     turns?.speaking(line)
-    show(audio.bargeIn ? phase + " · Talk to interrupt" : phase, interrupt)
+    show(audio.bargeIn && phase === "Speaking" ? phase + " · Talk to interrupt" : phase, interrupt)
   }
   try {
     await speak(line, speech, audio, sound, speaking, true)
   } catch (error) {
     signal.throwIfAborted()
     if (!skip.signal.aborted) {
+      // Once playback starts, replaying via a fallback can repeat half a
+      // sentence. Keep hands-free mode available for the next turn instead.
+      if (started) {
+        check()
+        notice("Playback interrupted. The answer is in chat.")
+        return
+      }
       if (!error.transient || error.voiceStage !== "speech") throw error
       // Connect failed before playback. Keep the reply on this device.
       if (audio.speakLocal) {

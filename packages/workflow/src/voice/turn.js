@@ -23,7 +23,8 @@ export function voiceTurns() {
         || /^\s*(?:[\[（(][^\]）)\n]{1,80}[\]）)][.!?]?\s*)+$/u.test(text)
         || tokens.length >= 5 && new Set(tokens).size === 1) return false
       // Echoes often contain only the final few words of the spoken reply.
-      if (playback === " " + line + " " || tokens.length >= 3 && playback.includes(" " + line + " ")) return false
+      if (playback === " " + line + " " || tokens.length >= 3 && playback.includes(" " + line + " ")
+        || tokens.length === 2 && playback.endsWith(" " + line + " ")) return false
       const letters = line.replace(/[^\p{L}]/gu, "")
       if (letters && previous && !previous.test(letters)) return false
       if (!preview && !previous && letters.length >= 2) previous = scripts.find(script => script.test(letters))

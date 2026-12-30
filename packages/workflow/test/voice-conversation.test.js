@@ -215,7 +215,7 @@ test("a transient voice outage never resends a turn, uses local speech once and 
 })
 
 test("automatic Talk never dispatches an unexpected script, noise labels or echoed speech", async () => {
-  for (const bad of ["நிச்சயம் செய்து விடு", "[BLANK_AUDIO]", "x", "Yes yes yes yes yes", "The guide is below."]) {
+  for (const bad of ["நிச்சயம் செய்து விடு", "[BLANK_AUDIO]", "x", "Yes yes yes yes yes", "The guide is below.", "Is below."]) {
     const transcript = ["What needs fixing?", bad, "Stop."]
     const sent = []
     const captions = []
@@ -315,4 +315,25 @@ test("draft dictation inserts only completed words and cannot send, play, or for
     show: phase => assert.doesNotMatch(phase, /Sending|Speaking|auto-send/i),
   })
   assert.deepEqual(drafts, [{ side: false, text: "Yes." }, { side: true, text: "check that." }])
+})
+
+test("a dropped PCM stream keeps Talk listening without replay or repeat submission", async () => {
+  const prompts = ["Check the build", "Check the tests"]
+  const sent = []
+  const notices = []
+  let plays = 0
+  await converse({
+    signal: AbortSignal.timeout(3000), ready: () => true, show() {}, notice: text => notices.push(text),
+    audio: {
+      listen: () => prompts.length ? Buffer.alloc(44) : undefined,
+      async playStream() { if (++plays === 1) throw new Error("stream lost") },
+      speakLocal: () => assert.fail("partial answer replayed"), close() {},
+    },
+    speech: { transcribe: () => prompts.shift(), reply: (text, signal, format, play) => play([], 24000) },
+    send(text) { sent.push(text); return sent.length }, answer: () => "It passed.",
+  })
+  assert.deepEqual(sent, ["Check the build", "Check the tests"])
+  assert.equal(plays, 2)
+  assert.equal(notices.length, 1)
+  assert.match(notices[0], /interrupted/)
 })

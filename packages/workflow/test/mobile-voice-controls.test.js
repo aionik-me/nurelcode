@@ -100,12 +100,13 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
       }
       navigator.mediaDevices.getUserMedia = async () => microphone()
       window.AudioContext = class {
+        currentTime = 0
         sampleRate = 8000
         state = 'running'
-        async resume() {}
+        async resume() { window.clock = this }
         async close() {}
         async decodeAudioData() { return {} }
-        createBufferSource() { return { connect() {}, disconnect() {}, stop() {}, start() { window.playing = this } } }
+        createBufferSource() { return { connect() {}, disconnect() {}, stop() {}, start(_, offset) { this.offset = offset; window.playing = this } } }
         createMediaStreamSource() { return { connect() {} } }
         createScriptProcessor() { return window.processor = { bufferSize: 800, connect() {}, disconnect() {} } }
       }
@@ -163,8 +164,12 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
     // speech after cutting playback must not cause an upload.
     await run("window.stopped = false; playing.stop = () => window.stopped = true; speak([0.12, 0.06, 0.12, 0.05])")
     assert.equal(await run("window.stopped"), false)
-    await run("speak([0.12, 0.06, 0.12, 0.05, 0.1])")
+    await run("window.original = playing; clock.currentTime += 1.25; speak([0.12, 0.06, 0.12, 0.05, 0.1])")
     assert.equal(await run("window.stopped"), true)
+    await wait("window.playing !== window.original && playing.offset === 1.25")
+    assert.equal(await run("playing.buffer === original.buffer && by('voice-note').textContent.includes('Speaking')"), true)
+    assert.equal(host.played.length, 3)
+    await run("playing.onended()")
     await wait("by('voice-note').textContent.includes('Listening')")
     assert.equal(host.clips.length, 4)
     assert.equal(host.sent.length, 3)

@@ -65,8 +65,11 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
     get quiet() { return quiet },
     // Stopping audio is reversible. Sending a turn needs fresh speech
     // after the player exits, beyond the speaker/mic echo tail.
-    playbackStopped() { afterPlayback = 0 },
-    get confirmed() { return afterPlayback === undefined || continued >= rate * 0.08 },
+    playbackStopped() {
+      afterPlayback = 0
+      continued = 0
+    },
+    get confirmed() { return afterPlayback === undefined || continued >= rate * 0.12 },
     push(level, samples, frame, mean = 0) {
       // Browser buffers can span several syllables. Use the same short
       // analysis windows as the terminal, retaining the original audio.
@@ -184,7 +187,9 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
       }
       if (afterPlayback !== undefined) afterPlayback += samples
       if (level > threshold && (!frame || periodic(frame, mean))) {
-        if (afterPlayback > rate * 0.12) continued += samples
+        // A fading loudspeaker can remain periodic after a pause. Require
+        // new voiced frames above the echo tail before dropping the reply.
+        if (afterPlayback > rate * 0.14 && level > Math.min(0.025, peak * 0.18)) continued += samples
         phrase += samples
         loud += samples
         if (loud >= 0.04 * rate) {

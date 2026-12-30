@@ -552,6 +552,17 @@ export function tuiRuntime(api, options) {
       // fn(true) when the terminal reports it has the user's focus, fn(false) when it lost it (only
       // where the terminal, and tmux, report focus). Returns the function that stops it.
       onTerminalFocus(fn) {
+        // The renderer coalesces consecutive blur reports. If focus-in was
+        // lost and typing resumed, the next blur still has to stop capture.
+        // Observe complete reports only, letting the runtime handle all input.
+        if (api.renderer.prependInputHandler && api.renderer.removeInputHandler) {
+          const report = sequence => {
+            if (sequence === "\x1b[I" || sequence === "\x1b[O") fn(sequence === "\x1b[I")
+            return false
+          }
+          api.renderer.prependInputHandler(report)
+          return () => api.renderer.removeInputHandler(report)
+        }
         const focus = () => fn(true)
         const blur = () => fn(false)
         api.renderer.on("focus", focus)

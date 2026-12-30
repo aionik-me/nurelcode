@@ -1492,13 +1492,15 @@ Choose **Push to talk** in `/voice` to set how Talk starts and finishes turns.
   The shortcut returns in each chat, including over `nurelcode ssh` with the
   Mac companion. Hold right Option in the focused prompt to start. Speak
   when **Recording** appears and release to finish. No click is needed.
-  Switching away cancels recording. Use **Talk button** if the key is remapped.
+  Opening settings or switching away cancels recording. Return to the chat
+  and wait for **Hold right ⌥**. If the terminal misses the focus change
+  and still shows **⌥ paused**, press an arrow key in chat to restore it.
+  Use **Talk button** if the key is remapped.
 
 **Auto-send** controls whether finishing a recording sends it or adds it to
 your draft. With live captions enabled, Connect transcribes short previews
 while you speak. Only the final transcript can be sent. Manual recordings
-allow pauses and close the mic
-before final transcription. Esc discards an unfinished turn. The terminal discards
+allow pauses and close the mic before final transcription. Esc discards an unfinished turn. The terminal discards
 recordings that reach 30 seconds. On a [paired phone](../../docs/mobile/voice.md),
 hold **Hold to talk** and release to finish, or drag away to cancel.
 

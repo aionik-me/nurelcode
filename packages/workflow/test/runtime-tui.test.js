@@ -1448,3 +1448,19 @@ test("voice waits for the final turn, skips output-limit stops and keeps long co
   message.finish = "stop"
   assert.equal(sessions.voiceAnswer("chat", "turn"), text)
 })
+
+test("terminal focus follows repeated complete reports and never takes the input", () => {
+  const { api } = runtime1194()
+  const reports = []
+  const handlers = new Set()
+  api.renderer.prependInputHandler = handler => handlers.add(handler)
+  api.renderer.removeInputHandler = handler => handlers.delete(handler)
+  const off = tuiRuntime(api).input.onTerminalFocus(value => reports.push(value))
+  const [report] = handlers
+  for (const sequence of ["\x1b[O", "a", "\x1b[200~\x1b[I\x1b[201~", "\x1b[O", "\x1b[I"]) {
+    assert.equal(report(sequence), false)
+  }
+  assert.deepEqual(reports, [false, false, true])
+  off()
+  assert.equal(handlers.size, 0)
+})

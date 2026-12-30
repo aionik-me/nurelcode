@@ -2440,7 +2440,7 @@ export default {
     function TalkButton() {
       return <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.manual && talk().finish ? talk().finish() : openTalk())}>
         <text bg={talk() ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
-          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : optionMode() ? shortcutHint() || " ⌥ Talk " : " 🎙 Talk "}</b>
+          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : optionMode() ? shortcutHint() || (terminalVisible() ? " ⌥ Talk " : " ⌥ paused ") : " 🎙 Talk "}</b>
         </text>
       </box>
     }
@@ -3107,13 +3107,22 @@ export default {
       focus.editor = current
       focus.changed?.()
     }
-    // The runtime's leader key blurs the chat prompt before its command runs, so a panel opened with
-    // Ctrl+X finds nothing focused to give focus back to. This listener runs before the runtime's,
-    // notes the editor that has the keys outside dialogs and overlays, and never takes a key.
+    // Ctrl+X blurs the prompt before its command runs. Remember the prompt
+    // for paste and focus restoration separately from who has the keys now.
+    // A shortcut can blur and restore the very same editor.
+    const [focusedEditor, setFocusedEditor] = createSignal()
+    const [terminalVisible, setTerminalVisible] = createSignal(true)
     const noteEditor = () => {
-      rememberEditor(rt.input.focused())
+      const editor = rt.input.focused()
+      rememberEditor(editor)
+      setFocusedEditor(editor)
     }
-    rt.lifecycle.onDispose(rt.input.prepend({ key: noteEditor }))
+    rt.lifecycle.onDispose(rt.input.prepend({ key() {
+      // Some terminals lose focus-in while a settings window closes. A
+      // delivered key proves this terminal is receiving input again.
+      setTerminalVisible(true)
+      noteEditor()
+    } }))
     // A view marks its own editors in its ref; observe focus after that synchronous mount finishes.
     rt.lifecycle.onDispose(rt.input.onFocus(() => queueMicrotask(() => { if (!lifecycle.disposed) noteEditor() })))
     noteEditor()
@@ -3658,7 +3667,6 @@ export default {
     const [mac, setMac] = createSignal()
     const terminalFocus = { focused: false }
     const shortcutApproval = {}
-    const [terminalVisible, setTerminalVisible] = createSignal(true)
     const link = companionLink({
       onChange: (info) => { if (!lifecycle.disposed) setMac(info) },
       hello: () => ({ pid: process.pid, host: hostname(), user: userInfo().username, project: services.root(), focused: terminalFocus.focused }),
@@ -4110,13 +4118,18 @@ export default {
       const session = rt.route.sessionID()
       if (voice.current && voice.current.owner !== session) stopVoice()
     })
-    // The prompt owns the shortcut. Waiting does not open a microphone,
-    // create a session, contact inference or steal Esc from the editor.
+    // Changes to a session's activity or panel contents must not restart
+    // the native listener. Only track transitions into and out of chat.
+    const canHold = createMemo(() => {
+      if (!optionMode() || !terminalVisible() || talk() || screen() || panelHeld() || asking() || rt.dialog.depth()) return false
+      const editor = promptEditor()
+      const owner = rt.route.sessionID()
+      return rt.input.isEditor(editor) && focusedEditor() === editor && !(owner && rt.sessions.parent(owner))
+    })
     createEffect(() => {
+      if (!canHold()) return
       const owner = rt.route.sessionID()
       const remote = mac()
-      if (!optionMode() || !terminalVisible() || talk() || termDock().focused || btw()?.focused || screen() || panelHeld() || asking()
-        || rt.dialog.depth() || !promptEditor() || owner && rt.sessions.parent(owner)) return
       if (remote ? !macOffers("talk.finish") : sshService || process.platform !== "darwin") return
       const stop = new AbortController()
       const signal = stop.signal
@@ -4142,12 +4155,18 @@ export default {
             if (!signal.aborted) setShortcutHint(phase.startsWith("Release") ? " Release ⌥ " : draft ? " Hold right ⌥ · draft " : " Hold right ⌥ · send ")
           })
           signal.throwIfAborted()
-          if (rt.input.focused() !== promptEditor() || rt.route.sessionID() !== owner || lifecycle.disposed || talk()
-            || rt.dialog.depth() || screen() || panelHeld() || asking()) return
+          // A native key event can race the renderer's queued focus event.
+          // Reconcile now so returning to the same prompt starts a new wait.
+          if (lifecycle.disposed) return
+          setFocusedEditor(rt.input.focused())
+          if (!canHold() || signal.aborted || rt.route.sessionID() !== owner) return
           transferred = true
           await beginTalk(owner, false, { stop, audio: input, draft })
         } finally {
-          if (!transferred) audio.close()
+          if (!transferred) {
+            audio.close()
+            if (!signal.aborted) setShortcutHint("")
+          }
         }
       }
       void start().catch(error => {
@@ -4929,6 +4948,7 @@ export default {
     // press already. A press on a panel gives the keys to that panel.
     const panelHeld = createMemo(() => termDock().focused || filesPanel().focused || btw()?.focused === true)
     const pressChat = () => {
+      setTerminalVisible(true)
       if (rt.dialog.depth() > 0) return
       if (termDock().focused) leaveTerminal()
       if (filesPanel().focused) stepFiles("leave")
@@ -4947,7 +4967,7 @@ export default {
         setDockReserve(anchor() && rt.layout.reserve(anchor(), room) ? room : none)
       })
       createEffect(() => {
-        if (anchor() && panelHeld()) onCleanup(rt.layout.onPress(anchor(), pressChat))
+        if (anchor() && (panelHeld() || optionMode() && !terminalVisible())) onCleanup(rt.layout.onPress(anchor(), pressChat))
       })
       // Text selected on the chat or the home screen is copied through the same anchor, found again
       // as the layout changes.

@@ -1484,14 +1484,16 @@ attachments, commands, and specialist chats keep their usual text behavior.
 Clearing the draft, leaving the chat or losing terminal focus clears the
 request for speech. Over SSH, update both ends for draft playback.
 
-Choose **Push to talk** in `/voice`, then start **Talk** in the chat.
+Choose **Push to talk** in `/voice` to set how Talk starts and finishes turns.
 
-- **Hands-free** uses pauses to finish phrases.
-- **Talk button** records one turn. Click **Add draft** or **Send** to finish.
-- **Hold right Option** arms Talk on a Mac, including through the Mac
-  companion with `nurelcode ssh`. Hold right Option, wait for **Recording**,
+- **Hands-free** starts when you click **Talk** and uses pauses to finish phrases.
+- **Talk button** records one turn. Click **Talk** to start, then **Add draft** or **Send** to finish.
+- Selecting **Hold right Option** immediately arms Talk on a Mac, including
+  through the Mac companion with `nurelcode ssh`. On a new session or after
+  stopping, click **Arm ⌥ Talk** first. When the prompt says **Hold right
+  Option to talk**, hold right Option, wait for **Recording**,
   speak and release. Wait for the next **Hold right Option** prompt before
-  starting another turn. The helper checks the right Option flag only while
+  starting another turn. The helper checks the right Option key only while
   armed. Switching away cancels recording. Use **Talk button** if the key
   is unavailable or remapped.
 

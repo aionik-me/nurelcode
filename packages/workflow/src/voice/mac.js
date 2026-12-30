@@ -56,18 +56,22 @@ const optionScript = `
 ObjC.import("AppKit")
 ObjC.import("CoreGraphics")
 const front = () => $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier
-const down = () => Boolean(Number($.CGEventSourceFlagsState(0)) & 0x40)
+ObjC.bindFunction("getppid", ["int", []])
+const parent = $.getppid()
+// Some keyboards expose the virtual key without the device-specific flag.
+const down = () => Boolean(Number($.CGEventSourceFlagsState(0)) & 0x40) || Boolean($.CGEventSourceKeyState(0, 61))
 const report = text => $.NSFileHandle.fileHandleWithStandardOutput.writeData($(text + "\\n").dataUsingEncoding($.NSUTF8StringEncoding))
 const app = front()
 let released = !down()
 let recording = false
-report("ready")
-while (front() === app) {
+report(released ? "ready" : "held")
+while ($.getppid() === parent && front() === app) {
   if (!down()) {
     if (recording) {
       report("up")
       break
     }
+    if (!released) report("ready")
     released = true
   } else if (released && !recording) {
     report("down")
@@ -81,7 +85,7 @@ export async function holdOption(signal, show, record) {
   const { createInterface } = await import("node:readline")
   signal.throwIfAborted()
   const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", "-e", optionScript],
-    { stdio: ["ignore", "pipe", "ignore"], signal, timeout: 150000, killSignal: "SIGKILL" })
+    { stdio: ["ignore", "pipe", "ignore"], signal, killSignal: "SIGKILL" })
   child.on("error", () => {})
   const events = createInterface({ input: child.stdout })
   try {
@@ -99,6 +103,7 @@ export async function optionTurn(events, signal, show, record) {
   try {
     for await (const event of events) {
       signal.throwIfAborted()
+      if (event === "held") show?.("Release right Option, then hold again")
       if (event === "ready") show?.("Hold right Option to talk")
       if (event === "down" && !recording) {
         show?.("Opening microphone")
@@ -118,7 +123,7 @@ export async function optionTurn(events, signal, show, record) {
     signal.throwIfAborted()
     controller.abort()
     if (recording) await recording
-    throw new Error("Right Option stopped or timed out. Nothing sent. Try the button in /voice.")
+    throw new Error("Right Option stopped. Nothing sent. Click Arm ⌥ Talk to retry.")
   } finally {
     controller.abort()
   }

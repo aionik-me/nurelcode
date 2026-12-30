@@ -3448,9 +3448,11 @@ the editable prompt. Esc stops listening and keeps the draft. Press Enter
 to send and hear one short summary with the mic off. Esc skips playback.
 In /voice, turn off Spoken draft replies for silent drafts. Regular typing
 stays silent. Attachments and specialist chats use the regular prompt.
-Choose Push to talk in /voice, then start Talk. Talk button records until
-you click Send or Add draft. On a Mac, Hold right Option also works through
-nurelcode ssh. Hold the key, wait for Recording, speak and release. Esc
+Choose Push to talk in /voice. Talk button records from a click on Talk until
+you click Send or Add draft. Choosing Hold right Option arms Talk immediately
+on a Mac, including over nurelcode ssh. After stopping or starting a new
+session, click Arm ⌥ Talk. Wait for Hold right Option to talk, then hold
+the key, wait for Recording, speak and release. Esc
 discards the recording. Finish within 30 seconds. Manual turns skip previews.
 Auto-send sends the result to Main. Turn it off for editable drafts.
 Choose Hands-free to return to automatic pause detection.

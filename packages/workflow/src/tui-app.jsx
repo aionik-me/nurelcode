@@ -2440,7 +2440,7 @@ export default {
     function TalkButton() {
       return <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.manual && talk().finish ? talk().finish() : openTalk())}>
         <text bg={talk() ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
-          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : " 🎙 Talk "}</b>
+          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : optionMode() ? " Arm ⌥ Talk " : " 🎙 Talk "}</b>
         </text>
       </box>
     }
@@ -3682,6 +3682,14 @@ export default {
     // One opt-in conversation belongs to one visible Main chat or its /btw panel. The microphone
     // lives on the keyboard side of SSH. Input between turns is discarded.
     const [talk, setTalk] = createSignal()
+    const [optionMode, setOptionMode] = createSignal(false)
+    // Multiple terminals share preferences. Only the one where the user
+    // arms Talk should own the Option listener and microphone.
+    if (process.platform === "darwin" || sshService) {
+      void import("./voice/preferences.js").then(module => module.voicePreferences()).then(preference => {
+        if (!lifecycle.disposed) setOptionMode(preference.pushToTalk === "option")
+      }).catch(() => {})
+    }
     const endTalk = () => {
       const current = talk()
       if (!current) return
@@ -3794,6 +3802,7 @@ export default {
         draftMode = !preference.autoSend
         manual = Boolean(preference.pushToTalk)
         const hold = preference.pushToTalk === "option"
+        setOptionMode(hold)
         const speech = connectVoice(settings, { preference })
         const capabilities = await speech.capabilities(signal)
         signal.throwIfAborted()
@@ -3958,13 +3967,22 @@ export default {
         ], onSelect: async (item) => {
           try {
             if (item.value === "pushToTalk") {
+              const owner = rt.route.sessionID()
               return selectOnce({ title: "How to talk", current: preference.pushToTalk ?? "live", options: [
                 { title: "Hands-free", value: "live", description: "Pause to finish a phrase" },
                 { title: "Talk button", value: "button", description: "Click to record, click again to finish" },
-                ...(device || macOffers("talk.finish") ? [{ title: "Hold right Option", value: "option", description: "Mac · start Talk, then hold to record and release to finish" }] : []),
+                ...(device || macOffers("talk.finish") ? [{ title: "Hold right Option", value: "option", description: "Arm now · hold to record · release to " + (preference.autoSend ? "send" : "add to draft") }] : []),
               ], onSelect: async mode => {
                 await saveVoicePreferences({ ...preference, pushToTalk: mode.value === "live" ? undefined : mode.value }).then(() => {
+                  if (lifecycle.disposed || owner !== rt.route.sessionID() || !rt.dialog.depth()) return
+                  setOptionMode(mode.value === "option")
                   rt.dialog.close()
+                  if (mode.value === "option") {
+                    queueMicrotask(() => {
+                      if (!rt.dialog.depth() && !screen() && !asking() && !panelHeld()) void beginTalk(owner)
+                    })
+                    return
+                  }
                   notify("Voice", mode.title + " · click Talk to begin · " + (preference.autoSend ? "Auto-send on" : "Editable drafts"), "success")
                 }, error => notify("Voice", error.message, "error"))
               } })

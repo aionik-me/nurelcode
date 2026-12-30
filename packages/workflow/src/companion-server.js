@@ -438,14 +438,19 @@ async function readOwnFile(file, home) {
 export function fakeProvider(folder) {
   const log = (entry) => appendFile(path.join(folder, "calls.jsonl"), `${JSON.stringify(entry)}\n`)
   return {
-    ...existsSync(path.join(folder, "talk.wav")) && { openAudio: async () => {
+    ...existsSync(path.join(folder, "talk.wav")) && { openAudio: async ({ hold }) => {
       await log({ op: "talk.open" })
       let turns = 0
       return {
         captions: true,
         draftPlayer: { play: (bytes) => log({ op: "talk.reply", size: bytes.length }) },
-        async listen({ preview, manual, show }) {
+        async listen({ preview, manual, show, signal }) {
           await log({ op: "talk.listen" })
+          if (hold) {
+            show("Hold right Option to talk")
+            await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }))
+            return
+          }
           if (manual) await new Promise(resolve => show("Listening", resolve))
           if (!turns && preview && existsSync(path.join(folder, "draft.wav"))) {
             preview(await readFile(path.join(folder, "draft.wav")))

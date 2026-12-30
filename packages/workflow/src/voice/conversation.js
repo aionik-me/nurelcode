@@ -65,6 +65,7 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
           }).catch(() => {}).finally(() => { pendingPreview = false })
       } : undefined
       const bytes = await Promise.resolve(audio.listen({ signal, ...(manual && { manual }), preview, show: (phase, sendNow) => {
+        if (hold && phase === "Hold right Option to talk") return show(phase + (insert ? " · draft" : " · auto-send"))
         if (manual && sendNow) return show(insert ? "Recording · draft" : "Recording · auto-send", undefined, sendNow)
         finish = sendNow
         if (caption) return

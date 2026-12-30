@@ -758,7 +758,7 @@ test("right Option only returns audio on release and discards a focus loss", asy
   const bytes = Buffer.from("voice")
   for (const release of [true, false]) {
     const phases = []
-    const events = release ? ["ready", "down", "down", "up"] : ["ready", "down"]
+    const events = release ? ["held", "ready", "down", "down", "up"] : ["held", "ready", "down"]
     const recording = optionTurn(events, new AbortController().signal, phase => phases.push(phase),
       (signal, show) => new Promise((resolve, reject) => {
         show("Listening", () => resolve(bytes))
@@ -766,6 +766,6 @@ test("right Option only returns audio on release and discards a focus loss", asy
       }))
     if (release) assert.equal(await recording, bytes)
     else await assert.rejects(recording, { name: "AbortError" })
-    assert.deepEqual(phases, ["Hold right Option to talk", "Opening microphone", "Recording · release right Option"])
+    assert.deepEqual(phases, ["Release right Option, then hold again", "Hold right Option to talk", "Opening microphone", "Recording · release right Option"])
   }
 })

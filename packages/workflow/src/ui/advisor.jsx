@@ -60,7 +60,7 @@ export function AdvisorPanel(props) {
         <Action label={props.shape().full ? "Restore" : "Zoom"} run={props.zoom} />
         <Action label="Collapse" run={props.collapse} />
       </box>
-      <text fg={view()?.missed || view()?.warning ? theme().warning : theme().textMuted} wrapMode="none">{status()}</text>
+      <text fg={view()?.missed || view()?.warning ? theme().warning : theme().textMuted} wrapMode="none" flexShrink={0}>{status()}</text>
       <box flexDirection="row" flexShrink={0} marginTop={props.shape().height > 17 ? 1 : 0}>
         <For each={["Now", "Brief", "Topics", "Transcript", "History"]}>{name =>
           <Action label={name === "Now" && props.unread() ? "Now •" : name === "Transcript" && compact() ? "Log" : name} run={() => { setSelected(undefined); setHeld(undefined); props.select(name) }} selected={tab() === name} />
@@ -115,7 +115,7 @@ export function AdvisorPanel(props) {
               <For each={topics()} fallback={<text fg={theme().textMuted}>Waiting for the first topic.</text>}>{topic =>
                 <box flexShrink={0} paddingBottom={1}>
                   <Action label={topic.title} run={() => setSelected(topic.id)} color={theme().primary} />
-                  <text fg={theme().textMuted}>{clock(topic.at)} · {topic.scope} · {topic.revisions.length + 1} notes</text>
+                  <text fg={theme().textMuted}>{clock(topic.at)} · {topic.scope} · {topic.revisions.length + 1} {topic.revisions.length ? "notes" : "note"}</text>
                   <Show when={page === "Brief"}><text fg={theme().text}>{topic.brief}</text>
                     <Show when={topic.web}><text fg={theme().success}>{topic.web?.answer || topic.web?.quote}</text></Show>
                   </Show>

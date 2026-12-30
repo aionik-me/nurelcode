@@ -1511,20 +1511,25 @@ varies. Check the linked source and date before relying on a claim.
 No web query is sent automatically. Advisor cannot send chat messages,
 run shell commands or assign work.
 
-- **Auto** starts each meeting. It uses local topic cues and goal or task
-  matches to choose a context. It can misclassify a remark.
+- **Auto** starts each meeting. It uses local topic cues, earlier remarks
+  and goal or task matches to choose a context. It can misclassify a remark.
 - **Conversation** leaves project details out of new requests. It uses
   conversation notes separately from the project brief.
 - **Project** can include the goal, recent tasks, Main’s last completed
-  reply and up to six matching lines from tracked code, data or docs.
+  reply and up to six excerpts from tracked code, data or documentation.
   This includes edits saved on disk before commit. Untracked files are
   excluded. Check any cited file and line before relying on a suggestion.
-  Switching modes can recheck the latest remark.
+  Naming a file such as `player.gd` narrows the search. For simple CSV or
+  TSV files with one label and one count per row, a subtotal covers only
+  the rows retrieved. Missing rows, an abbreviated search or a model
+  error can change the answer. Switching modes can recheck the latest remark.
 
 Nurel Connect receives meeting speech and the selected context. Gateway
 retention settings apply. The selected mic stays on when you switch apps.
 Participants on headphones may be inaudible. Advisor does not identify
-speakers. Overlapping speech or audio gaps can affect the notes.
+speakers. Overlapping speech can drop a word such as “not” and change the
+meaning. Check names, numbers and approvals against the original speaker.
+Restate a correction clearly so Advisor can update that topic.
 
 - **Collapse** keeps listening. Type `/advisor` again to reopen the same meeting.
 - **Pause** releases the mic and keeps your notes. **Resume** restarts capture.

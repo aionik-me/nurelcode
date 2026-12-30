@@ -46,7 +46,7 @@ export function recordAdvice(state, result, speech) {
   }
   state.scope = scope
   state.brief = current?.brief ?? notes?.previousBrief ?? ""
-  state.notes[scope] = { previousBrief: state.brief, previousSuggestion: result.say || notes?.previousSuggestion || "" }
+  state.notes[scope] = { lastRemark: speech.at(-1), previousBrief: state.brief, previousSuggestion: result.say || notes?.previousSuggestion || "" }
   state.latestNote = result.say ? undefined : current
   if (!result.say) return
   const item = { scope, search: result.search, title: current?.title, topic: current?.id, say: result.say, source: result.source, excerpt: result.excerpt,

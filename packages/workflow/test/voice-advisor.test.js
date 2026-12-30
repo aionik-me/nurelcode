@@ -25,8 +25,8 @@ test("Advisor scopes a tool-free request to Main and discards invented citations
     assert.equal(input.project.goal, "Check launch readiness")
     return Response.json({ choices: [{ message: { content: JSON.stringify({ say: "", brief: "No change.", source: "README.md:99" }) }, finish_reason: "stop" }] })
   })
-  const query = () => advise({ speech: [question] }, AbortSignal.timeout(2000))
-  assert.deepEqual(await query(), { say: "", brief: "No change.", source: "" })
+  const query = () => advise({ speech: [question] }, AbortSignal.timeout(2000), { mode: "project" })
+  assert.deepEqual(await query(), { scope: "project", say: "", brief: "No change.", source: "", excerpt: undefined })
   env.NUREL_PROJECT_SCOPE = randomUUID()
   await assert.rejects(query(), /project changed/)
   assert.equal(calls, 1)
@@ -121,4 +121,53 @@ test("Advisor retries a failed analysis once and ignores its suggestion read bac
   assert.equal(heard.has(suggestion.say), false)
   stop.abort()
   await assert.rejects(done)
+})
+
+test("Auto routes by topic and Conversation never retrieves project facts", async () => {
+  const provider = { kind: "nurel", baseURL: "https://connect.example/v1", apiKeyEnv: "TEST_KEY", models: { lead: { id: "@main" } } }
+  const env = { TEST_KEY: "fixture", NUREL_PROJECT_SCOPE: randomUUID() }
+  const sent = []
+  let reads = 0
+  const advise = meetingAdvisor({ main: "local/lead", providers: { local: provider } }, undefined, () => {
+    reads++
+    return { goal: "Finish the moonlight illustration" }
+  }, env, async (url, request) => {
+    sent.push(JSON.parse(JSON.parse(request.body).messages[1].content[0].text))
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ say: "", brief: "No change." }) } }] })
+  })
+  const project = { previousBrief: "Private progress", previousSuggestion: "Internal suggestion" }
+  const ask = (text, mode) => advise({ speech: [text], ...project }, AbortSignal.timeout(1500), { mode, scope: "project", notes: {} })
+  await ask("Did Ferrari withdraw from the race?", "auto")
+  await ask("Did we finish the moonlight?", "auto")
+  await ask("Does our project have a deadline?", "conversation")
+  await ask("Who has the list?", "project")
+  await ask("Does the offline host need GitHub access?", "auto")
+  assert.equal(reads, 4)
+  assert.deepEqual(sent.map(input => input.scope), ["conversation", "project", "conversation", "project", "project"])
+  for (const index of [0, 2]) {
+    assert.ok(!Object.hasOwn(sent[index], "project") && !Object.hasOwn(sent[index], "docs"))
+    assert.equal(sent[index].previousBrief, "")
+    assert.equal(sent[index].previousSuggestion, "")
+  }
+})
+
+test("Advisor reads changed tracked code and data, excluding untracked and sensitive matches", async t => {
+  const { execFileSync } = await import("node:child_process")
+  const { mkdtemp, writeFile } = await import("node:fs/promises")
+  const { tmpdir } = await import("node:os")
+  const { join } = await import("node:path")
+  const { removeLast } = await import("./fixtures/remove-last.js")
+  const { advisorReferences } = await import("../src/voice/advisor-context.js")
+  const cwd = await mkdtemp(join(tmpdir(), "advisor-docs-"))
+  removeLast(t, cwd)
+  execFileSync("git", ["init", "-q"], { cwd })
+  await writeFile(join(cwd, "widget.js"), "const widgetLimit = 10\n")
+  await writeFile(join(cwd, "stats.json"), '{"widgetCount":4}')
+  await writeFile(join(cwd, "secrets.json"), '{"widget":true}')
+  execFileSync("git", ["add", "."], { cwd })
+  await writeFile(join(cwd, "widget.js"), "const widgetLimit = 20\nconst password = 'widget'\n")
+  await writeFile(join(cwd, "scratch.md"), "widget\n")
+  const docs = await advisorReferences(cwd, "check widget limit", AbortSignal.timeout(3000))
+  assert.deepEqual(await advisorReferences(cwd, "Can we promise widget delivery Friday with the installer unsigned?", AbortSignal.timeout(3000)), {})
+  assert.deepEqual(docs, { "widget.js:1": "const widgetLimit = 20", "stats.json:1": '{"widgetCount":4}' })
 })

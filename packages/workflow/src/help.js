@@ -27,6 +27,7 @@ Try nurelcode agent update -h. In the app, type /nurel-help.
 Guides
   nurelcode help gallery           Follow captures in the terminal and browser
   nurelcode help phone             Pair a browser for Chat, Mission and Gallery
+  nurelcode help advisor           Follow a meeting with /advisor
   nurelcode help voice             Talk to Main with /talk or edit a draft with /voice
   nurelcode help research          Investigate a goal with a read-only Swarm
   nurelcode help relentless        Continue a goal within a budget or overnight
@@ -3233,6 +3234,7 @@ NurelCode on HOST (inside tmux too, after every reconnect) uses this Mac:
                   through this connection (the next free port when PORT is taken here);
                   o again closes it, as do the service stopping and ssh ending
   /talk           starts a voice conversation after approval on your Mac
+  /advisor        open silent meeting guidance with the Mac companion
   /voice          choose a voice, adjust acknowledgments or dictate a draft
   nurelcode send  from another tab here hands files to that NurelCode
 The sidebar there says "Mac connected" while it is, and the chat prompt "ctrl+v pastes
@@ -3441,14 +3443,33 @@ paired phone, open Gallery and choose Show all captures when filtered.
 A code edit appears after the next capture. A pending checkpoint still needs
 verification. For testing and video workflows, use nurelcode help testing
 or nurelcode help video.`,
+  advisor: `Meeting Advisor · /advisor
+
+Get everyone’s consent, then enter /advisor and confirm. You can also
+choose Meeting Advisor in /voice. The mic stays on in other apps and
+when collapsed. Nurel Connect receives meeting speech and its retention
+settings apply. Main needs a project-scoped Connect route. Over SSH,
+update the Mac companion and the host before connecting.
+
+Now shows a suggested reply and the latest remark. Brief summarizes open
+questions and decisions. Scroll Transcript for recent speech or History
+for previous suggestions. Add brief appends to your draft for review.
+Advisor cannot run tools, assign tasks or send chat messages.
+
+Auto uses local topic cues to choose between two contexts.
+  Conversation   Meeting speech and conversation notes only.
+  Project        May include the goal, tasks, Main’s last reply and
+                 excerpts of tracked code, data and docs saved on disk.
+Check citations before relying on a suggestion. Topic detection can miss.
+
+Drag the edge to resize. Zoom fills the screen. Collapse keeps listening.
+Enter /advisor again to reopen. Pause releases the mic and keeps notes.
+Stop or Esc from chat ends capture and clears the meeting panel.`,
+
   voice: `Voice · talk to Main in the terminal
 
-For meetings, choose Meeting Advisor in /voice. Get everyone's consent,
-then confirm. It listens through the selected mic even while you use
-another app. Nurel Connect receives speech and project context. Read the
-suggestions on screen. Add brief puts meeting notes in your draft for
-review. Esc or Stop Advisor closes the mic and clears the panel. Over
-SSH update the Mac companion and the project host before connecting.
+For silent meeting guidance, type /advisor or choose Meeting Advisor in
+/voice. Get everyone’s consent before starting. See nurelcode help advisor.
 
 Click the mic or type /talk. By default a pause adds your words to
 the editable prompt. Esc stops listening and keeps the draft. Press Enter

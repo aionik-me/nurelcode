@@ -43,36 +43,3 @@ export function TalkTranscript(props) {
     </Portal>
   </Show>
 }
-
-// Keep suggestions outside the actual prompt. Only Add brief writes a draft.
-export function AdvisorCard(props) {
-  const editor = props.editor
-  if (editor.isDestroyed || !editor.parent) return
-  const parent = editor.parent
-  const [width, setWidth] = createSignal(editor.width)
-  const resize = () => setWidth(editor.width)
-  editor.on("resize", resize)
-  onCleanup(() => editor.off("resize", resize))
-  const rows = (text, count) => {
-    const lines = wrapCells(text ?? "", width() - 4)
-    return lines.length <= count ? lines.join("\n") : lines.slice(0, count).join("\n") + "…"
-  }
-  const colors = props.rt.colors
-  return <Portal mount={parent} ref={box => parent.insertBefore(box, editor)}>
-    <box flexDirection="column" paddingLeft={1} border={["left"]} borderColor={colors.primary}>
-      <text fg={colors.primary} wrapMode="none"><b>● ADVISOR</b> · {props.advice()?.warning || (props.advice()?.missed ? "Audio gaps · verify notes" : "Listening · suggestions only")}</text>
-      <Show when={props.advice()?.heard}>
-        <text fg={colors.textMuted} wrapMode="none">{rows("Heard  " + props.advice()?.heard, 1)}</text>
-      </Show>
-      <Show when={props.advice()?.brief}>
-        <text fg={colors.textMuted} wrapMode="none">{rows("Brief  " + props.advice()?.brief, 2)}</text>
-      </Show>
-      <Show when={props.advice()?.say}>
-        <text fg={colors.text} wrapMode="none"><b>{rows(props.advice()?.say, 4)}</b></text>
-        <Show when={props.advice()?.source}>
-          <text fg={colors.primary} wrapMode="none">{props.advice()?.source}</text>
-        </Show>
-      </Show>
-    </box>
-  </Portal>
-}

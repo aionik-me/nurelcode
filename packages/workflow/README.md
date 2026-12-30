@@ -1484,28 +1484,40 @@ attachments, commands, and specialist chats keep their usual text behavior.
 Clearing the draft, leaving the chat or losing terminal focus clears the
 request for speech. Over SSH, update both ends for draft playback.
 
-**Meeting Advisor** in `/voice` gives you silent suggestions during a discussion.
-Get everyone's consent, then confirm. Advisor keeps the selected microphone
-open even when you switch to another app. It can only hear audio reaching
-that mic. Remote participants on headphones may be inaudible. Over SSH,
-use an updated Mac companion and host.
+#### Meeting Advisor
 
-The panel shows the last remark, a running brief and a suggested line you
-can read aloud. For example, if someone promises delivery while a required
-task is blocked, Advisor can suggest asking who can unblock it. Check the
-brief and any cited docs before relying on it. Advisor does not identify
-speakers. Overlapping speech and audio gaps can affect the notes.
+Get everyone's consent, then type `/advisor` and confirm. You can also use
+**Meeting Advisor** in `/voice`. Main needs a project-scoped Nurel Connect
+route. Over SSH, update both the Mac companion and the project host.
 
-- Main’s configured Nurel Connect model receives a separate request with
-  meeting speech, the current project goal and recent tasks, Main’s last
-  completed reply and matching lines from committed Markdown documentation.
-  Connect retention settings apply. Advisor keeps a bounded in-memory
-  buffer in the terminal and does not save a local meeting transcript.
-- Advisor cannot run tools, assign work or auto-send. **Add brief** appends
-  the current summary to your editable draft. Review it and press Enter
-  to share it in chat. The draft survives stopping Advisor.
-- **Esc** or **Stop Advisor** releases the mic and clears the panel.
-  Switching chats or opening another NurelCode view also stops it.
+The panel sits beside chat or below it in a narrow terminal. Drag its edge
+to resize it or use **Zoom**. **Now** shows the latest remark and a suggested
+reply when there is something useful to say. **Brief** tracks decisions and
+open questions. Scroll **Transcript** for the last 80 remarks or **History**
+for the last 40 suggestions. **Add brief** appends notes to your draft.
+Review them before sending. Advisor cannot send chat messages, run tools
+or assign work.
+
+- **Auto** starts each meeting. It uses local topic cues and goal or task
+  matches to choose a context. It can misclassify a remark.
+- **Conversation** leaves project details out of new requests. It uses
+  conversation notes separately from the project brief.
+- **Project** can include the goal, recent tasks, Main’s last completed
+  reply and up to six matching lines from tracked code, data or docs.
+  This includes edits saved on disk before commit. Untracked files are
+  excluded. Check any cited file and line before relying on a suggestion.
+  Switching modes can recheck the latest remark.
+
+Nurel Connect receives meeting speech and the selected context. Gateway
+retention settings apply. The selected mic stays on when you switch apps.
+Participants on headphones may be inaudible. Advisor does not identify
+speakers. Overlapping speech or audio gaps can affect the notes.
+
+- **Collapse** keeps listening. Type `/advisor` again to reopen the same meeting.
+- **Pause** releases the mic and keeps your notes. **Resume** restarts capture.
+- **Stop** or **Esc** from chat releases the mic and clears the in-memory
+  panel. Switching sessions also ends the meeting. Notes you added to your
+  draft remain there.
 
 Choose **Push to talk** in `/voice` to set how Talk starts and finishes turns.
 

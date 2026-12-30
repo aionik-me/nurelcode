@@ -201,7 +201,7 @@ const ELSEWHERE = {
 const GUIDES = {
   council: "council", tmux: "tmux", phone: "phone", mobile: "phone",
   gallery: "gallery", screens: "gallery", screenshots: "gallery", visual: "gallery",
-  talk: "voice", voice: "voice", speech: "voice", dictation: "voice",
+  advisor: "advisor", talk: "voice", voice: "voice", speech: "voice", dictation: "voice",
   relentless: "relentless", research: "relentless",
   video: "video", videos: "video", media: "video", generate: "video", render: "video", studio: "video", lora: "video", loras: "video", workflow_video: "video",
 }

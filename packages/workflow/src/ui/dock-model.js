@@ -187,3 +187,16 @@ export function dockStep(dock, action, fits = true) {
 export function pressFocus(focused, focus) {
   return () => { if (!focused()) focus() }
 }
+
+// Advisor owns the outer edge. Files and Terminal still split or tab within
+// the remaining rectangle, without changing their saved sides or sizes.
+export function meetingLayout(screen, advisor, docks, options) {
+  const outer = dockLayout([{ id: "advisor", ...advisor, sizes: { right: 0.4, bottom: 0.45, ...advisor.sizes },
+    min: { columns: 41, rows: 13 } }], screen)
+  const room = outer.reserve
+  const inner = { width: screen.width - room.right, height: screen.height - room.bottom }
+  const layout = dockLayout(docks, inner, options)
+  return { ...layout, advisor: outer.docks.advisor, inner, reserve: {
+    ...layout.reserve, right: layout.reserve.right + room.right, bottom: layout.reserve.bottom + room.bottom,
+  } }
+}

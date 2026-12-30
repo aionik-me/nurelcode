@@ -8,7 +8,8 @@ import { existsSync, unwatchFile, watchFile } from "node:fs"
 import { randomBytes } from "node:crypto"
 import path from "node:path"
 import manifest from "../package.json"
-import { AdvisorCard, TalkTranscript } from "./ui/talk.jsx"
+import { AdvisorPanel } from "./ui/advisor.jsx"
+import { TalkTranscript } from "./ui/talk.jsx"
 import { workflowRoster, workflowStatus, specialistSessions, sessionCalls, agentStatusLabel, interruptedTurn, interruptionStep } from "./status.js"
 import { sessionUsage, mergeUsageMessages, loadUsageMessages, contextUsageLabel, turnUsageLabel } from "./usage.js"
 import { MACHINE_DEFAULTS, updateMachine } from "./machine-config.js"
@@ -103,7 +104,7 @@ import { subscribeGallery } from "./gallery-watch.js"
 import { listShots, recordShot, saveFrames, shotCounts } from "./screenshots.js"
 import { readLibrary, updateImage } from "./image-library.js"
 import { DockDivider, DockDragLayer, DockEdge, DockTabs, createDock, dockDrag } from "./ui/dock.jsx"
-import { PANEL_MIN, SIZES, SPLITS, dockLayout, dragSize, dragSplit, panelShowsNote, pressFocus, stepSize } from "./ui/dock-model.js"
+import { PANEL_MIN, SIZES, SPLITS, meetingLayout, dragSize, dragSplit, panelShowsNote, pressFocus, stepSize } from "./ui/dock-model.js"
 import { WatchScreen } from "./ui/watch.jsx"
 import { CHAT, DOCKED, backScreen, showScreen } from "./ui/screens-model.js"
 import { WATCH_MESSAGES, watchTarget, watchMessages, watchLines, watchState, watchReply, watchReadDue } from "./ui/watch-model.js"
@@ -452,8 +453,11 @@ export default {
       const specs = { files: { id: "files", ...filesPanel(), open: filesPanel().open && (dock() === "files" || !btw()), min: PANEL_MIN.files }, terminal: { id: "terminal", ...termDock(), min: PANEL_MIN.terminal } }
       return dockOrder().map((id) => specs[id])
     }
+    const advisorDock = createDock({ rt, name: "advisor" })
+    const [advisorTab, setAdvisorTab] = createSignal("Now")
+    const [seenAdvice, setSeenAdvice] = createSignal(0)
     const dockScreen = rt.terminal.size
-    const dockShapes = (screen = dockScreen(), specs = dockSpecs()) => dockLayout(specs, screen, { front: frontDock(), split: dockSplit() })
+    const dockShapes = (screen = dockScreen(), specs = dockSpecs()) => meetingLayout(screen, advisorDock.state(), specs, { front: frontDock(), split: dockSplit() })
     // Esc from a zoomed panel docks it again where it has room beside the chat, else gives the chat the keys.
     const backDock = (id) => docks[id].step("back", !dockShapes(dockScreen(), dockSpecs().map((spec) => spec.id === id ? { ...spec, full: false } : spec)).docks[id].full)
     // A strip's size, stepped or dragged, is every panel's in it, the one a tab hides too; a zoomed
@@ -2440,7 +2444,7 @@ export default {
     function TalkButton() {
       const label = () => {
         const current = talk()
-        if (current?.advisor) return " ■ Stop Advisor "
+        if (current?.advisor) return advisorDock.state().open ? " ■ Stop Advisor " : unreadAdvice() ? " ● Advisor · new " : " Advisor "
         if (current?.manual && current.finish) return current.draft ? " ■ Add draft " : " ■ Send "
         if (current?.manual && current.skip && !current.side) return " 🎙 Interrupt "
         if (current?.resume) return " 🎙 Talk "
@@ -2448,7 +2452,7 @@ export default {
         if (sideTalkTarget()) return " 🎙 Talk /btw "
         return optionMode() ? shortcutHint() || (terminalVisible() ? " ⌥ Talk " : " ⌥ paused ") : " 🎙 Talk "
       }
-      return <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.manual && talk().finish ? talk().finish() : openTalk())}>
+      return <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.advisor && !advisorDock.state().open ? reopenAdvisor() : talk()?.manual && talk().finish ? talk().finish() : openTalk())}>
         <text bg={talk() && !talk().resume ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
           <b>{label()}</b>
         </text>
@@ -2486,15 +2490,6 @@ export default {
       const line = () => talk()?.advisor ? talk().phase + " · Esc stops" : talk() ? `${talk().side && !talk().phase.includes("/btw") ? "/btw · " : ""}${talk().phase} · Esc ${talk().skip ? "skips audio" : "ends Talk only"}` : promptStatusLine({ queued: queued(), status: detail(), paste: pasteHints().prompt, sidebar: sidebarHint(), width: chatWidth() - 10 })
       return <box flexDirection="row" gap={1}>
         <TalkButton />
-        <Show when={talk()?.advice?.brief}>
-          <box flexShrink={0} onMouseUp={rt.input.click(() => {
-            const brief = talk()?.advice?.brief
-            if (brief && !appendDictation("Meeting notes for context only. Verify before acting. " + brief))
-              notify("Advisor", "Return to the chat prompt to add the brief.", "warning")
-          })}>
-            <text fg={rt.colors.secondary}>Add brief</text>
-          </box>
-        </Show>
         <Show when={talk()?.resume}>
           <box flexShrink={0} onMouseUp={rt.input.click(endTalk)}>
             <text fg={rt.colors.textMuted}>End Talk</text>
@@ -3725,9 +3720,25 @@ export default {
         if (!lifecycle.disposed) setOptionMode(preference.pushToTalk === "option")
       }).catch(() => {})
     }
+    const unreadAdvice = () => (talk()?.advice?.serial ?? 0) > seenAdvice()
+    createEffect(() => {
+      if (advisorDock.state().open && advisorTab() === "Now") setSeenAdvice(talk()?.advice?.serial ?? 0)
+    })
+    const reopenAdvisor = () => {
+      setAdvisorTab("Now")
+      advisorDock.step("open")
+    }
+    const addBrief = () => {
+      const brief = talk()?.advice?.brief
+      if (!brief) return
+      if (!appendDictation("Meeting notes for context only. Verify before acting. " + brief))
+        return notify("Advisor", "Return to the chat prompt to add the brief.", "warning")
+      if (dockShapes().advisor.full) advisorDock.step("hide")
+    }
     const endTalk = () => {
       const current = talk()
       if (!current) return
+      if (current.advisor) advisorDock.step("hide")
       setTalk(undefined)
       current.stop.abort()
     }
@@ -3741,7 +3752,7 @@ export default {
       const current = talk()
       if (!current) return
       if (current.owner && current.owner !== rt.route.sessionID() || current.mac && current.mac !== mac()
-        || screen() || (current.side ? !btw()?.focused : panelHeld()) || asking() || rt.dialog.depth() > 0) endTalk()
+        || screen() || !current.advisor && (current.side ? !btw()?.focused : panelHeld()) || asking() || rt.dialog.depth() > 0) endTalk()
     })
     rt.lifecycle.onDispose(rt.input.prepend({ key(event) {
       if (!talk() || event.defaultPrevented || rt.dialog.depth() || screen() || panelHeld() || asking()) return
@@ -3888,14 +3899,35 @@ export default {
             tasks: teamView().tasks.slice(-8).map(item => ({ title: item.title?.slice(0, 160), state: item.state })),
             lastReply: rt.sessions.lastReply(owner).slice(0, 1200),
           }))
-          const audio = remote
-            ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, { captureOnly: true, advisor: true })
-            : await (await import("./voice/audio.js")).openAudio({ signal, advisor: true, captureOnly: true })
-          return await runAdvisor({ audio, speech, advise, signal, show: advice => {
-            if (signal.aborted || owner !== rt.route.sessionID()) return
-            const phase = [advice.phase, advice.transcribing && "transcribing", advice.thinking && "checking", advice.missed && "audio gaps"].filter(Boolean).join(" · ")
-            setTalk({ stop, owner, advisor, advice, phase, mac: remote })
-          } })
+          const session = {}
+          reopenAdvisor()
+          while (!signal.aborted) {
+            const pause = new AbortController()
+            const capture = AbortSignal.any([signal, pause.signal])
+            const display = (phase, advice, paused, toggle) => {
+              if (!signal.aborted && owner === rt.route.sessionID())
+                setTalk({ stop, owner, advisor, advice, phase, mac: remote, session, paused, toggle })
+            }
+            display(remote ? "Approve on your Mac" : "Opening microphone", session.view, false, () => pause.abort())
+            try {
+              const audio = remote
+                ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), capture, { captureOnly: true, advisor: true })
+                : await (await import("./voice/audio.js")).openAudio({ signal: capture, advisor: true, captureOnly: true })
+              await runAdvisor({ audio, speech, advise, signal: capture, session, show: advice => {
+                const phase = [advice.phase, advice.transcribing && "transcribing", advice.thinking && "checking", advice.missed && "audio gaps"].filter(Boolean).join(" · ")
+                display(phase, advice, false, () => pause.abort())
+              } })
+            } catch (error) {
+              if (!capture.aborted) throw error
+            }
+            if (!pause.signal.aborted || signal.aborted) break
+            const resume = Promise.withResolvers()
+            display("Paused · mic off", session.view, true, resume.resolve)
+            signal.addEventListener("abort", resume.resolve, { once: true })
+            await resume.promise
+            signal.removeEventListener("abort", resume.resolve)
+          }
+          return
         }
         const keepManual = manual && !side && !preference.releaseMic
         const audio = shortcut?.audio ?? (remote
@@ -3965,6 +3997,17 @@ export default {
         shortcut?.audio.close()
         if (talk()?.stop === stop) endTalk()
       }
+    }
+    const openAdvisor = () => {
+      if (talk()?.advisor) return reopenAdvisor()
+      const owner = rt.route.sessionID()
+      if (talk()) endTalk()
+      openDialog(() => <rt.dialog.Confirm title="Start Meeting Advisor?"
+        message="Get everyone’s consent first. The mic stays on when collapsed or using other apps. Nurel Connect receives meeting speech. Auto adds relevant project context, including matching tracked code, data and docs on disk, goal, tasks and Main’s last reply. Choose Conversation in the panel to exclude project context. Gateway retention may apply. No auto-send. Esc stops and clears Advisor."
+        onConfirm={() => {
+          rt.dialog.close()
+          if (rt.route.sessionID() === owner) void beginTalk(owner, false, undefined, true)
+        }} />)
     }
     const openVoice = async () => {
       endTalk()
@@ -4056,15 +4099,7 @@ export default {
           { title: "While Main works", value: "cue", description: preference.acknowledgments ? "One short acknowledgment · turn off" : "Silent · turn on" },
         ], onSelect: async (item) => {
           try {
-            if (item.value === "advisor") {
-              const owner = rt.route.sessionID()
-              return openDialog(() => <rt.dialog.Confirm title="Start Meeting Advisor?"
-                message="Get everyone's consent first. Your mic stays on, including while using another app. Nurel Connect receives meeting speech, the project goal, task titles, Main’s last reply and matching documentation. Gateway retention may apply. Suggestions stay on screen. No auto-send or spoken replies. Esc stops and clears Advisor."
-                onConfirm={() => {
-                  rt.dialog.close()
-                  if (rt.route.sessionID() === owner) void beginTalk(owner, false, undefined, true)
-                }} />)
-            }
+            if (item.value === "advisor") return openAdvisor()
             if (item.value.startsWith("recover.")) {
               const entry = recoverable[Number(item.value.slice(8))]
               if (!recoveries.has(entry)) return notify("Voice", "This recording has expired.", "warning")
@@ -5040,8 +5075,11 @@ export default {
     // takes the pointer. The drags live here, not in the docks' component: the runtime draws
     // NurelCode's overlays again as their state changes, and each step of a drag changes it.
     const dockDrags = {
+      advisor: dockDrag({ value: () => dockShapes().advisor.size,
+        to: point => { const shape = dockShapes().advisor; return dragSize(shape.side, point, dockScreen(), shape.range) },
+        onSize: size => advisorDock.size(dockShapes().advisor.side, size), onDone: advisorDock.keep }),
       ...Object.fromEntries(["files", "terminal"].map((id) => [id, dockDrag({ value: () => dockShapes().docks[id].size,
-        to: (point) => { const shape = dockShapes().docks[id]; return dragSize(shape.side, point, dockScreen(), shape.range) }, onSize: (size) => sizeDocks(id, size), onDone: keepDocks })])),
+        to: (point) => { const layout = dockShapes(); const shape = layout.docks[id]; return dragSize(shape.side, point, layout.inner, shape.range) }, onSize: (size) => sizeDocks(id, size), onDone: keepDocks })])),
       divider: dockDrag({ value: dockSplit, to: (point) => { const divider = dockShapes().divider; return divider && dragSplit(divider, point) }, onSize: setDockSplit, onDone: () => keepSplit(dockSplit()) }),
     }
     // A press anywhere on the chat (its prompt, its messages, its sidebar) gives it the keys from the
@@ -5061,6 +5099,10 @@ export default {
     function Docks() {
       const dimensions = useTerminalDimensions()
       const layout = createMemo(() => dockShapes(dimensions()))
+      const [meetingBox, setMeetingBox] = createSignal()
+      createEffect(() => {
+        if (layout().advisor.full && panelHeld()) advisorDock.step("hide")
+      })
       const [anchor, setAnchor] = createSignal()
       const none = { left: 0, right: 0, bottom: 0 }
       createEffect(() => {
@@ -5079,6 +5121,16 @@ export default {
       onCleanup(() => { if (anchor()) rt.layout.reserve(anchor(), none); setDockReserve(none); rt.prefs.sidebarAside(false) })
       return <>
         <box ref={setAnchor} position="absolute" left={0} top={0} width={1} height={1} visible={false} />
+        <Show when={layout().advisor.shown && talk()?.advisor && !asking() && !screen() && !rt.dialog.depth()}>
+          <box ref={setMeetingBox} focusable position="absolute" left={layout().advisor.x} top={layout().advisor.y} width={layout().advisor.width} height={layout().advisor.height}
+            zIndex={layout().advisor.full ? 115 : 85} backgroundColor={rt.colors.backgroundPanel}>
+            <Show when={layout().advisor.full && meetingBox()}><PanelFocus holder={meetingBox} /></Show>
+            <AdvisorPanel rt={rt} shape={() => layout().advisor} drag={dockDrags.advisor} current={talk}
+              tab={advisorTab} select={setAdvisorTab} unread={unreadAdvice} stop={endTalk} add={addBrief}
+              collapse={() => advisorDock.step("hide")}
+              zoom={() => advisorDock.step(layout().advisor.full && !advisorDock.state().full ? "hide" : "zoom")} />
+          </box>
+        </Show>
         <Show when={termDock().open}><TerminalPanel shape={() => layout().docks.terminal} drag={dockDrags.terminal} /></Show>
         <Show when={filesMounted()}><FilesPanel shape={() => layout().docks.files} drag={dockDrags.files} /></Show>
         <Show when={layout().divider}>{(divider) => <DockDivider divider={divider} drag={dockDrags.divider} theme={() => rt.colors} glyphs={() => design().glyphs} />}</Show>
@@ -5780,6 +5832,7 @@ export default {
         "  /connections    Server status · /notes shows launch issues and fixes",
         "Session · Run nurelcode help in a shell for CLI commands",
         `  /btw [question] Ask a side question${key("nurel.btw")} · p pins the panel`,
+        "  /advisor        Silent meeting guidance and live notes",
         "  /talk           Talk to Main · /voice for settings and dictation · /phone to pair",
         "  /thinking       expand or collapse · /themes, /avatars and /welcome",
         queuedHelpLine({ sendNow: sendNowKey(), cancel: keys.print("nurel.cancel_queued"), edit: keys.print("nurel.edit_queued") }),
@@ -5879,9 +5932,6 @@ export default {
       // One screen at a time. The /btw panel and the Files panel share the dock, the one opened last on top; a
       // pinned /btw panel waits under any screen.
       overlay: () => <>
-        <Show keyed when={talk()?.advice && talk().owner === rt.route.sessionID() && promptEditor()}>
-          {editor => <AdvisorCard editor={editor} rt={rt} advice={() => talk()?.advice} />}
-        </Show>
         <Show keyed when={talk()?.transcript && talk().owner === rt.route.sessionID() && promptEditor()}>
           {editor => <TalkTranscript editor={editor} rt={rt} text={() => talk()?.transcript ?? ""} />}
         </Show>
@@ -5965,6 +6015,9 @@ export default {
         "Each Connect gateway must verify zero remaining exchanges, caches and logs. If verification fails, keep the same project identity and retry.",
         "--local-only skips remote deletion. Backups, untagged history and removed providers remain separate.",
       ].join("\n")),
+    }, {
+      title: "Meeting Advisor", id: "nurel.advisor", category: "Session", slash: "advisor",
+      description: "Open silent meeting guidance, transcript and project references.", run: openAdvisor,
     }, {
       title: "Talk to Main", id: "nurel.talk", category: "Session", slash: "talk",
       description: "Dictate into the prompt. Press Enter to send or enable Auto-send in /voice.", run: () => talk() ? endTalk() : openTalk(),

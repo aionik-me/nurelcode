@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { dockLayout, dockStep, panelShowsNote, dragSize, dragSplit, pressFocus, sizeRange, stepSize, PANEL_MIN, SIDES, SIZES, SPLITS } from "../src/ui/dock-model.js"
+import { meetingLayout, dockLayout, dockStep, panelShowsNote, dragSize, dragSplit, pressFocus, sizeRange, stepSize, PANEL_MIN, SIDES, SIZES, SPLITS } from "../src/ui/dock-model.js"
 import { clickHandler } from "../src/engine/ui.js"
 
 const screen = { width: 140, height: 40 }
@@ -203,4 +203,26 @@ test("a notice goes to a panel's note line only while that panel shows: open but
   const beside = laid([terminal({ side: "left", sizes: { left: 0.3 } })], wide)
   assert.equal(panelShowsNote({ ...beside, docks: { terminal: { ...beside.docks.terminal, shown: false } } }, { focused: false }, wide.width), false,
     "the /btw panel has only the room the docks leave the chat: 98 columns, too few beside it")
+})
+
+test("Advisor resizes around chat, Files and Terminal, and collapse restores their space", () => {
+  const docks = [files({ side: "right" }), terminal({ side: "bottom" })]
+  for (const [width, height] of [[190, 57], [120, 30], [80, 25], [54, 15]]) {
+    for (const size of SIZES) {
+      const window = { width, height }
+      const advisor = { open: true, focused: true, sizes: { right: size } }
+      const layout = meetingLayout(window, advisor, docks)
+      assert.ok(layout.advisor.shown)
+      assert.ok(width - layout.reserve.left - layout.reserve.right >= 50)
+      assert.ok(height - layout.reserve.bottom >= 10)
+      if (!layout.advisor.full) {
+        for (const shape of Object.values(layout.docks)) {
+          assert.ok(shape.x + shape.width <= layout.inner.width)
+          assert.ok(shape.y + shape.height <= layout.inner.height)
+        }
+      }
+      assert.equal(meetingLayout(window, { ...advisor, full: true }, docks).advisor.width, width)
+      assert.deepEqual(meetingLayout(window, { open: false }, docks).docks, dockLayout(docks, window).docks)
+    }
+  }
 })

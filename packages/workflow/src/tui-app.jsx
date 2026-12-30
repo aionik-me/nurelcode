@@ -3861,6 +3861,7 @@ export default {
             return sendVoiceTurn({ signal, ready, sessions: rt.sessions, owner, text, leadOf,
               waiting: () => show("Waiting for Main · unsent", undefined, undefined, text) })
           },
+          started: receipt => !side && rt.sessions.voiceStarted(owner, receipt),
           answer: receipt => talkAnswer(owner, side, receipt),
         })
         if (ended && !signal.aborted) notify("Talk", ended, "info")
@@ -3948,7 +3949,7 @@ export default {
           ...(local && (voices.length || device && preference.macVoice) ? [{ title: "Preview current voice", value: "preview",
             description: device && preference.macVoice || selected?.voice || "Auto" }] : []),
           ...(local ? [{ title: "Playback", value: "player", description: preference.systemPlayer ? "System player · switch to Auto" : "Auto · use system player instead" }] : []),
-          ...(local ? [{ title: "Speak to interrupt", value: "bargeIn", description: preference.bargeIn ? "On · listen during replies · turn off" : "Off · enable with headphones and keep mic open" }] : []),
+          ...(local ? [{ title: "Speak to interrupt", value: "bargeIn", description: preference.bargeIn ? "On with detected headphones · turn off" : "Off · enable with headphones and keep mic open" }] : []),
           { title: "While Main works", value: "cue", description: preference.acknowledgments ? "One short acknowledgment · turn off" : "Silent · turn on" },
         ], onSelect: async (item) => {
           try {
@@ -3992,7 +3993,7 @@ export default {
               const bargeIn = !preference.bargeIn
               await saveVoicePreferences({ ...preference, bargeIn, ...(bargeIn && { releaseMic: false }) })
               rt.dialog.close()
-              notify(item.title, bargeIn ? "Use headphones. Speak for half a second, then keep talking as the reply pauses. Esc skips immediately." : "Off · Esc still skips replies", "success")
+              notify(item.title, bargeIn ? "Requires detected headphones. On speakers, press Esc to skip and speak when Listening returns." : "Off · Esc still skips replies", "success")
               return
             }
             if (item.value === "captions" || item.value === "releaseMic") {

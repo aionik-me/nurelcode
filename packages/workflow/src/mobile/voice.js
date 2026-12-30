@@ -19,17 +19,22 @@ export function talkBrief(text) {
   // markup. Only ignore decorations after punctuation, never status icons.
   const plain = text.normalize("NFKC").replace(/\r\n?/g, "\n").trim()
     .replace(/([.!?。！？])[ \t]*[🙂😊😀😃😄👋🌙🌟✨]\uFE0F?(?=\s|$)/gu, "$1")
-  if (hidden.test(plain) || /\b(?:let['’]s think step by step|my internal reasoning|chain of thought)\b/i.test(plain)) return ""
+  if (hidden.test(plain)) return ""
   // Some models start the written section on the very next line. Keep
   // ordinary wrapped prose together, including a qualifying second line.
   const boundary = plain.search(/\n[ \t]*(?:\n|#{1,6}[ \t]|[-+*][ \t]|\||`{3}|~{3}|\*\*[^\n*]+\*\*[ \t]*(?:\n|$))/)
   const first = boundary < 0 ? plain : plain.slice(0, boundary)
-  if (first.length > 512) return spokenBrief(plain)
+  // A public answer can discuss reasoning in the screen-only section.
+  // Never include that section in a fallback spoken excerpt.
+  const sensitive = /\b(?:let['’]s think step by step|my internal reasoning|chain of thought)\b/i
+  if (sensitive.test(first)) return ""
+  const fallback = () => sensitive.test(plain) ? handoff : spokenBrief(plain)
+  if (first.length > 512) return fallback()
   const lead = first.replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/[:;]\s+/g, ", ").replace(/\s+/g, " ")
     .replace(/\b(no) (?:secrets|credentials|passwords|tokens|api keys)(?= (?:were )?(?:leaked|exposed|found|shared|printed|logged)\b)/gi, "$1 sensitive data")
   // Judge the model's complete spoken paragraph on its own. A path or a
   // negation in screen-only context is common even in a casual conversation.
-  if (!/[.!?。！？]$/.test(lead) || !speakable(lead) || spokenBrief(lead) !== lead) return spokenBrief(plain)
+  if (!/[.!?。！？]$/.test(lead) || !speakable(lead) || spokenBrief(lead) !== lead) return fallback()
   if (boundary < 0) return lead
   // A passing test tally often contains the words "failed" or "errors".
   // Exempt only explicit zero counts, never a positive count or a later failure.
@@ -42,7 +47,7 @@ export function talkBrief(text) {
   const conflict = /\b(?:failures?|errors?|crashed|cancelled|reverted|rejected|unresolved|untested|unreleased|missing|outstanding|not (?:released|working|deployed|done|fixed|approved|sent))\b|(?:\b(?:did not|has not|never|unable to|cannot)|n['’]t) (?:pass|work|finish|verify|complete|deploy|ship|start|publish|release|merge|install|run)|[✕✖✗✘❌❎⚠⛔🚫🔴]/iu
   if (claimsSuccess && (problem.test(details) || conflict.test(details))
     || !/[?？]/.test(lead) && /\b(?:needs? your approval|awaiting (?:your )?(?:approval|decision)|please confirm)\b|[?？]/i.test(details)) {
-    const summary = spokenBrief(plain)
+    const summary = fallback()
     return summary === lead ? handoff : summary
   }
   return lead

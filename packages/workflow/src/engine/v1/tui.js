@@ -185,6 +185,10 @@ export function tuiRuntime(api, options) {
         if (!created?.data?.id || created.error || created.data.parentID) throw new Error("Could not open a Main conversation.")
         return created.data.id
       },
+      voiceStarted(sessionID, receipt) {
+        const reply = api.state.session.messages(sessionID).findLast(item => item.role === "assistant" && item.sessionID === sessionID && item.parentID === receipt)
+        return Boolean(reply && api.state.part(reply.id).some(part => part.type === "text" && !part.ignored && !part.synthetic && part.text?.trim()))
+      },
       voiceAnswer(sessionID, receipt) {
         const messages = api.state.session.messages(sessionID)
         const user = messages.findLast((item) => item.role === "user")

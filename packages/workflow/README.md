@@ -1540,17 +1540,19 @@ Talk in a suitable space. Anything requiring an approval stays in the terminal.
   recording your voice. Speak for about half a second, then keep talking
   as the reply pauses. If speech stops with the player, Talk discards the
   interruption and resumes the reply. Press **Esc** to skip immediately.
-  Talk compares the mic with the playing reply on the recording device.
-  If Talk hears its own voice through your speakers, turn off **Speak to
-  interrupt**. You can still use **Esc** and speak when **Listening** returns.
+  The recording device checks for a headphone output, including over SSH.
+  With speakers or an unknown output, Talk pauses listening during playback
+  even if you enabled interruption. Press **Esc** to skip the audio, then
+  speak when **Listening** returns. Main keeps working.
   Choosing **Between turns → Release mic** switches off voice interruption.
 - Live Talk filters likely playback echoes, noise labels and unexpected
   changes of writing system before sending. If a real reply is skipped, repeat
   it or use **Dictate** to check the text first. Restart Talk when switching
   writing systems. Typed messages and editable dictation are unaffected.
 - Paired phones use the same summary selection. In live conversation,
-  **Talk to interrupt** appears when the browser reports active echo
-  cancellation. Speak for about half a second and continue after the reply
+  the mic pauses while the phone speaks. For voice interruption, connect
+  headphones and select **Headphones** before starting live auto-send.
+  **Talk to interrupt** also requires browser echo cancellation. Speak for about half a second and continue after the reply
   pauses. If the sound fades, playback resumes at the same point without
   uploading the sound. Tap **Skip** to take the next turn immediately.
   Keep the chat focused to hear a long-running answer.

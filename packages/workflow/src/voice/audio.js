@@ -3,6 +3,7 @@ import { constants, existsSync } from "node:fs"
 import { access, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
 import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
 import { localWSL } from "../wsl-desktop.js"
@@ -23,11 +24,12 @@ export async function openAudio({ confirm = false, signal, destination, captureO
   const mac = process.platform === "darwin"
   if (!mac && (confirm || process.platform !== "linux")) throw new Error("Native voice needs a Mac or Linux audio session. SSH voice requires a Mac.")
   const preference = await voicePreferences()
-  const [input, output, player, permission] = await Promise.all([
+  const [input, output, player, permission, headset] = await Promise.all([
     recorder(mac, signal, preference.microphone),
     executable(mac ? ["afplay"] : ["paplay", "aplay", "ffplay"]),
     preference.systemPlayer ? undefined : executable(["ffplay"]),
     mac && !confirm ? microphonePermission(signal) : undefined,
+    !captureOnly && preference.bargeIn && headsetOutput(mac, signal).catch(() => false),
   ])
   signal?.throwIfAborted()
   if (!output && !captureOnly && localWSL()) throw new Error("Open /voice → Set up Windows audio to check WSLg and install missing playback tools.")
@@ -35,7 +37,7 @@ export async function openAudio({ confirm = false, signal, destination, captureO
 
   const controller = new AbortController()
   const active = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal
-  const state = { busy: false }
+  const state = { busy: false, headset: Boolean(headset), resumeAt: 0 }
   const close = () => controller.abort()
 
   // Separate SSH connections can own different helper processes. Claim one
@@ -53,7 +55,7 @@ export async function openAudio({ confirm = false, signal, destination, captureO
   await claimed.promise
   active.throwIfAborted()
   try {
-    if (confirm) await approve(destination, active, input.label, preference.bargeIn)
+    if (confirm) await approve(destination, active, input.label, state.headset)
     if (mac) state.prompt = confirm ? await microphonePermission(active) : permission
   } catch (error) {
     close()
@@ -72,7 +74,16 @@ export async function openAudio({ confirm = false, signal, destination, captureO
   // acoustic echo cancellation, so the headset option is off by default.
   function play(operation, { signal, interruptible } = {}, reference) {
     return perform(async current => {
-      if (!interruptible || !reference || !preference.bargeIn || !state.capture) return operation(current)
+      if (state.route) {
+        state.headset = await state.route
+        state.route = undefined
+        current.throwIfAborted()
+      }
+      if (!interruptible || !reference || !state.headset || !state.capture) {
+        // Do not let buffered microphone samples or the last reflection of
+        // playback become the start of the next turn, including after Skip.
+        try { return await operation(current) } finally { state.resumeAt = Date.now() + 400 }
+      }
       const cut = new AbortController()
       const monitor = state.capture.monitor(() => cut.abort(), reference)
       try {
@@ -87,10 +98,11 @@ export async function openAudio({ confirm = false, signal, destination, captureO
   }
 
   return {
-    bargeIn: preference.bargeIn === true,
-    releaseMic: preference.releaseMic === true,
+    get bargeIn() { return state.headset },
+    get releaseMic() { return preference.releaseMic === true || Boolean(!captureOnly && preference.bargeIn && !state.headset) },
     captions: preference.captions !== false,
     listen: ({ signal, show, preview } = {}) => perform(async (current) => {
+      if (state.resumeAt > Date.now()) await delay(state.resumeAt - Date.now(), undefined, { signal: current })
       if (!state.capture) {
         // Device indices can change while the microphone is released.
         if (state.reopen && preference.microphone) {
@@ -102,7 +114,11 @@ export async function openAudio({ confirm = false, signal, destination, captureO
         current.throwIfAborted()
         state.capture = capture(input, active, state.prompt && !state.reopen)
       }
-      return state.capture.listen(current, show, preview)
+      const bytes = await state.capture.listen(current, show, preview)
+      // Overlap the route check with transcription. An unplugged headset
+      // switches this conversation to speaker-safe playback.
+      if (state.headset) state.route = headsetOutput(mac, active).catch(() => false)
+      return bytes
     }, signal),
     pause: (signal) => perform(async () => {
       await state.capture?.release()
@@ -118,11 +134,11 @@ export async function openAudio({ confirm = false, signal, destination, captureO
     },
     speakLocal: mac && !confirm && ((text, options) => play((current, monitor) => systemSpeech(text, current, monitor), options)),
     playStream: player && ((chunks, rate, options) => {
-      const reference = preference.bargeIn && options?.interruptible ? playbackReference(rate) : undefined
+      const reference = state.headset && options?.interruptible ? playbackReference(rate) : undefined
       return play((current, monitor) => playStream(player, reference ? reference.stream(chunks) : chunks, rate, current, monitor), options, reference)
     }),
     async play(bytes, options) {
-      const wav = preference.bargeIn && options?.interruptible && (await import("../voice-connect.js")).pcmWav(bytes)
+      const wav = state.headset && options?.interruptible && (await import("../voice-connect.js")).pcmWav(bytes)
       const reference = wav ? playbackReference(wav.rate, wav.frame) : undefined
       if (reference) reference.add(wav.data)
       return play((current, monitor) => playback(output, bytes, current, monitor), options, reference)
@@ -195,6 +211,25 @@ export async function microphones(signal) {
   signal?.throwIfAborted()
   return Array.from((result?.stdout ?? "").matchAll(/^plughw:CARD=([a-zA-Z0-9_-]+),DEV=(\d+)$/gm), match =>
     ({ id: "alsa:" + match[0], label: match[1] + " · " + match[2], input: match[0] }))
+}
+
+// Check on the machine that actually owns the sound devices, including SSH.
+// Transport alone cannot distinguish a Bluetooth speaker from headphones.
+async function headsetOutput(mac, signal) {
+  const program = await executable([mac ? "system_profiler" : "pactl"])
+  if (!program) return false
+  const query = async args => (await run(program, args, { signal, timeout: 2000, env: audioEnvironment() })).stdout.trim()
+  if (mac) {
+    const report = JSON.parse(await query(["SPAudioDataType", "-json"]))
+    const devices = report.SPAudioDataType.flatMap(group => group._items ?? [])
+      .filter(item => item.coreaudio_default_audio_output_device === "spaudio_yes")
+    if (devices.length !== 1) return false
+    const label = devices[0].coreaudio_output_source || devices[0]._name || ""
+    return !/speaker|display|hdmi/i.test(label) && /headphones?|headsets?|earbuds?|earphones?|airpods?|earpods?/i.test(label)
+  }
+  const [name, sinks] = await Promise.all([query(["get-default-sink"]), query(["-f", "json", "list", "sinks"])])
+  const sink = JSON.parse(sinks).find(item => item.name === name)
+  return /headphones?|headsets?|earbuds?|earphones?/i.test(sink?.active_port ?? "")
 }
 
 async function recorder(mac, signal, microphone) {

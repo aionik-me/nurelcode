@@ -1437,6 +1437,8 @@ test("voice waits for the final turn, skips output-limit stops and keeps long co
     part: () => [{ type: "reasoning", text: "hidden" }, { type: "text", text }],
   }
   const sessions = tuiRuntime(api).sessions
+  assert.equal(sessions.voiceStarted("chat", "turn"), true)
+  assert.equal(sessions.voiceStarted("chat", "old"), false)
   assert.equal(sessions.voiceAnswer("chat", "turn"), undefined)
   message.time.completed = 1
   message.finish = "tool-calls"

@@ -95,7 +95,7 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
     assert.equal(await run("by('voice-stop').hidden"), true)
     await run(`window.confirm = () => true
       window.microphone = () => {
-        window.track = { enabled: false, stop() { this.stopped = true } }
+        window.track = { enabled: false, getSettings: () => ({ echoCancellation: true }), stop() { this.stopped = true } }
         return { getTracks: () => [track], getAudioTracks: () => [track] }
       }
       navigator.mediaDevices.getUserMedia = async () => microphone()
@@ -137,6 +137,8 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
     await wait("Boolean(window.playing) && !by('skip-reply').hidden")
     assert.equal(await run("track.enabled"), false)
     await run("by('skip-reply').click()")
+    await wait("window.track.enabled && Boolean(window.processor?.onaudioprocess)")
+    await run("by('live-conversation').click(); by('voice-headphones').click(); by('live-conversation').click()")
     await wait("window.track.enabled && Boolean(window.processor?.onaudioprocess)")
     host.transcript = ""
     await run("speak()")

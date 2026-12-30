@@ -49,6 +49,11 @@ if (name === "ffmpeg" && args.includes("-list_devices")) {
   const inputs = JSON.parse(readFileSync(at("devices")))
   inputs.forEach((label, i) => console.error("[AVFoundation indev @ 1] [" + i + "] " + label))
   process.exit(251)
+} else if (name === "system_profiler" || name === "pactl") {
+  const output = process.env.NUREL_TEST_ROUTE || "headphones"
+  if (name === "system_profiler") console.log(JSON.stringify({ SPAudioDataType: [{ _items: [{ coreaudio_default_audio_output_device: "spaudio_yes", coreaudio_output_source: output }] }] }))
+  else if (args.includes("get-default-sink")) console.log("default")
+  else console.log(JSON.stringify([{ name: "default", active_port: output }]))
 } else if (name === "ffmpeg" && args.includes("-filters")) {
   console.log(" TS highpass A->A\\n TS afftdn A->A")
 } else if (name === "ffmpeg" && args.includes("-devices")) {
@@ -81,7 +86,7 @@ if (name === "ffmpeg" && args.includes("-list_devices")) {
   if (process.env.NUREL_AUDIO_TEST_BLOCK_PLAY === "yes") setInterval(() => {}, 1000)
 }
 `
-  for (const command of ["ffmpeg", "ffplay", "afplay", "paplay", "osascript"]) {
+  for (const command of ["ffmpeg", "ffplay", "afplay", "paplay", "osascript", "system_profiler", "pactl"]) {
     // The fixture code runs as a file with the command name for argv inspection.
     await writeFile(path.join(folder, command), `#!${process.execPath}\n` + program, { mode: 0o700 })
   }
@@ -673,4 +678,30 @@ test("echo matching distinguishes room reflections from a different phrase with 
   }
   assert.ok(reference.matches(frames(echo)))
   assert.equal(reference.matches(frames(voice(64))), false)
+})
+
+test("speaker and unknown routes override a saved headset opt-in and drain before listening", { skip: !supported }, async t => {
+  const pcm = Buffer.alloc(FRAME * 90)
+  for (let i = 0; i < FRAME * 25; i += 2) pcm.writeInt16LE(syllable(i), i)
+  const device = await fixture(t, pcm)
+  for (const route of ["Built-in speakers", "USB output"]) {
+    await device.run(`
+      const { saveVoicePreferences } = await import(new URL("./preferences.js", ${JSON.stringify(audio)}))
+      await saveVoicePreferences({ bargeIn: true, autoSend: true })
+      const audio = await openAudio()
+      try {
+        assert.equal(audio.bargeIn, false)
+        assert.equal(audio.releaseMic, true)
+        const first = await audio.listen()
+        const pid = (await readFile(at("events"), "utf8")).trim().split("\\n").map(JSON.parse).findLast(event => event.op === "record").pid
+        await audio.pause()
+        assert.throws(() => process.kill(pid, 0), { code: "ESRCH" })
+        await audio.play(first, { interruptible: true })
+        const start = Date.now()
+        const second = await audio.listen()
+        assert.ok(Date.now() - start >= 390)
+        assert.deepEqual(first, second)
+      } finally { audio.close() }
+    `, { NUREL_TEST_ROUTE: route })
+  }
 })

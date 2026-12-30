@@ -9,6 +9,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   const stop = by("voice-stop")
   const conversation = by("live-conversation")
   const automatic = by("auto-send")
+  const headphones = by("voice-headphones")
   const skip = by("skip-reply")
   const note = by("voice-note")
   const limit = 8 * 1024 * 1024
@@ -21,6 +22,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   let misses = 0
   let turns
   let autoSend = false
+  let headset = false
   let approvedSession
   let turn
   let active
@@ -58,6 +60,9 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     conversation.setAttribute("aria-pressed", String(Boolean(live?.running)))
     automatic.hidden = !live || Boolean(live.running || capture)
     automatic.setAttribute("aria-pressed", String(autoSend))
+    headphones.hidden = automatic.hidden || !autoSend
+    headphones.setAttribute("aria-pressed", String(headset))
+    headphones.textContent = headset ? "Headphones on" : "Headphones off"
     automatic.textContent = autoSend ? "Auto-send on" : "Auto-send off"
     conversation.title = live?.running ? "Stop live conversation" : autoSend ? "Talk to Main · Auto-send" : "Dictate to draft"
     conversation.setAttribute("aria-label", conversation.title)
@@ -116,6 +121,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   function pause(text) {
     misses = 0
     turns = undefined
+    headset = false
     live?.stop()
     discard(text)
   }
@@ -262,7 +268,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     render()
     try {
       if (op.live) return await live.play(op.audioBlob, () => { if (current(op)) ended(op) },
-        () => { if (current(op)) discard() })
+        headset ? () => { if (current(op)) discard() } : undefined)
       await op.audio.play()
     } catch (error) {
       if (!current(op)) return
@@ -317,6 +323,13 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   automatic.onclick = () => {
     if (!host.ready() || live?.running || active?.capture) return
     autoSend = !autoSend
+    headset = false
+    approvedSession = undefined
+    render()
+  }
+  headphones.onclick = () => {
+    if (!autoSend || live?.running || active?.capture) return
+    headset = !headset
     approvedSession = undefined
     render()
   }
@@ -324,7 +337,8 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     if (live?.running) return pause()
     if (!live?.available) return message(window.isSecureContext ? "Live microphone input is unavailable in this browser. Choose audio or type below." : "Microphone blocked on HTTP. Open the private HTTPS link or choose an audio file.")
     if (!host.ready() || !host.idle()) return
-    if (autoSend && approvedSession !== host.session() && !window.confirm("Live conversation automatically sends what you say to Main after a pause and speaks a summary of each reply. Listening stays on through silence. With echo cancellation, speaking during playback interrupts it and starts your next turn. Nearby speech can also be sent. Start listening?")) return
+    const audio = headset ? "Keep headphones connected. With browser echo cancellation you can speak to interrupt." : "The mic pauses during playback. Tap Skip reply to speak sooner."
+    if (autoSend && approvedSession !== host.session() && !window.confirm("Live conversation automatically sends what you say to Main after a pause and speaks a summary of each reply. Listening stays on through silence. " + audio + " Nearby speech can also be sent. Start listening?")) return
     if (autoSend) approvedSession = host.session()
     discard()
     turns = voiceTurns()

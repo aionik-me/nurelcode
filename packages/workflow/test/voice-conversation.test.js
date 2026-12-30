@@ -337,3 +337,47 @@ test("a dropped PCM stream keeps Talk listening without replay or repeat submiss
   assert.equal(notices.length, 1)
   assert.match(notices[0], /interrupted/)
 })
+
+test("a visible answer suppresses a holding cue even before the turn is complete", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 })
+  const heard = []
+  await converse({
+    ready: () => true, signal: AbortSignal.timeout(3000), show() {},
+    audio: { listen: () => heard.length ? undefined : Buffer.alloc(44), play: text => heard.push(text), close() {} },
+    speech: { transcribe: () => "Check status", reply: text => text },
+    send: () => "turn", started: receipt => receipt === "turn",
+    answer() {
+      t.mock.timers.tick(2000)
+      if (Date.now() > 6000) return "The check passed."
+    },
+  })
+  assert.deepEqual(heard, ["The check passed."])
+})
+
+test("text arriving during cue synthesis cancels only that cue and plays the final answer once", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 })
+  const heard = []
+  const stop = new AbortController()
+  let writing = false
+  let cancelled = false
+  const final = "The preview is ready."
+  await converse({
+    ready: () => true, signal: AbortSignal.any([stop.signal, AbortSignal.timeout(3000)]), show() {},
+    audio: { listen: () => heard.length ? undefined : Buffer.alloc(44), play: text => heard.push(text), close() {} },
+    speech: { transcribe: () => "Check the preview", reply(text, signal) {
+      if (text === final) return text
+      writing = true
+      return new Promise((resolve, reject) => signal.addEventListener("abort", () => {
+        cancelled = true
+        reject(signal.reason)
+      }, { once: true }))
+    } },
+    send: () => "turn", started: () => writing,
+    answer() {
+      t.mock.timers.tick(3500)
+      if (cancelled) return final
+    },
+  })
+  assert.equal(stop.signal.aborted, false)
+  assert.deepEqual(heard, [final])
+})

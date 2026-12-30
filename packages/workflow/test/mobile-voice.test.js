@@ -173,3 +173,10 @@ test("Talk keeps a complete spoken opening before a friendly sign-off or adjacen
   assert.notEqual(talkBrief("The release passed.\n### Details\nApproval pending."), "The release passed.")
   assert.equal(talkBrief("Your password is example. 😊\n### Details\nMore text."), "Please review the written reply in private.")
 })
+
+test("screen-only discussion of reasoning cannot erase a separate safe spoken opening", () => {
+  const lead = "Interrupting the audio leaves your task running."
+  assert.equal(talkBrief(lead + "\n\nThe controls do not change my internal reasoning."), lead)
+  assert.equal(talkBrief("My internal reasoning follows.\n\n" + lead), "")
+  assert.equal(talkBrief(lead + "\n\n<analysis>hidden</analysis>"), "")
+})

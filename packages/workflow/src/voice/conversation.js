@@ -35,7 +35,7 @@ export async function sendVoiceTurn({ signal, ready, sessions, owner, text, lead
   throw new Error("Chat changed. Nothing sent.")
 }
 
-export async function converse({ signal, audio, speech, ready, send, answer, show, insert, notice = () => {}, openSide, target = "Main", acknowledgments = true, captions = true }) {
+export async function converse({ signal, audio, speech, ready, send, answer, started, show, insert, notice = () => {}, openSide, target = "Main", acknowledgments = true, captions = true }) {
   const check = () => {
     signal.throwIfAborted()
     if (!ready()) throw new Error("Chat changed or needs your attention. Resume with /talk.")
@@ -107,7 +107,7 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
       show(`Sending to ${target}`, undefined, undefined, message)
       const receipt = await send(message)
       if (!receipt) throw new Error("Check the chat before repeating your request.")
-      await readVoiceAnswer({ receipt, answer, target, speech, audio, signal, show, check, notice, acknowledgments, turns })
+      await readVoiceAnswer({ receipt, answer, started, target, speech, audio, signal, show, check, notice, acknowledgments, turns })
       // Give the output device a moment to drain before opening the mic again.
       await delay(100, undefined, { signal })
       if (audio.releaseMic) show("Opening microphone")
@@ -122,7 +122,7 @@ export async function converse({ signal, audio, speech, ready, send, answer, sho
 
 // Both hands-free and manually submitted turns follow their own receipt.
 // Manual replies have no recorder, no listening loop and no holding cue.
-export async function readVoiceAnswer({ receipt, answer, target, speech, audio, signal, show, check, notice, acknowledgments, turns }) {
+export async function readVoiceAnswer({ receipt, answer, started, target, speech, audio, signal, show, check, notice, acknowledgments, turns }) {
   check()
   const waiting = () => show(turns ? `${target} working · mic paused` : `${target} working · mic off`)
   waiting()
@@ -130,7 +130,6 @@ export async function readVoiceAnswer({ receipt, answer, target, speech, audio, 
   const pending = new AbortController()
   let renewed = start
   let cue
-  let playing = false
   let reply
   try {
     while (reply === undefined) {
@@ -144,14 +143,16 @@ export async function readVoiceAnswer({ receipt, answer, target, speech, audio, 
         renewed = Date.now()
         waiting()
       }
-      if (acknowledgments && !cue && Date.now() - start >= 1800) {
+      if (acknowledgments && !pending.signal.aborted && (cue || Date.now() - start >= 3000) && started?.(receipt)) pending.abort()
+      if (acknowledgments && !pending.signal.aborted && !cue && Date.now() - start >= 3000) {
         // Main keeps running. A fast answer cancels a cue still in synthesis.
         const sound = AbortSignal.any([signal, pending.signal, AbortSignal.timeout(5000)])
         const interrupt = () => pending.abort()
         const phrase = cues[nextCue]
         nextCue = (nextCue + 1) % cues.length
         cue = speak(phrase, speech, audio, sound, () => {
-          playing = true
+          if (started?.(receipt)) pending.abort()
+          sound.throwIfAborted()
           show("Thinking", interrupt)
         })
           .catch(() => {}).finally(() => { if (!signal.aborted && reply === undefined) waiting() })
@@ -159,7 +160,7 @@ export async function readVoiceAnswer({ receipt, answer, target, speech, audio, 
       await delay(Date.now() - start < 10000 ? 180 : 600, undefined, { signal })
     }
   } finally {
-    if (!playing || reply === undefined) pending.abort()
+    pending.abort()
     await cue
   }
   check()
@@ -172,12 +173,12 @@ export async function readVoiceAnswer({ receipt, answer, target, speech, audio, 
   const sound = AbortSignal.any([signal, skip.signal])
   const interrupt = () => skip.abort()
   show("Preparing reply", interrupt)
-  let started = false
+  let playbackStarted = false
   const speaking = (phase = "Speaking") => {
     sound.throwIfAborted()
     check()
     if (answer(receipt) !== reply) throw new SupersededReply("The conversation changed. Check the latest response.")
-    started = true
+    playbackStarted = true
     turns?.speaking(line)
     show(audio.bargeIn && phase === "Speaking" ? phase + " · Talk to interrupt" : phase, interrupt)
   }
@@ -188,7 +189,7 @@ export async function readVoiceAnswer({ receipt, answer, target, speech, audio, 
     if (!skip.signal.aborted) {
       // Once playback starts, replaying via a fallback can repeat half a
       // sentence. Keep hands-free mode available for the next turn instead.
-      if (started) {
+      if (playbackStarted) {
         check()
         notice("Playback interrupted. The answer is in chat.")
         return

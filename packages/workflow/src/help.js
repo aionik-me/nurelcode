@@ -3477,13 +3477,14 @@ pick it on the Mac before connecting. A missing saved mic stops capture.
 Preview the current voice without the mic. Under Playback, System player
 waits for a complete WAV and uses the local player. Auto streams when possible.
 While Main works controls a single, varied acknowledgment on longer waits.
-Quick answers skip it.
+Quick answers skip it. It stops when Main starts writing.
 Talk gives longer sentences more time for a pause. By default, wait for
 Listening before replying. With headphones, enable Speak to interrupt
 in /voice on the recording machine. Speak for about half a second to pause
 a reply, then keep talking. If your voice stops with the player, Talk
-resumes the reply. For an instant interruption press Esc. Speaker audio
-can still trigger a turn.
+resumes the reply. Speaker and unknown outputs pause listening during
+playback even with this setting on. Press Esc to skip the audio immediately,
+then speak when Listening returns. Main keeps working.
 Talk skips likely noise, echoes and unexpected writing system changes.
 Restart Talk to switch writing systems or use Dictate to review before sending.
 Between turns → Release mic turns this feature off. Talk ignores input while

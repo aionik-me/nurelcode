@@ -3453,7 +3453,11 @@ you click Send or Add draft. Select Hold right Option once on a Mac,
 including over nurelcode ssh. In the focused chat, hold right Option to
 record directly. Speak when Recording appears and release to finish.
 Live captions show your words as you talk when enabled. Esc discards the
-recording. Finish within 30 seconds.
+recording. Hold right Option during a spoken Main reply to interrupt playback
+and record the next turn. Main keeps working. Update both ends over SSH.
+Push-to-talk warns after 105 seconds and saves a draft at two minutes.
+If transcription fails, open /voice → Recover recording in the same chat
+within ten minutes. Up to three recordings stay in memory until you leave.
 Auto-send sends the result to Main. Turn it off for editable drafts.
 Choose Hands-free to return to automatic pause detection.
 Enable Auto-send in /voice for hands-free conversation. If Main is busy

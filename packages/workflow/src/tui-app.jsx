@@ -2440,7 +2440,7 @@ export default {
     function TalkButton() {
       return <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.manual && talk().finish ? talk().finish() : openTalk())}>
         <text bg={talk() ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
-          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : optionMode() ? shortcutHint() || (terminalVisible() ? " ⌥ Talk " : " ⌥ paused ") : " 🎙 Talk "}</b>
+          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.manual && talk().skip && !talk().side ? " 🎙 Interrupt " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : optionMode() ? shortcutHint() || (terminalVisible() ? " ⌥ Talk " : " ⌥ paused ") : " 🎙 Talk "}</b>
         </text>
       </box>
     }
@@ -3789,6 +3789,18 @@ export default {
         return false
       }
     }
+    // Failed recordings never go to disk or to another chat. Keep a bounded
+    // retry window even if Connect is unavailable when /voice is opened.
+    const recoveries = new Set()
+    const clearRecoveries = () => {
+      for (const item of recoveries) clearTimeout(item.timer)
+      recoveries.clear()
+    }
+    rt.lifecycle.onDispose(clearRecoveries)
+    createEffect(() => {
+      rt.route.sessionID()
+      clearRecoveries()
+    })
     const beginTalk = async (previous, side = false, shortcut) => {
       let manual = false
       if (talk() || rt.route.sessionID() !== previous || lifecycle.disposed) return
@@ -3848,6 +3860,20 @@ export default {
           ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draftMode, hold)
           : await (await import("./voice/audio.js")).openAudio({ signal, hold, captureOnly: draftMode }))
         const ended = await converse({ signal, manual, hold, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
+          recover: ({ text, bytes, reason }) => {
+            if (signal.aborted || !ready()) return
+            if (text && !side && appendDictation(text)) return reason + ". Added to draft for review."
+            const item = { owner, text, bytes, speech, side, timer: undefined }
+            if (recoveries.size >= 3) {
+              const oldest = recoveries.values().next().value
+              clearTimeout(oldest.timer)
+              recoveries.delete(oldest)
+            }
+            recoveries.add(item)
+            item.timer = setTimeout(() => recoveries.delete(item), 10 * 60000)
+            item.timer.unref?.()
+            return reason + ". Use /voice → Recover recording within 10 minutes in this chat."
+          },
           insert: draftMode ? text => {
             const source = preference.draftReplies !== false && audio.draftPlayer
               ? { owner, mac: remote, speech, audio: audio.draftPlayer, readVoiceAnswer } : undefined
@@ -3958,7 +3984,13 @@ export default {
             onSelect: item => audition(list.findIndex(voice => voice.voice === item.value)),
           })
         }
+        const recoverable = Array.from(recoveries).reverse()
         selectOnce({ title: "Voice · settings and dictation", current, onClose: () => preview.abort(), options: [
+          ...recoverable.map((item, index) => ({
+            title: "Recover recording" + (index ? " · earlier " + index : ""),
+            description: "Add to draft only · " + (item.text ? "transcript available" : "retry transcription"),
+            value: "recover." + index,
+          })),
           ...(local && voices.length ? [{ title: "Browse Connect voices", value: "connectVoices",
             description: voices.length + " available · preview before saving" + (selected ? " · " + selected.voice : "") }] : []),
           ...(device ? [{ title: "Browse Mac voices", value: "macVoices", description: preference.macVoice ?? "Preview installed voices · local Talk only" }] : []),
@@ -3981,6 +4013,20 @@ export default {
           { title: "While Main works", value: "cue", description: preference.acknowledgments ? "One short acknowledgment · turn off" : "Silent · turn on" },
         ], onSelect: async (item) => {
           try {
+            if (item.value.startsWith("recover.")) {
+              const entry = recoverable[Number(item.value.slice(8))]
+              if (!recoveries.has(entry)) return notify("Voice", "This recording has expired.", "warning")
+              const text = entry.text ?? await entry.speech.transcribe({ bytes: entry.bytes, mime: "audio/wav" }, preview.signal)
+              if (preview.signal.aborted || !recoveries.has(entry) || entry.owner !== rt.route.sessionID()) return
+              entry.text = text
+              rt.dialog.close()
+              if (entry.side) askBtw(text)
+              else if (!appendDictation(text)) return notify("Voice", "Return to this chat and retry recovery in /voice.", "warning")
+              clearTimeout(entry.timer)
+              recoveries.delete(entry)
+              notify("Voice", "Recording recovered to draft. Nothing sent.", "success")
+              return
+            }
             if (item.value === "pushToTalk") {
               const owner = rt.route.sessionID()
               return selectOnce({ title: "How to talk", current: preference.pushToTalk ?? "live", options: [
@@ -4105,6 +4151,7 @@ export default {
       return beginTalk(owner, true)
     }
     const openTalk = () => {
+      if (talk()?.manual && talk().skip && !talk().side) endTalk()
       if (talk()) return endTalk()
       if (sideTalkTarget()) return openBtwTalk()
       return beginTalk(rt.route.sessionID())
@@ -4121,7 +4168,7 @@ export default {
     // Changes to a session's activity or panel contents must not restart
     // the native listener. Only track transitions into and out of chat.
     const canHold = createMemo(() => {
-      if (!optionMode() || !terminalVisible() || talk() || screen() || panelHeld() || asking() || rt.dialog.depth()) return false
+      if (!optionMode() || !terminalVisible() || talk() && !(talk().replyOnly && !talk().mac && !talk().side) || screen() || panelHeld() || asking() || rt.dialog.depth()) return false
       const editor = promptEditor()
       const owner = rt.route.sessionID()
       return rt.input.isEditor(editor) && focusedEditor() === editor && !(owner && rt.sessions.parent(owner))
@@ -4161,6 +4208,7 @@ export default {
           setFocusedEditor(rt.input.focused())
           if (!canHold() || signal.aborted || rt.route.sessionID() !== owner) return
           transferred = true
+          if (talk()?.replyOnly) endTalk()
           await beginTalk(owner, false, { stop, audio: input, draft })
         } finally {
           if (!transferred) {

@@ -306,6 +306,21 @@ test("hold to talk releases into a draft or sends one turn, and cancels on drag 
     await wait("by('draft').value === 'Keep this. The new draft. Send this.'")
     assert.equal(host.sent.length, 1)
     assert.equal(host.clips.length, 3)
+    // Accelerate only the recorder limit. A late pointer release cannot
+    // submit it, even if auto-send is on and the first upload fails.
+    await run(`by("auto-send").click()
+      const timer = window.setTimeout.bind(window)
+      window.setTimeout = (fn, ms, ...args) => timer(fn, ms === 118000 ? 300 : ms, ...args)`)
+    host.hold = res => res.writeHead(503).end()
+    const limited = await press()
+    await wait("by('play-reply').textContent === 'Retry to draft'")
+    await release(limited)
+    host.hold = undefined
+    host.transcript = "Recovered words."
+    await run("by('play-reply').click()")
+    await wait("by('draft').value.endsWith('Send this. Recovered words.')")
+    assert.equal(host.sent.length, 1)
+    assert.equal(host.clips[3].bytes, host.clips[4].bytes)
     await run("ctx.close()")
   })
 })

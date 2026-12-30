@@ -647,6 +647,8 @@ if scenario == "companion":
             if self.path.endswith("/transcriptions") and draft_audio in data:
                 self.reply(json.dumps(dict(text="Harbor draft caption")).encode())
             elif self.path.endswith("/transcriptions") and audio in data:
+                if (mac / "offline").exists():
+                    return self.send_error(503)
                 text = "Hold Main for side talk" if (mac / "hold-main").exists() else "Tell me about the harbor."
                 if (mac / "side-prefix").exists():
                     (mac / "side-prefix").unlink()
@@ -5882,7 +5884,29 @@ def check_companion():
     step("Release sends to Main and plays one answer", lambda: len(called("talk.play")) == played + 1, 20)
     (mac / "option-up").unlink()
     step("Another hold is available without a click", redrawn(lambda: any("Hold right Option to talk" in line for line in screen())), 12)
-    os.write(master, b"\x1b")
+    for offline in (False, True):
+        (mac / "option-limit").touch()
+        (mac / "option-down").touch()
+        step("A long turn shows its caption", redrawn(lambda: any("Harbor draft caption" in line for line in screen())), 12)
+        (mac / "option-down").unlink()
+        if offline: (mac / "offline").touch()
+        (mac / "option-up").touch()
+        if offline:
+            step("Failed transcript offers recovery", redrawn(lambda: any("Recover recording" in line for line in screen())), 12)
+            (mac / "offline").unlink()
+            command("/voice")
+            dialog_ready()
+            step("Recovery stays in this chat", redrawn(lambda: any("retry transcription" in line for line in screen())))
+            os.write(master, b"recover recording")
+            step("Recover only to draft", lambda: focus_state().get("text") == "recover recording")
+            settle()
+            os.write(master, b"\r")
+        step("Timeout preserves one draft even with auto-send enabled", lambda: focus_state().get("text") == "Tell me about the harbor.", 12)
+        (mac / "option-limit").unlink()
+        (mac / "option-up").unlink()
+        assert len(called("talk.play")) == played + 1
+        os.write(master, b"\x01\x0b")
+        prompt_ready()
     prompt_ready()
     command("/screens")
     step("/screens lists the shot", redrawn(lambda: any(" SCREENS" in line.upper() for line in screen()) and any("open on your Mac" in line for line in screen())), 20)

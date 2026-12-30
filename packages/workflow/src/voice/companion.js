@@ -15,20 +15,22 @@ export function companionAudio({ open, pressed, destination }) {
     if (!active || active.session !== session || active.id !== message.talkID) throw new Error("This voice session is closed.")
     return active
   }
-  const use = async (message, session, work) => {
+  const use = async (message, session, work, playback = false) => {
     const current = owner(message, session)
-    if (!current.audio || current.job) throw new Error("The audio device is busy.")
+    // A held-key watcher can overlap output, never another capture.
+    const lane = playback && current.interruptHold ? "playback" : "job"
+    if (!current.audio || current[lane]) throw new Error("The audio device is busy.")
     clearTimeout(current.timer)
     const job = new AbortController()
-    current.job = job
+    current[lane] = job
     try {
       const signal = AbortSignal.any([job.signal, current.life.signal])
       const reply = await work(current.audio, signal)
       signal.throwIfAborted()
       return reply
     } finally {
-      current.job = undefined
-      if (current === active) {
+      current[lane] = undefined
+      if (current === active && !current.job && !current.playback) {
         current.timer = setTimeout(() => close(session), current.capture ? 35000 : 300000)
         current.timer.unref?.()
       }
@@ -54,9 +56,10 @@ export function companionAudio({ open, pressed, destination }) {
           }
           if (message.hold === true) shortcuts.add(session)
           current.audio = audio
+          current.interruptHold = message.hold === true && audio.interruptHold === true
           current.timer = setTimeout(() => close(session), 35000)
           current.timer.unref?.()
-          return { renew: true, manual: true, hold: message.hold === true, bargeIn: audio.bargeIn === true, ...(message.captureOnly && audio.draftPlayer && { draftReply: true }) }
+          return { renew: true, manual: true, ...(current.interruptHold && { interruptHold: true }), hold: message.hold === true, bargeIn: audio.bargeIn === true, ...(message.captureOnly && audio.draftPlayer && { draftReply: true }) }
         } catch (error) {
           if (active === current) close(session)
           throw error
@@ -89,7 +92,12 @@ export function companionAudio({ open, pressed, destination }) {
           capture.result = audio.listen({ signal: current.life.signal, show, preview, ...(manual && { manual: true }) }).then(
             (bytes) => {
               capture.done = true
-              capture.data = bytes?.toString("base64")
+              if (bytes?.draftOnly && !message.draftRecovery) {
+                capture.error = new Error("Manual recording interrupted. Update NurelCode on both machines for draft recovery.")
+                return
+              }
+              capture.draftOnly = bytes?.draftOnly
+              capture.data = (bytes?.bytes ?? bytes)?.toString("base64")
             },
             (error) => { capture.error = error },
           ).then(() => capture.update.resolve())
@@ -101,7 +109,7 @@ export function companionAudio({ open, pressed, destination }) {
           current.capture = undefined
           if (capture.error) throw capture.error
           if (!manual && audio.releaseMic) await audio.pause?.()
-          return { data: capture.data }
+          return { data: capture.data, ...(capture.draftOnly && { draftOnly: capture.draftOnly }) }
         }
         capture.update = Promise.withResolvers()
         const preview = capture.preview
@@ -139,9 +147,11 @@ export function companionAudio({ open, pressed, destination }) {
             active = undefined
           }
         }
-      }),
+      }, true),
       "talk.interrupt": (message, session) => {
-        owner(message, session).job?.abort()
+        const current = owner(message, session)
+        if (current.interruptHold) current.playback?.abort()
+        else current.job?.abort()
         return {}
       },
       "talk.close": (message, session) => {
@@ -177,6 +187,7 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false, hol
   signal.throwIfAborted()
   return {
     close,
+    interruptHold: hold && opened?.interruptHold === true,
     bargeIn: opened?.bargeIn === true,
     draftPlayer: opened?.draftReply && {
       arm() { draftReply = true },
@@ -186,7 +197,7 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false, hol
         if (closed) void request("close").catch(() => {})
       },
     },
-    renew: opened?.renew ? () => request("wait") : undefined,
+    renew: opened?.renew && !opened.interruptHold ? () => request("wait") : undefined,
     async listen({ show, preview, manual = false } = {}) {
       if (manual && opened?.manual !== true || hold && !opened?.hold) {
         close()
@@ -204,10 +215,13 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false, hol
       }
       try {
         while (!closed) {
-          const listening = request("listen", { monitor: true, captions: Boolean(preview), ...(manual && { manual: true }) })
+          const listening = request("listen", { monitor: true, captions: Boolean(preview), ...(manual && { manual: true, draftRecovery: true }) })
           const reply = await (manual ? Promise.race([listening, failed.promise]) : listening)
           signal.throwIfAborted()
-          if (!reply.pending) return reply.data ? Buffer.from(reply.data, "base64") : undefined
+          if (!reply.pending) {
+            const bytes = reply.data ? Buffer.from(reply.data, "base64") : undefined
+            return reply.draftOnly ? { bytes, draftOnly: reply.draftOnly } : bytes
+          }
           if (reply.phase) show?.(reply.phase, manual && reply.canFinish ? finish : undefined)
           if (preview && typeof reply.preview === "string" && reply.preview.length <= 220000) preview(Buffer.from(reply.preview, "base64"))
         }

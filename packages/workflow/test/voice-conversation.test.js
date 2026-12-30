@@ -444,3 +444,58 @@ test("holding Option buffers the latest caption during setup and only release ca
     assert.deepEqual(events.slice(1), automatic ? ["send The harbor is ready.", "reply"] : ["draft The harbor is ready."])
   }
 })
+
+test("forced stops and transcription failures retain the recording without a chat post", async () => {
+  const bytes = Buffer.alloc(640)
+  for (const offline of [false, true]) {
+    let recovered
+    await converse({
+      signal: AbortSignal.timeout(3000), ready: () => true, manual: true, hold: true,
+      audio: { listen: async () => ({ bytes, draftOnly: "Limit reached" }), close() {} },
+      show() {}, speech: { async transcribe() {
+        if (offline) throw new Error("offline")
+        return "The complete instruction."
+      } },
+      recover(item) { recovered = item },
+      send() { assert.fail("incomplete speech sent") },
+    })
+    if (offline) assert.equal(recovered.bytes, bytes)
+    else assert.equal(recovered.text, "The complete instruction.")
+  }
+})
+
+test("right Option cuts a spoken reply and captures the very same press", async () => {
+  const messages = []
+  const playing = Promise.withResolvers()
+  let count = 0
+  let cut = false
+  const signal = AbortSignal.timeout(3000)
+  await converse({
+    signal, manual: true, hold: true, ready: () => true,
+    audio: {
+      interruptHold: true,
+      async listen({ show }) {
+        count++
+        if (count === 1) return Buffer.from("First task")
+        if (count > 2) return
+        show("Hold right Option to talk")
+        await playing.promise
+        show("Opening microphone")
+        return Buffer.from("New direction")
+      },
+      async play(bytes, options) {
+        if (messages.length > 1) return
+        playing.resolve()
+        await new Promise(resolve => options.signal.addEventListener("abort", resolve, { once: true }))
+        cut = true
+      },
+      close() {},
+    },
+    show() {}, speech: { transcribe: async ({ bytes }) => bytes.toString(), reply: text => text },
+    send(text) { messages.push(text); return "receipt" },
+    answer: () => "Everything is ready.",
+  })
+  assert.equal(cut, true)
+  assert.equal(signal.aborted, false)
+  assert.deepEqual(messages, ["First task", "New direction"])
+})

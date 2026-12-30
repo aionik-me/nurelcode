@@ -16,8 +16,8 @@ import { rendezvousFolder } from "../folders.js"
 const run = promisify(execFile)
 const RATE = 16000
 const FRAME_BYTES = RATE * 2 / 50
-const CAPTURE_MS = 30000
-const FRAME_LIMIT = CAPTURE_MS / 20
+const FRAME_LIMIT = 30 * 50
+const MANUAL_FRAMES = 120 * 50
 
 export async function openAudio({ confirm = false, approvedHold = false, signal, destination, hold = false, captureOnly = false } = {}) {
   signal?.throwIfAborted()
@@ -38,7 +38,7 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
   const controller = new AbortController()
   const active = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal
   const filters = input.args.some(arg => arg.includes("highpass=f=100")) ? [100] : []
-  const bargeIn = !captureOnly && preference.bargeIn === true
+  const bargeIn = !hold && !captureOnly && preference.bargeIn === true
   const state = { busy: false, resumeAt: 0 }
   const close = () => controller.abort()
 
@@ -69,7 +69,8 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
   }
 
   function play(operation, { signal, interruptible } = {}, reference) {
-    return perform(async current => {
+    const cutPlayback = hold && new AbortController()
+    const playing = perform(async current => {
       if (!interruptible || !reference || !state.capture) {
         // Do not let buffered microphone samples or the last reflection of
         // playback become the start of the next turn, including after Skip.
@@ -85,7 +86,13 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
       } finally {
         monitor.detach()
       }
-    }, signal)
+    }, hold && signal ? AbortSignal.any([signal, cutPlayback.signal]) : hold ? cutPlayback.signal : signal)
+    if (!hold) return playing
+    const playback = { stop: () => cutPlayback.abort(), playing }
+    state.playback = playback
+    return playing.finally(() => {
+      if (state.playback === playback) state.playback = undefined
+    })
   }
 
   const audio = {
@@ -93,7 +100,7 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
     releaseMic: preference.releaseMic === true,
     captions: preference.captions !== false,
     listen: ({ signal, show, preview, manual = false } = {}) => perform(async (current) => {
-      if (state.resumeAt > Date.now()) await delay(state.resumeAt - Date.now(), undefined, { signal: current })
+      if (!manual && state.resumeAt > Date.now()) await delay(state.resumeAt - Date.now(), undefined, { signal: current })
       if (!state.capture) {
         // Device indices can change while the microphone is released.
         if (state.reopen && preference.microphone) {
@@ -142,9 +149,13 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
   const { holdOption } = await import("./mac.js")
   return {
     ...audio,
+    interruptHold: true,
     listen: ({ signal, show, preview }) => holdOption(signal ? AbortSignal.any([signal, active]) : active, show,
       async (signal, show) => {
-        await ownMicrophone(signal)
+        // Stop the speaker on this Mac without waiting for a network round trip.
+        const playback = state.playback
+        playback?.stop()
+        await Promise.all([ownMicrophone(signal), playback?.playing.catch(() => {})])
         return audio.listen({ signal, show, manual: true, preview })
       }),
   }
@@ -316,8 +327,10 @@ function capture(input, active, prompt) {
     state.turn = undefined
     if (turn.signal !== active) turn.signal.removeEventListener("abort", stop)
     if (turn.signal.aborted) return turn.reject(turn.signal.reason)
+    if (turn.finish && (turn.done || error) && turn.vad.started) {
+      return turn.resolve({ bytes: turn.vad.audio(), draftOnly: error ? "Microphone interrupted" : "Two-minute limit reached" })
+    }
     if (error) return turn.reject(error)
-    if (turn.finish && turn.done) return turn.reject(new Error("Push-to-talk reached 30 seconds. Nothing was sent."))
     if (turn.vad.cutoff && turn.done) return turn.reject(new Error("Voice stopped before a pause. Nothing was sent. Try a shorter turn."))
     turn.resolve(turn.vad.audio())
   }
@@ -343,6 +356,10 @@ function capture(input, active, prompt) {
         turn.show?.("Listening")
       }
       return
+    }
+    if (turn.finish && !turn.warned && turn.vad.nearLimit && !done) {
+      turn.warned = true
+      turn.show?.("15 seconds left · then saved to draft", turn.finish)
     }
     if (!turn.announced && turn.vad.started) {
       turn.announced = true
@@ -489,6 +506,7 @@ function detector(interrupting = false, reference, manual = false) {
       state.tail = 75
     },
     get frames() { return spoken.length },
+    get nearLimit() { return state.duration >= MANUAL_FRAMES - 15 * 50 },
     get paused() { return gate.quiet > RATE * 0.15 },
     get cutoff() { return gate.started && !state.ended },
     add(bytes) {
@@ -531,13 +549,14 @@ function detector(interrupting = false, reference, manual = false) {
         if (manual) {
           // Silence inside a manually delimited utterance is intentional.
           state.ended = false
-          if (++state.duration >= FRAME_LIMIT) return true
+          if (++state.duration >= MANUAL_FRAMES) return true
+          continue
         }
         if (state.ended || spoken.length >= FRAME_LIMIT) return true
       }
       return false
     },
-    audio(window = FRAME_LIMIT) {
+    audio(window = spoken.length) {
       if (!gate.started) return
       // Preserve a short pause at the end without uploading the full silence used to detect it.
       const pcm = Buffer.concat(spoken.slice(Math.max(0, spoken.length - window), spoken.length - Math.max(0, gate.quiet / (FRAME_BYTES / 2) - 8)))

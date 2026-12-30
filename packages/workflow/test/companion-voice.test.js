@@ -321,3 +321,37 @@ test("shortcut approval belongs only to the same Mac connection and never author
   }
   assert.deepEqual(approvals, [false, true, undefined, false])
 })
+
+test("SSH right Option can interrupt playback without cancelling the next recording", async t => {
+  const playing = Promise.withResolvers()
+  const stopped = Promise.withResolvers()
+  const server = await companion(t, { openAudio: async () => ({
+    interruptHold: true,
+    async listen({ show, signal }) {
+      show("Hold right Option to talk")
+      await playing.promise
+      show("Opening microphone")
+      await stopped.promise
+      signal.throwIfAborted()
+      return { bytes: wav, draftOnly: "Two-minute limit reached" }
+    },
+    async play(bytes, { signal }) {
+      playing.resolve()
+      await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }))
+      stopped.resolve()
+    },
+    close() {},
+  }) })
+  const owner = await server.client()
+  const signal = AbortSignal.timeout(4000)
+  const audio = await remoteAudio(owner.link, talkID, signal, false, true)
+  assert.equal(audio.interruptHold, true)
+  const reader = new AbortController()
+  const input = audio.listen({ manual: true, show(phase) {
+    if (phase === "Opening microphone") reader.abort()
+  } })
+  await assert.rejects(audio.play(wav, { signal: reader.signal, interruptible: true }))
+  assert.deepEqual(await input, { bytes: wav, draftOnly: "Two-minute limit reached" })
+  assert.equal(signal.aborted, false)
+  audio.close()
+})

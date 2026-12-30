@@ -53,7 +53,8 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     dictate.hidden = Boolean(live?.running)
     speaker.hidden = Boolean(live?.running || capture || active?.phase === "blocked")
     by("voice").classList.toggle("live", Boolean(live?.running))
-    play.hidden = active?.phase !== "blocked"
+    play.hidden = active?.phase !== "blocked" && active?.phase !== "retry"
+    play.textContent = active?.phase === "retry" ? "Retry to draft" : "Play reply"
     stop.hidden = !active && !live?.running
     stop.textContent = live?.running ? "Stop live" : capture ? "Cancel" : "Stop"
     conversation.hidden = !live
@@ -86,6 +87,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     active = undefined
     if (op) {
       window.clearTimeout(op.timer)
+      window.clearTimeout(op.warning)
       op.request?.abort()
       op.picker?.remove()
       if (op.recorder) {
@@ -147,7 +149,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   async function post(op, route, body, type) {
     op.request = new window.AbortController()
     op.timer = window.setTimeout(() => {
-      if (active === op) fail(op, "Voice request timed out. Please try again.")
+      if (active === op) op.request.abort()
     }, 90000)
     const response = await window.fetch(route, {
       method: "POST", body, headers: { "Content-Type": type },
@@ -167,7 +169,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
       return fail(op, "Choose a supported audio file, such as WAV or MP3.")
     }
     op.phase = "transcribing"
-    message(op.live || op.hold && autoSend ? "Transcribing your turn…" : "Transcribing to draft…")
+    message(!op.draftOnly && (op.live || op.hold && autoSend) ? "Transcribing your turn…" : "Transcribing to draft…")
     host.changed()
     try {
       const response = await post(op, "voice/transcribe", clip, format)
@@ -179,9 +181,10 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
         discard("No clear words. Nothing sent. Listening again…")
         return live.listen(900)
       }
-      if (!text) return fail(op, "No speech detected. Try again or type below.")
+      if (!text && !op.hold) return fail(op, "No speech detected. Try again or type below.")
+      if (!text) throw new Error("Empty transcript")
       if (op.live) misses = 0
-      if ((op.live || op.hold) && autoSend) {
+      if (!op.draftOnly && (op.live || op.hold) && autoSend) {
         if (text.length > draft.maxLength) return pause("The spoken turn was too long. Start again with a shorter message.")
         discard("Sending your spoken turn…")
         if (!await host.send(text, op.hold) && live?.running) pause("Live conversation paused. Check the chat before starting again.")
@@ -191,12 +194,19 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
       const next = draft.value + (draft.value && !/\s$/.test(draft.value) ? " " : "") + text
       if (next.length > draft.maxLength) return fail(op, "That transcript won't fit. Shorten your draft and try again.")
       draft.value = next
-      discard("Added to draft. Review before sending.")
+      discard(op.draftOnly ? "Recording saved to draft. Nothing sent." : "Added to draft. Review before sending.")
       if (op.live) return live.listen(0)
       draft.focus({ preventScroll: true })
       draft.setSelectionRange(next.length, next.length)
     } catch {
-      if (current(op)) fail(op, "Couldn't transcribe this clip. Try again or type below.")
+      if (!current(op)) return
+      if (!op.hold) return fail(op, "Couldn't transcribe this clip. Try again or type below.")
+      window.clearTimeout(op.timer)
+      op.phase = "retry"
+      op.draftOnly = true
+      op.clip = clip
+      message("Transcription failed. Retry this recording or cancel to discard it.")
+      host.changed()
     }
   }
 
@@ -242,7 +252,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
         stream.getTracks().forEach((track) => track.stop())
         window.clearTimeout(op.timer)
         if (op.phase !== "finishing") return discard("Recording was interrupted. Try again or type below.")
-        if (op.hold && autoSend && approvedHold !== op.session) {
+        if (!op.draftOnly && op.hold && autoSend && approvedHold !== op.session) {
           if (!window.confirm("With Auto-send on, releasing Hold to talk sends your words to Main and reads the reply aloud. Send this recording?")) return discard("Recording cancelled.")
           if (!current(op)) return
           approvedHold = op.session
@@ -252,11 +262,16 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
       recorder.onerror = () => { if (current(op)) discard("Recording failed. Try again or type below.") }
       recorder.start(1000)
       op.phase = "recording"
+      // Leave two seconds for the browser to flush the final encoded packet.
+      if (op.hold) op.warning = window.setTimeout(() => {
+        if (current(op) && op.phase === "recording") message("15 seconds left · then saved to draft")
+      }, 103000)
       op.timer = window.setTimeout(() => {
         if (!current(op)) return
-        if (op.hold) return discard("Recording reached 60 seconds. Try a shorter turn.")
+        op.pointer = undefined
+        op.draftOnly = true
         finish(op)
-      }, 60000)
+      }, op.hold ? 118000 : 60000)
       message(!op.hold ? "Recording · Finish to add to draft · 60 seconds max"
         : pointer === undefined ? "Recording · Tap Finish when done" : "Recording · Drag away to cancel")
       host.changed()
@@ -386,7 +401,11 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   }
   stop.onclick = () => pause()
   skip.onclick = () => { if (active?.live) ended(active) }
-  play.onclick = () => { if (active?.phase === "blocked" && current(active)) return listen(active) }
+  play.onclick = () => {
+    if (!active || !current(active)) return
+    if (active.phase === "retry") return transcribe(active, active.clip)
+    if (active.phase === "blocked") return listen(active)
+  }
 
   return {
     render, reset,

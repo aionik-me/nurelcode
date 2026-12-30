@@ -771,3 +771,33 @@ test("right Option only returns audio on release and discards a focus loss", asy
     assert.deepEqual(phases, ["Release right Option, then hold again", "Hold right Option to talk", "Opening microphone", "Recording · release right Option"])
   }
 })
+
+test("manual capture retains two minutes at the limit and warns before stopping", { skip: !supported }, async t => {
+  const pcm = Buffer.alloc(FRAME * 6010)
+  for (let i = 0; i < pcm.length; i += 2) pcm.writeInt16LE(syllable(i), i)
+  const device = await fixture(t, pcm)
+  await device.run(`
+    const audio = await openAudio()
+    try {
+      const phases = []
+      const result = await audio.listen({ manual: true, signal: AbortSignal.timeout(5000), show: text => phases.push(text) })
+      assert.ok(phases.some(text => text.includes("seconds left")))
+      assert.match(result.draftOnly, /limit/)
+      assert.equal(result.bytes.length, 44 + 120 * 32000)
+      assert.deepEqual(result.bytes.subarray(44), (await readFile(at("pcm"))).subarray(0, 120 * 32000))
+    } finally { audio.close() }
+  `)
+})
+
+test("a held key returns the timed-out draft without waiting for key-up", async () => {
+  const { optionTurn } = await import("../src/voice/mac.js")
+  const { createInterface } = await import("node:readline")
+  const { PassThrough } = await import("node:stream")
+  const keys = new PassThrough()
+  const events = createInterface({ input: keys })
+  const cutoff = { draftOnly: "Two-minute limit reached", bytes: Buffer.from("draft") }
+  const capture = optionTurn(events, AbortSignal.timeout(2000), () => {}, async () => cutoff)
+  keys.write("ready\ndown\n")
+  assert.equal(await capture, cutoff)
+  keys.end()
+})

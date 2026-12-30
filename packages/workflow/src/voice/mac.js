@@ -124,10 +124,10 @@ export async function optionTurn(events, signal, show, record) {
         show?.("Opening microphone")
         recording = record(AbortSignal.any([signal, controller.signal]), (phase, done) => {
           if (done) finish = done
-          show?.(done ? "Recording · release right Option" : phase)
+          show?.(done && !phase.includes("seconds left") ? "Recording · release right Option" : phase)
         })
         // Wake the reader on permission failure or recording timeout.
-        recording.catch(() => events.close?.())
+        recording.then(result => { if (result?.draftOnly) events.close?.() }, () => events.close?.())
       }
       if (event === "up" && recording) {
         if (!finish) throw new Error("Released before the microphone was ready. Nothing sent.")
@@ -137,7 +137,10 @@ export async function optionTurn(events, signal, show, record) {
     }
     signal.throwIfAborted()
     controller.abort()
-    if (recording) await recording
+    if (recording) {
+      const result = await recording
+      if (result?.draftOnly) return result
+    }
     throw new Error("Right Option stopped. Nothing sent. Check Push to talk in /voice.")
   } finally {
     controller.abort()

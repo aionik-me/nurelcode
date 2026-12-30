@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises"
+import { waitForSpeech } from "./shortcut.js"
 import { voiceTurns } from "./turn.js"
 import { talkBrief } from "../mobile/voice.js"
 
@@ -35,7 +36,7 @@ export async function sendVoiceTurn({ signal, ready, sessions, owner, text, lead
   throw new Error("Chat changed. Nothing sent.")
 }
 
-export async function converse({ signal, manual = false, hold = false, audio, speech, ready, send, answer, started, show, insert, notice = () => {}, openSide, target = "Main", acknowledgments = true, captions = true }) {
+export async function converse({ signal, manual = false, hold = false, audio, speech, ready, send, answer, started, show, insert, recover, notice = () => {}, openSide, target = "Main", acknowledgments = true, captions = true }) {
   const check = () => {
     signal.throwIfAborted()
     if (!ready()) throw new Error("Chat changed or needs your attention. Resume with /talk.")
@@ -43,11 +44,16 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
   const turns = voiceTurns()
   let misses = 0
   let outages = 0
+  let next
   try {
     if (!hold) show("Opening microphone")
     while (!signal.aborted) {
       check()
+      const input = next ? await next : audio
+      next = undefined
+      check()
       const draft = new AbortController()
+      let warning
       let finish
       let pendingPreview = false
       let caption
@@ -61,33 +67,44 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
           .then(text => {
             if (current.aborted || !ready() || !turns.accepts(text, true)) return
             caption = text
-            show(hold ? "Recording · release right Option" : manual ? "Recording" : "You · draft", undefined, finish, caption)
+            show(warning ?? (hold ? "Recording · release right Option" : manual ? "Recording" : "You · draft"), undefined, finish, caption)
           }).catch(() => {}).finally(() => { pendingPreview = false })
       } : undefined
-      const bytes = await Promise.resolve(audio.listen({ signal, ...(manual && { manual }), preview, show: (phase, sendNow) => {
+      const recording = await Promise.resolve(input.listen({ signal, ...(manual && { manual }), preview, show: (phase, sendNow) => {
         if (hold && phase === "Hold right Option to talk") return show(phase + (insert ? " · draft" : " · auto-send"))
         finish = sendNow
+        if (manual && phase.includes("seconds left")) warning = phase
+        if (warning) return show(warning, undefined, finish, caption)
         if (manual && sendNow) return show(insert ? "Recording · draft" : "Recording · auto-send", undefined, finish, caption)
         if (caption) return
         if (phase !== "Listening") return show(insert ? phase.replace("pause to send", "pause to add") : phase, undefined, finish)
         show(misses ? "No clear words · listening again" : insert ? "Listening · draft only" : "Listening · auto-send")
       } })).finally(() => draft.abort())
       check()
+      const bytes = recording?.bytes ?? recording
       if (!bytes && manual) return "No speech detected. Nothing sent."
       if (!bytes) return "Microphone closed. Start Talk again."
       show("Transcribing", undefined, undefined, caption)
-      const text = await Promise.resolve(speech.transcribe({ bytes, mime: "audio/wav" }, signal, { allowSilence: true })).catch(error => {
+      const text = await Promise.resolve().then(() => speech.transcribe({ bytes, mime: "audio/wav" }, signal, { allowSilence: true })).catch(error => {
         signal.throwIfAborted()
+        if (manual && recover) return
         if (!error.transient || error.voiceStage !== "transcriptions" || ++outages >= 3) throw error
         notice("Transcription unavailable. Nothing sent to chat. Please repeat your last turn.")
       })
+      if (manual && recover && !text) return recover({ bytes, reason: "Transcription failed" })
       if (manual && text === undefined) return
       if (text === undefined) continue
       outages = 0
       check()
+      if (manual && recover && (recording.draftOnly || text.length > 12000))
+        return recover({ text, reason: recording.draftOnly || "Long transcript" })
+      if (recording.draftOnly) {
+        insert?.(text)
+        return recording.draftOnly + ". Nothing sent."
+      }
       if (text.length > 12000) return "Spoken turn too long. Start /talk again with a shorter message."
       if (!turns.accepts(text)) {
-        if (manual) return "No clear speech. Nothing sent."
+        if (manual) return recover?.({ text, reason: "Unclear transcript" }) ?? "No clear speech. Nothing sent."
         misses++
         if (misses >= 3) return "No clear speech in three turns. Nothing sent. Check your microphone input."
         continue
@@ -112,13 +129,30 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
       if (!manual && audio.releaseMic) await audio.pause?.()
       check()
       show(`Sending to ${target}`, undefined, undefined, message)
-      const receipt = await send(message)
+      const receipt = await Promise.resolve().then(() => send(message)).catch(error => {
+        if (!manual || !recover || signal.aborted) throw error
+      })
+      if (!receipt && manual && recover) return recover({ text, reason: "Send unconfirmed · check chat before resending" })
       if (!receipt) throw new Error("Check the chat before repeating your request.")
-      await readVoiceAnswer({ receipt, answer, started, target, speech, audio, signal, show, check, notice, acknowledgments, turns: manual ? undefined : turns })
+      // Wait for the next physical press alongside delivery of this receipt.
+      // Interrupt only the reader. Main's generation has its own lifetime.
+      const delivery = new AbortController()
+      const interruptible = hold && audio.interruptHold && target === "Main"
+      if (interruptible) {
+        next = waitForSpeech(audio, signal, captions, () => {})
+        next.then(() => delivery.abort(), () => delivery.abort())
+      }
+      try {
+        await readVoiceAnswer({ receipt, answer, started, target, speech, audio,
+          signal: AbortSignal.any([signal, delivery.signal]), show, check, notice, acknowledgments, turns: manual ? undefined : turns })
+      } catch (error) {
+        if (signal.aborted || !delivery.signal.aborted) throw error
+      }
+      if (interruptible && !delivery.signal.aborted) show("Hold right Option to talk · auto-send")
       if (manual && !hold) return
       // Give the output device a moment to drain before opening the mic again.
       if (!manual && !audio.bargeIn) await delay(100, undefined, { signal })
-      if (audio.releaseMic) show("Opening microphone")
+      if (!manual && audio.releaseMic) show("Opening microphone")
     }
   } catch (error) {
     if (error instanceof SupersededReply) return error.message
@@ -129,10 +163,10 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
 }
 
 // Both hands-free and manually submitted turns follow their own receipt.
-// Manual replies have no recorder, no listening loop and no holding cue.
+// Draft playback never opens a microphone. Held turns manage the key separately.
 export async function readVoiceAnswer({ receipt, answer, started, target, speech, audio, signal, show, check, notice, acknowledgments, turns }) {
   check()
-  const waiting = () => show(turns ? `${target} working · mic paused` : `${target} working · mic off`)
+  const waiting = () => show(audio.interruptHold ? target + " working · hold right Option to interrupt" : turns ? `${target} working · mic paused` : `${target} working · mic off`)
   waiting()
   const start = Date.now()
   const pending = new AbortController()
@@ -145,7 +179,7 @@ export async function readVoiceAnswer({ receipt, answer, started, target, speech
       reply = answer(receipt)
       if (reply !== undefined) break
       // Tool and agent work can take minutes. Keep the receipt until it
-      // completes or Talk is stopped, without accepting new input.
+      // completes or the user interrupts delivery.
       if (Date.now() - renewed >= 60000) {
         await audio.renew?.()
         renewed = Date.now()
@@ -188,7 +222,8 @@ export async function readVoiceAnswer({ receipt, answer, started, target, speech
     if (answer(receipt) !== reply) throw new SupersededReply("The conversation changed. Check the latest response.")
     playbackStarted = true
     turns?.speaking(line)
-    show(turns && audio.bargeIn && phase === "Speaking" ? phase + " · Talk to interrupt" : phase, interrupt)
+    show(audio.interruptHold ? phase + " · hold right Option to interrupt" :
+      turns && audio.bargeIn && phase === "Speaking" ? phase + " · Talk to interrupt" : phase, interrupt)
   }
   try {
     await speak(line, speech, audio, sound, speaking, true)

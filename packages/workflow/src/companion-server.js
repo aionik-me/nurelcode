@@ -443,6 +443,7 @@ export function fakeProvider(folder) {
       let turns = 0
       return {
         captions: true,
+        interruptHold: hold,
         draftPlayer: { play: (bytes) => log({ op: "talk.reply", size: bytes.length }) },
         async listen({ preview, manual, show, signal }) {
           await log({ op: "talk.listen" })
@@ -457,7 +458,8 @@ export function fakeProvider(folder) {
             show("Recording · release right Option")
             preview?.(await readFile(path.join(folder, "draft.wav")))
             await wait("option-up")
-            return readFile(path.join(folder, "talk.wav"))
+            const bytes = await readFile(path.join(folder, "talk.wav"))
+            return existsSync(path.join(folder, "option-limit")) ? { bytes, draftOnly: "Two-minute limit reached" } : bytes
           }
           if (manual) await new Promise(resolve => show("Listening", resolve))
           if (!turns && preview && existsSync(path.join(folder, "draft.wav"))) {

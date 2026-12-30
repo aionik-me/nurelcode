@@ -1500,9 +1500,19 @@ Choose **Push to talk** in `/voice` to set how Talk starts and finishes turns.
 **Auto-send** controls whether finishing a recording sends it or adds it to
 your draft. With live captions enabled, Connect transcribes short previews
 while you speak. Only the final transcript can be sent. Manual recordings
-allow pauses and close the mic before final transcription. Esc discards an unfinished turn. The terminal discards
-recordings that reach 30 seconds. On a [paired phone](../../docs/mobile/voice.md),
-hold **Hold to talk** and release to finish, or drag away to cancel.
+allow pauses and close the mic before final transcription. Esc discards
+an unfinished recording.
+
+- Hold right Option during Main’s spoken reply to stop playback and record
+  your next turn with that same press. Main keeps working. For SSH, update
+  both the Mac companion and the project host.
+- Push-to-talk warns you at 1 minute 45 seconds. At two minutes, the
+  transcript goes to your draft even with Auto-send on.
+- If transcription fails, open **/voice → Recover recording** in that chat.
+  The terminal holds up to three failed turns in memory for ten minutes.
+  Changing chats or closing NurelCode clears them. Recovery only adds a draft.
+- On a [paired phone](../../docs/mobile/voice.md), hold **Hold to talk** and
+  release to finish, or drag away to cancel.
 
 For hands-free conversation, enable **Auto-send** in `/voice`. This setting
 is saved on this host. Talk sends spoken turns separately from the text you

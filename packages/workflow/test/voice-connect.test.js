@@ -379,3 +379,30 @@ test("Talk retries a 502 once only when explicitly undispatched, and identifies 
   await assert.rejects(voice.transcribe(recording), { voiceStage: "transcriptions", transient: true, status: 502 })
   assert.equal(state.requests.filter(r => r.method === "POST").length, 4)
 })
+
+test("terminal voice trial sends English only on selected routes and never uploads local retries", async t => {
+  const { trialVoice } = await import("../src/voice/trial.js")
+  const { state, voice } = await gateway(t)
+  state.transcription = { ...transcription, input_formats: ["audio/wav"] }
+  const input = { mime: "audio/wav", bytes: Buffer.from(wav) }
+  input.bytes.writeUInt32LE(16000, 24)
+  input.bytes.writeUInt32LE(32000, 28)
+  const folder = await mkdtemp(path.join(tmpdir(), "voice-trial-"))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const env = { XDG_DATA_HOME: folder }
+  assert.throws(() => trialVoice(voice, "invalid", env), /Unknown/)
+  const local = trialVoice(voice, "tiny-en", env)
+  const hybrid = trialVoice(voice, "hybrid-en", env)
+  await assert.rejects(local.check(), /helper/)
+  await assert.rejects(local.transcribe(input), /recognition/)
+  await assert.rejects(local.transcribe(recording), /PCM/)
+  await assert.rejects(hybrid.transcribe(input, undefined, { preview: true }), /recognition/)
+  await assert.rejects(local.transcribe(input, AbortSignal.abort()), { name: "AbortError" })
+  assert.equal(state.requests.length, 0)
+  await voice.transcribe(input)
+  await hybrid.transcribe(input)
+  await trialVoice(voice, "connect-en").transcribe(input, undefined, { preview: true })
+  await voice.transcribe(input)
+  assert.deepEqual(state.requests.filter(item => item.method === "POST").map(item =>
+    item.body.toString().includes('name="language"\r\n\r\nen\r\n')), [false, true, true, false])
+})

@@ -165,7 +165,7 @@ export function connectVoice(registry, { env = process.env, transport = fetch, p
       }
       return synthesize(speech, offer, text, signal, format, voice)
     },
-    async transcribe({ bytes, mime }, signal, { allowSilence = false, preview = false } = {}) {
+    async transcribe({ bytes, mime }, signal, { allowSilence = false, preview = false, language } = {}) {
       // Reuse the negotiated format for disposable caption windows only.
       // request() still checks the account and project on each upload.
       const offer = preview && captionOffer ? captionOffer : await discover("transcriptions", signal)
@@ -177,6 +177,7 @@ export function connectVoice(registry, { env = process.env, transport = fetch, p
         throw new Error("Recording is empty or too large.")
       const form = new FormData()
       form.set("model", offer.model)
+      if (language === "en") form.set("language", language)
       form.set("file", new Blob([bytes], { type }), `recording.${recordings[type]}`)
       const reply = await request("transcriptions", offer.scope, signal, form, undefined, !preview)
       if (typeof reply?.text !== "string" || (allowSilence !== true && !reply.text.trim()) || reply.text.length > 16384 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(reply.text))

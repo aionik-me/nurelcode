@@ -3864,7 +3864,15 @@ export default {
         const hold = Boolean(shortcut)
         setOptionMode(preference.pushToTalk === "option")
         if (shortcut && (!manual || preference.pushToTalk !== "option" || draftMode !== shortcut.draft)) return
-        const speech = connectVoice(settings, { preference })
+        const connect = connectVoice(settings, { preference })
+        const trial = process.env.NURELCODE_VOICE_TRIAL
+        const speech = trial ? (await import("./voice/trial.js")).trialVoice(connect, trial) : connect
+        if (trial) {
+          signal.throwIfAborted()
+          signal.addEventListener("abort", speech.close, { once: true })
+          await speech.check()
+          notify("Voice trial", speech.label, "info")
+        }
         const capabilities = await speech.capabilities(signal)
         signal.throwIfAborted()
         const macVoice = !remote && process.platform === "darwin" && preference.macVoice
@@ -3913,7 +3921,7 @@ export default {
             try {
               const audio = remote
                 ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), capture, { captureOnly: true, advisor: true })
-                : await (await import("./voice/audio.js")).openAudio({ signal: capture, advisor: true, captureOnly: true })
+                : await (await import("./voice/audio.js")).openAudio({ signal: capture, advisor: true, localTrial: trial === "tiny-en", captureOnly: true })
               await runAdvisor({ audio, speech, advise, signal: capture, session, show: advice => {
                 const phase = [advice.phase, advice.transcribing && "transcribing", advice.thinking && "checking", advice.missed && "audio gaps"].filter(Boolean).join(" · ")
                 display(phase, advice, false, () => pause.abort())
@@ -3933,7 +3941,7 @@ export default {
         const keepManual = manual && !side && !preference.releaseMic
         const audio = shortcut?.audio ?? (remote
           ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, { captureOnly: draftMode, hold, keepManual })
-          : await (await import("./voice/audio.js")).openAudio({ signal, hold, keepManual, captureOnly: draftMode }))
+          : await (await import("./voice/audio.js")).openAudio({ signal, hold, keepManual, localTrial: trial === "tiny-en", captureOnly: draftMode }))
         const ended = await converse({ signal, manual, hold, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
           recover: ({ text, bytes, reason }) => {
             if (signal.aborted || !ready()) return
@@ -4285,7 +4293,7 @@ export default {
           ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, { captureOnly: draft, hold: true, keepManual: !preference.releaseMic }).finally(() => {
             if (shortcutApproval.pending === stop) shortcutApproval.pending = undefined
           })
-          : await (await import("./voice/audio.js")).openAudio({ signal, hold: true, keepManual: !preference.releaseMic, captureOnly: draft })
+          : await (await import("./voice/audio.js")).openAudio({ signal, hold: true, keepManual: !preference.releaseMic, localTrial: process.env.NURELCODE_VOICE_TRIAL === "tiny-en", captureOnly: draft })
         try {
           const input = await waitForSpeech(audio, signal, preference.captions !== false, phase => {
             if (!signal.aborted) setShortcutHint(phase.startsWith("Release") ? " Release ⌥ " : draft ? " Hold right ⌥ · draft " : " Hold right ⌥ · send ")

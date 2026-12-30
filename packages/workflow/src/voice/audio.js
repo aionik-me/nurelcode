@@ -19,7 +19,7 @@ const FRAME_BYTES = RATE * 2 / 50
 const FRAME_LIMIT = 30 * 50
 const MANUAL_FRAMES = 120 * 50
 
-export async function openAudio({ confirm = false, approvedHold = false, signal, destination, hold = false, keepManual = false, advisor = false, captureOnly = false } = {}) {
+export async function openAudio({ confirm = false, approvedHold = false, signal, destination, hold = false, keepManual = false, advisor = false, localTrial = false, captureOnly = false } = {}) {
   signal?.throwIfAborted()
   if (advisor && (!captureOnly || hold || keepManual)) throw new Error("Advisor requires a separate listening session.")
   const mac = process.platform === "darwin"
@@ -121,7 +121,7 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
           input.args[input.args.indexOf(option) + 1] = device.input
         }
         current.throwIfAborted()
-        state.capture = capture(input, active, state.prompt && !state.reopen, advisor)
+        state.capture = capture(input, active, state.prompt && !state.reopen, advisor, localTrial)
       }
       // finish() detaches the turn synchronously. The same pipe drains to
       // discard until the next press installs a fresh detector and callbacks.
@@ -332,12 +332,13 @@ async function microphonePermission(signal) {
 
 // Drain and discard between turns except during opted-in playback monitoring.
 // No preview or upload is possible until listen takes ownership of the turn.
-function capture(input, active, prompt, advisor) {
+function capture(input, active, prompt, advisor, localTrial) {
   const child = spawn(input.file, input.args, { env: audioEnvironment(), stdio: ["ignore", "pipe", "ignore"] })
   const state = { ready: false, odd: false }
   // Keep detecting speech on the recording device even while the SSH
   // client is fetching the previous clip. Never spool meeting audio to disk.
-  const meeting = advisor && { vad: detector(), clips: [], dropped: false }
+  const listenDetector = manual => detector(false, undefined, manual, localTrial)
+  const meeting = advisor && { vad: listenDetector(), clips: [], dropped: false }
   const stop = () => child.kill("SIGKILL")
   const timer = setTimeout(stop, prompt ? 45000 : 8000)
   const watchdog = setInterval(() => {
@@ -371,7 +372,7 @@ function capture(input, active, prompt, advisor) {
       while (meeting.vad.add(bytes, 500)) {
         const vad = meeting.vad
         bytes = vad.remainder
-        meeting.vad = detector()
+        meeting.vad = listenDetector()
         if (!vad.confirmed) continue
         if (meeting.clips.length === 3) {
           meeting.clips.shift()
@@ -397,7 +398,7 @@ function capture(input, active, prompt, advisor) {
     }
     if (!turn.vad.confirmed) {
       if (done) {
-        turn.vad = detector()
+        turn.vad = listenDetector()
         turn.done = false
         turn.show?.("Listening")
       }
@@ -461,14 +462,14 @@ function capture(input, active, prompt, advisor) {
     const pending = !manual ? state.monitor : undefined
     state.monitor = undefined
     const turn = { signal, show, preview, next: manual ? 25 : 60, resolve, reject,
-      aligned: pending?.aligned, done: pending?.done, vad: pending?.vad ?? detector(false, undefined, manual) }
+      aligned: pending?.aligned, done: pending?.done, vad: pending?.vad ?? listenDetector(manual) }
     if (manual) turn.finish = () => finish(turn)
     state.turn = turn
     if (signal !== active) signal.addEventListener("abort", stop, { once: true })
     if (meeting && meeting.clips.length) return finish(turn)
     if (turn.done && turn.vad.confirmed) return finish(turn)
     if (turn.done) {
-      turn.vad = detector()
+      turn.vad = listenDetector()
       turn.done = false
     }
     if (state.ready) show?.("Listening", turn.finish)
@@ -533,11 +534,11 @@ function capture(input, active, prompt, advisor) {
 
 // Fixed 20 ms frames keep the thresholds independent of recorder chunk sizes.
 // A short rolling buffer keeps the first sound while the detector confirms speech.
-function detector(interrupting = false, reference, manual = false) {
+export function detector(interrupting = false, reference, manual = false, localTrial = false) {
   const recent = []
   const history = []
   const spoken = []
-  let gate = speechGate(RATE, 0.1, interrupting, () => reference?.aligned)
+  let gate = speechGate(RATE, 0.1, interrupting, () => reference?.aligned, localTrial)
   const waveform = new Float32Array(FRAME_BYTES / 2)
   const state = { pending: Buffer.alloc(0), ended: false, duration: 0 }
   return {
@@ -580,7 +581,7 @@ function detector(interrupting = false, reference, manual = false) {
         if (started) spoken.push(frame)
         else {
           recent.push(frame)
-          if (recent.length > (interrupting ? 42 : 17)) recent.shift()
+          if (recent.length > (interrupting ? 42 : localTrial ? 50 : 17)) recent.shift()
           // Retain enough history for echo comparison without uploading
           // rejected speaker audio as the next utterance's first syllable.
           if (reference) {
@@ -588,7 +589,7 @@ function detector(interrupting = false, reference, manual = false) {
             if (history.length > 40) history.shift()
           }
           if (gate.started && reference?.matches(recent, history)) {
-            gate = speechGate(RATE, 0.1, interrupting, () => reference?.aligned)
+            gate = speechGate(RATE, 0.1, interrupting, () => reference?.aligned, localTrial)
             recent.length = 0
             continue
           }

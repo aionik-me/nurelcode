@@ -1,6 +1,6 @@
 // Runs in both the terminal and the embedded phone client. Levels are RMS
 // fractions of full scale. Count samples, since browser block sizes vary.
-export function speechGate(rate, attack = 0.06, interrupting = false, aligned) {
+export function speechGate(rate, attack = 0.06, interrupting = false, aligned, localTrial = false) {
   const candidate = []
   let gap = 0
   let floor = 0
@@ -90,7 +90,7 @@ export function speechGate(rate, attack = 0.06, interrupting = false, aligned) {
         return false
       }
       if (!started) {
-        const audible = level > Math.max(0.007, floor * 2.4)
+        const audible = level > Math.max(localTrial ? 0.0025 : 0.007, floor * 2.4)
         // During playback a single vowel can be speaker bleed. Require a
         // sustained phrase, allowing small gaps between syllables. Only use
         // the most recent 600 ms so unrelated noises cannot add up.
@@ -167,7 +167,7 @@ export function speechGate(rate, attack = 0.06, interrupting = false, aligned) {
       }
       // A lower release threshold keeps soft syllables. As the room changes,
       // allow background louder than the original floor after a strong phrase.
-      const threshold = Math.max(0.004, floor * 1.45, Math.min(0.007, peak * 0.08))
+      const threshold = Math.max(localTrial ? 0.0015 : 0.004, floor * 1.45, Math.min(0.007, peak * 0.08))
       const pause = phrase >= 0.55 * rate ? 1.1 : 0.8
       // Automatic gain can bring the room above the original threshold
       // during a pause. Look for a sustained drop to a stable level, allowing

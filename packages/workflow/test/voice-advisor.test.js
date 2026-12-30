@@ -246,6 +246,8 @@ test("Auto keeps import follow-ups in scope and recognizes a return to the meeti
   assert.equal(scope("Could we do 14 imports in parallel without changing it?"), "project")
   assert.equal(scope("How many seats are on the buses?"), "conversation")
   assert.equal(scope("Switching topics. How many guests?"), "conversation")
+  assert.equal(advisorScope("auto", "How many trials did mobile and desktop finish together?", { goal: "Verify trial counts" }, "project"), "project")
+  assert.equal(advisorScope("auto", "Unrelated, how many trials?", { goal: "Verify trial counts" }, "project"), "conversation")
   assert.equal(scope("What is the cooldown in player.gd?"), "project")
   assert.equal(scope("¿Qué indica current.sql?"), "project")
   assert.equal(advisorScope("conversation", "What does player.gd say?", undefined, "project", topics), "conversation")
@@ -272,6 +274,9 @@ test("Advisor handles a large noisy checkout, explicit filenames and quantitativ
   await writeFile(join(cwd, "stats.csv"), "region,accounts\nNorth,218\nSouth,148\nNorth,private@example.test,19\n")
   await writeFile(join(cwd, "weekly.md"), "Shipping cutoff Thursday 16:30 UTC.\n")
   execFileSync("git", ["add", "."], { cwd })
+  await writeFile(join(cwd, "runbook.md"), "Roll back the release above one percent errors.\n")
+  execFileSync("git", ["add", "runbook.md"], { cwd })
+  assert.match((await read("What's the rollback threshold in the runbook?"))["runbook.md:1"], /one percent/)
   const matches = await read("What is the maximum cobalt export retention policy?")
   assert.equal(matches["z.md:1"], "Cobalt export retention is 17 days.")
   assert.ok(!JSON.stringify(matches).includes("101 days") && !JSON.stringify(matches).includes("202 days"))
@@ -293,4 +298,17 @@ test("table calculations never combine unrelated labels, files or column types",
   assert.equal(tableSubtotal({ ...rows, "q.csv:4": "North,42" }), undefined)
   assert.equal(tableSubtotal({ ...rows, "q.csv:4": "West,42.8" }), undefined)
   assert.equal(tableSubtotal({ ...rows, "q.csv:4": "West,42,12" }), undefined)
+})
+
+test("Advisor totals matching prose counts without guessing unique counts or combining sources", async () => {
+  const { countAnswer } = await import("../src/voice/advisor-context.js")
+  const question = "How many checks did East and West complete together?"
+  const docs = { "report.md:3": "East completed 185 checks. West completed 112 checks." }
+  assert.match(countAnswer(docs, question).say, /297 checks/)
+  for (const other of ["unique checks", "runs", "checks per day"]) {
+    assert.equal(countAnswer(docs, question.replace("checks", other)), undefined)
+  }
+  assert.equal(countAnswer({ "report.md:3": "East completed 185 checks.", "report.md:4": "West completed 112 checks." }, question), undefined)
+  assert.equal(countAnswer({ ...docs, "report.md:4": "East completed 32 checks." }, question), undefined)
+  assert.equal(countAnswer({ "report.md:3": "East passed 185 checks. West failed 112 checks." }, question), undefined)
 })

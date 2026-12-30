@@ -13,7 +13,7 @@ export function advisorScope(mode, speech, project, previous, topics = [], lastP
   if (filenames(speech).length) return "project"
   if (/\b(?:repo(?:sitory)?|git(?:hub|lab)?|codebase|project|implementation|command|frame rate|function|endpoint|deploy(?:ment)?|release|installer|rollback|pull request|merge|commit|branch|sprint|milestone|build|tests?|bugs?|blocked|dependencies|files?|readme|documentation|source code|database|schema|regression|deadline)\b|\w+\.(?:png|svg)\b/i.test(speech)) return "project"
   const facts = new Set(terms([project.goal, ...(project.tasks ?? []).map(task => task.title)].join(" ")))
-  const matches = terms(speech).filter(word => facts.has(word))
+  const matches = terms(speech).filter(word => facts.has(word) || facts.has(word.replace(/s$/, "")))
   if (matches.length > 1 || matches.some(word => word.length >= 7)) return "project"
   if (/\b(?:switching (?:subjects?|topics?)|separate (?:subject|topic)|unrelated|something else)\b/i.test(speech)) return "conversation"
   // Follow a named return before treating a short question as a continuation.
@@ -24,6 +24,7 @@ export function advisorScope(mode, speech, project, previous, topics = [], lastP
     return words.some(word => title.includes(word))
   })
   if (related) return related.scope
+  if (previous === "project" && matches.some(word => word.length >= 5)) return "project"
   if (previous === "project" && terms(lastProject).some(word => words.includes(word.replace(/s$/, "")))) return "project"
   if (previous === "project" && /^(?:and |but )?(?:what about|how about|is it|can we|when|why|who|how|does that|is that|did (?:it|we))\b/i.test(speech) && speech.split(/\s+/).length < 8) return "project"
   return "conversation"
@@ -42,7 +43,9 @@ export async function advisorReferences(workspace, speech, signal, prior = "", g
   const paths = named.length ? named.map(name => ":(icase,glob)**/" + name) : extensions.map(ext => "*." + ext)
   const anchors = terms(goal).filter(word => word.length >= 6 && query.includes(word))
   const hints = terms(prior).filter(word => !query.includes(word)).slice(0, 3)
-  const patterns = named.length ? [""] : [...query, ...hints]
+  // A decoder may join a verb and particle that the documentation separates.
+  const variants = query.map(word => word.replace(/^(roll|sign|log|fail|check)(back|out|in|off|over)$/, "$1 $2"))
+  const patterns = named.length ? [""] : [...new Set([...query, ...variants, ...hints])]
   // A common word may match megabytes before the relevant file. Rank while
   // reading and bound both retained candidates and time spent in Git.
   const child = spawn("git", ["--no-pager", "grep", "--no-textconv", "--no-color", "-n", "-I", "-i", "-F",
@@ -64,7 +67,7 @@ export async function advisorReferences(workspace, speech, signal, prior = "", g
     if (!text || best.has(text)) return
     const lower = text.toLowerCase()
     const file = match[1].toLowerCase()
-    const hits = query.filter(word => lower.includes(word))
+    const hits = query.filter((word, index) => lower.includes(word) || lower.includes(variants[index]))
     const related = hints.filter(word => lower.includes(word)).length
     const table = /\.[ct]sv$/.test(file)
     const document = file.endsWith(".md")
@@ -112,4 +115,32 @@ export function tableSubtotal(docs) {
   const rows = records.filter(([source]) => !source.endsWith(":1")).map(([, text]) => /^([^,\t]+)[,\t]\s*(\d{1,7})$/.exec(text))
   if (rows.length < 2 || rows.some(row => !row) || new Set(rows.map(row => row[1])).size !== rows.length) return
   return { labels: rows.map(row => row[1]), subtotal: rows.reduce((sum, row) => sum + Number(row[2]), 0) }
+}
+
+// Only total two explicitly requested counts with one unit and one action
+// from the same excerpt. Never count an intersection as a sum.
+export function countAnswer(docs, speech) {
+  const question = speech.toLowerCase().replace(/[?.!]+$/, "")
+  const query = /^how many ([a-z]+) did ([a-z]+) and ([a-z]+) ([a-z]+) (?:together|combined|in total)$/.exec(question)
+  if (!query || query[2] === query[3]) return
+  const actions = new Map([["complete", "completed"], ["finish", "completed"], ["process", "processed"], ["ship", "shipped"],
+    ["receive", "received"], ["record", "recorded"], ["pass", "passed"], ["fail", "failed"], ["produce", "produced"]])
+  const action = actions.get(query[4])
+  if (!action) return
+  const counts = Object.entries(docs).flatMap(([source, text]) => {
+    if (!/\.md:\d+$/.test(source)) return []
+    return text.split(/(?<=[.!?])\s+/).flatMap(sentence => {
+      const match = /^([a-z]+) ([a-z]+) (\d{1,7}) ([a-z]+)[.!]?$/i.exec(sentence)
+      if (!match || ![query[2], query[3]].includes(match[1].toLowerCase()) || match[4].toLowerCase() !== query[1]) return []
+      return [{ source, label: match[1], verb: match[2].toLowerCase(), value: Number(match[3]), unit: match[4].toLowerCase() }]
+    })
+  })
+  if (counts.length !== 2) return
+  const [first, second] = counts
+  if (first.source !== second.source || first.verb !== action || second.verb !== action
+    || first.label.toLowerCase() === second.label.toLowerCase()) return
+  const say = first.label + " " + first.verb + " " + first.value + " and " + second.label + " " + second.value
+    + ". The two counts add up to " + (first.value + second.value) + " " + first.unit + "."
+  const title = first.label + " and " + second.label + " " + first.unit
+  return { scope: "project", say, source: first.source, excerpt: docs[first.source], topics: [{ title, brief: say, evidence: speech }] }
 }

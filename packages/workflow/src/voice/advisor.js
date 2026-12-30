@@ -1,5 +1,5 @@
 import { recordAdvice, topicContext } from "./advisor-topics.js"
-import { advisorReferences, advisorScope, tableSubtotal } from "./advisor-context.js"
+import { advisorReferences, advisorScope, countAnswer, tableSubtotal } from "./advisor-context.js"
 import { setTimeout as delay } from "node:timers/promises"
 import { askMain } from "../endpoints.js"
 import { documentKey } from "../nurel-connect.js"
@@ -38,6 +38,8 @@ export function meetingAdvisor(settings, workspace, context, env = process.env, 
     const earlier = session.scope && session.scope !== scope ? session.notes[scope] : meeting
     signal.throwIfAborted()
     check()
+    const total = scope === "project" && meeting.speech.length === 1 && countAnswer(docs, speech)
+    if (total) return total
     const topics = topicContext(session.topics, scope, speech)
     const data = JSON.stringify({ date: new Date().toISOString().slice(0, 10), scope, topics, ...(scope === "project" && { project, docs, selectedRows: tableSubtotal(docs) }), speech: meeting.speech,
       ...(!topics.length && { previousBrief: earlier?.previousBrief ?? "", previousSuggestion: earlier?.previousSuggestion ?? "" }) })

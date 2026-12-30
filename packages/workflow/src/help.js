@@ -3451,10 +3451,16 @@ when collapsed. Nurel Connect receives meeting speech and its retention
 settings apply. Main needs a project-scoped Connect route. Over SSH,
 update the Mac companion and the host before connecting.
 
-Now shows a suggested reply and the latest remark. Brief summarizes open
-questions and decisions. Scroll Transcript for recent speech or History
-for previous suggestions. Add brief appends to your draft for review.
-Advisor cannot run tools, assign tasks or send chat messages.
+Now keeps the last answer visible. Hold freezes your reading position
+while listening continues. Live catches up. Topics shows earlier notes
+and matching remarks for each subject. Brief combines the visible topics.
+Add brief appends them to the draft. Review before sending.
+Transcript (Log in narrow panels) and History keep recent speech and answers.
+
+For public events in conversation context, review the proposed query.
+Send query to Exa sends that text to an external web search service.
+Connect reads the results. Check the excerpt, source and publication date.
+Advisor cannot assign tasks, run shell commands or send chat messages.
 
 Auto uses local topic cues to choose between two contexts.
   Conversation   Meeting speech and conversation notes only.

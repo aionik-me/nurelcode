@@ -34,6 +34,7 @@ export async function advisorReferences(workspace, speech, signal) {
   const lines = result.stdout.split("\n").flatMap(line => {
     const match = /^([\w./-]+):(\d+):(.+)/.exec(line)
     if (!match || match[3].length > 500 || privateLine.test(line) || /(?:^|\/)(?:\.|node_modules\/|vendor\/|dist\/)|(?:auth|keys?|secrets?|credentials?|config|local|private|tokens?)[./_-]/i.test(match[1])) return []
+    if (/(?:^|\/)(?:tests?|fixtures|__tests__)(?:\/|$)|\.(?:spec|test)\./i.test(match[1]) && !/\b(?:tests?|fixtures?|specs?)\b/i.test(speech)) return []
     const text = match[3].replace(/\p{C}/gu, " ").trim()
     const lower = text.toLowerCase()
     const file = match[1].toLowerCase()

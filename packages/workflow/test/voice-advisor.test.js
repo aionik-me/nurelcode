@@ -75,6 +75,8 @@ test("a slow answer never blocks capture, adjacent speech is grouped and stop di
   await speak("Who will fix it?")
   assert.equal(views.at(-1).heard, "Who will fix it?")
   first.resolve({ brief: "Timing is open.", say: "Let's check.", source: "" })
+  await tick()
+  assert.equal(views.at(-1).say, "Let's check.")
   assert.deepEqual(await followup.promise, { previousBrief: "Timing is open.", previousSuggestion: "Let's check.", speech: ["The build failed.", "Who will fix it?"] })
   stop.abort()
   await assert.rejects(done, { name: "AbortError" })
@@ -170,4 +172,69 @@ test("Advisor reads changed tracked code and data, excluding untracked and sensi
   const docs = await advisorReferences(cwd, "check widget limit", AbortSignal.timeout(3000))
   assert.deepEqual(await advisorReferences(cwd, "Can we promise widget delivery Friday with the installer unsigned?", AbortSignal.timeout(3000)), {})
   assert.deepEqual(docs, { "widget.js:1": "const widgetLimit = 20", "stats.json:1": '{"widgetCount":4}' })
+})
+
+test("Advisor keeps answers through silence and revisits earlier subjects without losing corrections", async () => {
+  const { meetingBrief, recordAdvice, topicContext } = await import("../src/voice/advisor-topics.js")
+  const state = { mode: "auto", topics: [], notes: {}, history: [], topicSerial: 0, serial: 0 }
+  recordAdvice(state, { topics: [
+    { title: "Catering", brief: "11 vegetarian meals." },
+    { title: "Coaches", brief: "91 passengers. Mira owns booking." },
+  ], say: "How many seats per coach?" }, ["Airport transfer"])
+  const before = state.topics[0]
+  recordAdvice(state, { topics: [], say: "" }, ["Moving on"])
+  assert.equal(state.say, "How many seats per coach?")
+  assert.equal(state.history.length, 1)
+  recordAdvice(state, { topics: [{ id: 1, title: "Food", brief: "11 vegetarian meals. Tom confirms allergies Tuesday." }], say: "" }, ["Tom will check."])
+  assert.match(state.latestNote.brief, /Tom confirms/)
+  assert.equal(state.history.length, 1)
+  recordAdvice(state, { topics: [{ id: 2, title: "Transfer", brief: "94 passengers. Mira owns booking." }], say: "96 seats leave 2 spare." }, ["Actually 94."])
+  assert.equal(state.topics.length, 2)
+  assert.equal(state.topics[0].revisions[0].brief, before.brief)
+  assert.equal(state.topics[1].title, "Catering")
+  assert.match(meetingBrief(state), /94 passengers[\s\S]+Tom confirms/)
+  assert.doesNotMatch(meetingBrief(state), /91 passengers/)
+  recordAdvice(state, { scope: "project", topics: [{ id: 2, title: "Coaches", brief: "Private milestone" }], say: "" }, ["Project coaches"])
+  assert.notEqual(state.topics[0].id, 2)
+  state.mode = "conversation"
+  assert.doesNotMatch(meetingBrief(state), /Private/)
+  for (let i = 0; i < 15; i++) recordAdvice(state, { topics: [{ title: "Item " + i, brief: "New note" }] }, ["Something else"])
+  const sent = topicContext(state.topics, "conversation", "Back to catering")
+  assert.equal(sent.length, 8)
+  assert.equal(sent[0].title, "Item 14")
+  assert.equal(sent[1].title, "Catering")
+  assert.ok(!JSON.stringify(sent).includes("Private"))
+})
+
+test("event checks require a separate public query and anchor results to actual source text", async () => {
+  const provider = { kind: "nurel", baseURL: "https://connect.example/v1", apiKeyEnv: "TEST_KEY", models: { lead: { id: "@main" } } }
+  const env = { TEST_KEY: "fixture", NUREL_PROJECT_SCOPE: randomUUID() }
+  let searches = 0
+  const query = "Harbor regatta winners"
+  const advise = meetingAdvisor({ main: "local/lead", providers: { local: provider } }, undefined, () => ({}), env, async (url, request) => {
+    const body = JSON.parse(request.body)
+    if (String(url).startsWith("https://mcp.exa.ai/")) {
+      searches++
+      assert.deepEqual(body.params.arguments, { query, numResults: 4 })
+      assert.equal(request.redirect, "error")
+      assert.doesNotMatch(JSON.stringify(request.headers), /fixture|Nurel/i)
+      const text = "Title: Harbor regatta results\nURL: https://events.example/result\nHighlights: Swift won the harbor regatta this year.\nTitle: Other\nURL: https://other.example/\nHighlights: Other articles."
+      return new Response("event: message\ndata: " + JSON.stringify({ result: { content: [{ text }] } }) + "\n\n")
+    }
+    const content = JSON.parse(body.messages[1].content[0].text).lines ? { line: 2, answer: "Swift won by 18 seconds." }
+      : { topics: [{ title: "Regatta", brief: "The model guessed 18." }], search: query, say: "Swift won by 18 seconds." }
+    return Response.json({ choices: [{ message: { content: JSON.stringify(content) } }] })
+  })
+  const signal = AbortSignal.timeout(2000)
+  const answer = await advise({ speech: ["Internal notes. Who won this year?"] }, signal)
+  assert.equal(searches, 0)
+  assert.equal(answer.search, query)
+  assert.ok(!JSON.stringify(answer).includes("18"))
+  const web = await advise.lookup(answer.search, signal)
+  assert.equal(searches, 1)
+  assert.equal(web.quote, "Swift won the harbor regatta this year.")
+  assert.equal(web.source.url, "https://events.example/result")
+  assert.equal(web.answer, "")
+  const project = await advise({ speech: ["Tell me about the project."] }, signal, { mode: "project" })
+  assert.equal(project.search, undefined)
 })

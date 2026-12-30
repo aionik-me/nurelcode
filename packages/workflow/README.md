@@ -1491,12 +1491,25 @@ Get everyone's consent, then type `/advisor` and confirm. You can also use
 route. Over SSH, update both the Mac companion and the project host.
 
 The panel sits beside chat or below it in a narrow terminal. Drag its edge
-to resize it or use **Zoom**. **Now** shows the latest remark and a suggested
-reply when there is something useful to say. **Brief** tracks decisions and
-open questions. Scroll **Transcript** for the last 80 remarks or **History**
-for the last 40 suggestions. **Add brief** appends notes to your draft.
-Review them before sending. Advisor cannot send chat messages, run tools
-or assign work.
+to resize it or use **Zoom**. **Now** keeps the last answer and two
+earlier replies visible as the discussion moves on. **Hold** freezes the
+answer while recording continues. **Live** catches up.
+
+Select a subject in **Topics** to read its current notes, recent matching
+remarks and earlier versions. Advisor keeps up to 40 subjects and 12
+previous versions per subject in memory. It sends up to eight relevant
+subjects from the chosen context with each request. **Brief** collects the
+visible topics. **Add brief** appends those notes to your draft for review.
+**Transcript** (**Log** in narrow panels) keeps the last 80 remarks and
+**History** the last 40 answers.
+
+For public events in conversation context, Advisor can propose a web query.
+Review it for private details. **Send query to Exa** sends the displayed
+query to [Exa](https://exa.ai/mcp) from the project host. Connect receives
+search excerpts to help identify a relevant source. Search availability
+varies. Check the linked source and date before relying on a claim.
+No web query is sent automatically. Advisor cannot send chat messages,
+run shell commands or assign work.
 
 - **Auto** starts each meeting. It uses local topic cues and goal or task
   matches to choose a context. It can misclassify a remark.

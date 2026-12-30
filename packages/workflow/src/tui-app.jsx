@@ -8,6 +8,7 @@ import { existsSync, unwatchFile, watchFile } from "node:fs"
 import { randomBytes } from "node:crypto"
 import path from "node:path"
 import manifest from "../package.json"
+import { meetingBrief } from "./voice/advisor-topics.js"
 import { AdvisorPanel } from "./ui/advisor.jsx"
 import { TalkTranscript } from "./ui/talk.jsx"
 import { workflowRoster, workflowStatus, specialistSessions, sessionCalls, agentStatusLabel, interruptedTurn, interruptionStep } from "./status.js"
@@ -3729,7 +3730,7 @@ export default {
       advisorDock.step("open")
     }
     const addBrief = () => {
-      const brief = talk()?.advice?.brief
+      const brief = talk()?.advice && meetingBrief(talk().advice)
       if (!brief) return
       if (!appendDictation("Meeting notes for context only. Verify before acting. " + brief))
         return notify("Advisor", "Return to the chat prompt to add the brief.", "warning")

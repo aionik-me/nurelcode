@@ -114,7 +114,7 @@ Click **Talk** or type `/talk` for a hands-free conversation with a compatible C
 
 **Main is busy?** Ask `/btw` for a second opinion. Press **t** in its panel to talk or **a** to type a follow-up. The conversation runs in read-only side sessions on Main’s model. Press **s** to share the latest exchange with Main.
 
-For a meeting, get everyone’s consent and type `/advisor`. A resizable panel shows the latest remark, a line you can read aloud and a running brief. **Auto** can use project files to answer questions. Choose **Conversation** to leave project context out. Nurel Connect receives meeting speech. [Meeting controls and privacy](packages/workflow/README.md#meeting-advisor)
+For a meeting, get everyone’s consent and type `/advisor`. A resizable panel shows direct answers, topic histories and a running brief. Hold an answer while listening continues. You can also review a proposed public event query before sending it to Exa. **Auto** can use project files to answer questions. Choose **Conversation** to leave project context out. Nurel Connect receives meeting speech. [Meeting controls and privacy](packages/workflow/README.md#meeting-advisor)
 
 [Voice controls and requirements](packages/workflow/README.md#voice-in-a-terminal-session) · [SSH microphone setup](packages/workflow/README.md#from-a-mac-over-ssh-the-mac-companion)
 

@@ -444,8 +444,9 @@ export function fakeProvider(folder) {
       return {
         captions: true,
         draftPlayer: { play: (bytes) => log({ op: "talk.reply", size: bytes.length }) },
-        async listen({ preview }) {
+        async listen({ preview, manual, show }) {
           await log({ op: "talk.listen" })
+          if (manual) await new Promise(resolve => show("Listening", resolve))
           if (!turns && preview && existsSync(path.join(folder, "draft.wav"))) {
             preview(await readFile(path.join(folder, "draft.wav")))
             await new Promise(resolve => setTimeout(resolve, 900))

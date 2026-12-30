@@ -332,6 +332,10 @@ test("saved voices follow the selected model on streaming, WAV and phone replies
   env.XDG_CONFIG_HOME = home
   const { saveVoicePreferences, voicePreferences } = await import("../src/voice/preferences.js")
   assert.deepEqual(await voicePreferences(env), { acknowledgments: true })
+  for (const pushToTalk of ["option", "button", "invalid"]) {
+    await saveVoicePreferences({ pushToTalk }, env)
+    assert.equal((await voicePreferences(env)).pushToTalk, pushToTalk === "invalid" ? undefined : pushToTalk)
+  }
   const fast = { ...speech, model: "fast", resident: true, interactive: true, voices: [{ id: "auto" }] }
   const narrator = { ...speech, model: "reader", resident: true, response_formats: ["wav", "pcm", "mp3"], streaming: true, stream_formats: ["audio"] }
   state.speech = { models: [fast, narrator] }

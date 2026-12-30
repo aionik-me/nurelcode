@@ -1,23 +1,45 @@
 // Embedded alongside voiceControls. Microphone samples stay local until speech
-// and its trailing silence form a turn. Only monitor replies with confirmed echo cancellation.
-export function liveVoice(window, host, speechGate) {
+// and its trailing silence form a turn. Compare the mic with the decoded reply
+// even when the browser also provides echo cancellation.
+export function liveVoice(window, host, speechGate, echoCanceller, echoPeak) {
+  const rate = 16000
   const audioContext = () => window.AudioContext ?? window.webkitAudioContext
   const available = Boolean(window.isSecureContext && audioContext() && window.navigator.mediaDevices?.getUserMedia)
   let conversation
+
+  // Preserve the fractional sample position across browser blocks. The decoded
+  // reply and microphone share the AudioContext clock, typically 44.1 or 48 kHz.
+  function resampler(sourceRate) {
+    const step = sourceRate / rate
+    let position = 0
+    let previous = 0
+    return samples => {
+      if (sourceRate === rate) return samples
+      const output = new Float32Array(Math.ceil((samples.length - position) / step))
+      let count = 0
+      while (position <= samples.length - 1) {
+        const index = Math.floor(position)
+        const first = samples[index] ?? previous
+        output[count++] = first + ((samples[index + 1] ?? first) - first) * (position - index)
+        position += step
+      }
+      position -= samples.length
+      previous = samples.at(-1)
+      return output.subarray(0, count)
+    }
+  }
 
   function interrupt() {
     const playing = conversation?.playing
     if (!playing) return
     conversation.playing = undefined
     window.clearTimeout(playing.timer)
-    if (playing.monitoring) {
-      conversation.processor.onaudioprocess = null
-      conversation.stream.getAudioTracks().forEach(track => { track.enabled = false })
-    }
+    if (playing.monitoring) conversation.processor.onaudioprocess = null
     if (playing.source) {
       playing.source.onended = null
       playing.source.stop()
       playing.source.disconnect()
+      playing.source = undefined
     }
   }
 
@@ -43,19 +65,19 @@ export function liveVoice(window, host, speechGate) {
       return
     }
     if (!host.ready()) return host.pause("Live conversation paused. Start again when Main is ready.")
-    const rate = current.context.sampleRate
+    const resample = resampler(current.context.sampleRate)
     const before = []
     const speech = []
-    const lead = Math.ceil((playing ? 0.85 : 0.35) * rate / current.processor.bufferSize)
-    const maximum = Math.min(25 * rate, (8 * 1024 * 1024 - 44) / 2 - current.processor.bufferSize)
+    const lead = Math.ceil((playing ? 0.85 : 0.35) * current.context.sampleRate / current.processor.bufferSize)
+    const maximum = 25 * rate
     let frames = 0
     const gate = speechGate(rate, 0.1, Boolean(playing))
-    current.stream.getAudioTracks().forEach((track) => { track.enabled = true })
     host.message(playing ? "Speaking · Talk to interrupt" : host.autoSend() ? "Listening · Auto-send on" : "Listening · Draft only")
     const detected = () => host.message(host.autoSend() ? "Speech detected · Pause to send." : "Speech detected · Pause to add to draft.")
     current.processor.onaudioprocess = (event) => {
       if (current !== conversation || !host.ready()) return
-      const input = event.inputBuffer.getChannelData(0)
+      const samples = resample(event.inputBuffer.getChannelData(0))
+      const input = current.clean?.(samples) ?? samples
       const n = input.length
       // Remove DC offset before measuring signal energy.
       let sum = 0
@@ -99,7 +121,6 @@ export function liveVoice(window, host, speechGate) {
       if (!gate.confirmed) return
       if (!ended) return host.pause("Live conversation paused. Try a shorter spoken turn.")
       current.processor.onaudioprocess = null
-      current.stream.getAudioTracks().forEach((track) => { track.enabled = false })
 
       const bytes = new ArrayBuffer(44 + frames * 2)
       const wav = new DataView(bytes)
@@ -149,6 +170,26 @@ export function liveVoice(window, host, speechGate) {
         playing.source = undefined
       }
       playing.resume = () => {
+        const echo = echoCanceller(echoPeak)
+        const resample = resampler(buffer.sampleRate)
+        const reference = buffer.getChannelData(0)
+        let position = Math.round(offset * buffer.sampleRate)
+        let tail = 0
+        current.clean = samples => {
+          // Only feed audio the player has reached. Keep the learned filter
+          // for delayed reflections after a cut, skip or natural ending.
+          if (playing.source && position < reference.length) {
+            const end = position + current.processor.bufferSize
+            echo.add(resample(reference.subarray(position, end)))
+            position = end
+          } else if ((tail += samples.length) > 1.5 * rate) {
+            current.clean = undefined
+            return samples
+          }
+          const output = new Float32Array(samples.length)
+          for (let i = 0; i < samples.length; i += 640) output.set(echo.clean(samples.subarray(i, i + 640)), i)
+          return output
+        }
         const source = current.context.createBufferSource()
         source.buffer = buffer
         source.connect(current.context.destination)
@@ -164,11 +205,9 @@ export function liveVoice(window, host, speechGate) {
         playing.source = source
       }
       playing.resume()
-      if (cutIn && current.stream.getAudioTracks()[0]?.getSettings?.().echoCancellation === true) {
-        playing.monitoring = true
-        playing.cutIn = cutIn
-        listen(0, playing)
-      }
+      playing.monitoring = true
+      playing.cutIn = cutIn
+      listen(0, playing)
     },
     async start() {
       if (!available || conversation || !host.ready()) return
@@ -183,9 +222,12 @@ export function liveVoice(window, host, speechGate) {
         const stream = await window.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
         if (conversation !== current) return stream.getTracks().forEach((track) => track.stop())
         current.stream = stream
-        stream.getAudioTracks().forEach((track) => { track.onended = () => {
-          if (conversation === current) host.pause("Live conversation paused. The microphone disconnected.")
-        } })
+        stream.getAudioTracks().forEach((track) => {
+          track.enabled = true
+          track.onended = () => {
+            if (conversation === current) host.pause("Live conversation paused. The microphone disconnected.")
+          }
+        })
         const source = current.context.createMediaStreamSource(stream)
         current.processor = current.context.createScriptProcessor(2048, 1, 1)
         // The processor writes silence, even though its input is the microphone.

@@ -381,3 +381,28 @@ test("text arriving during cue synthesis cancels only that cue and plays the fin
   assert.equal(stop.signal.aborted, false)
   assert.deepEqual(heard, [final])
 })
+
+test("push-to-talk records exactly one turn and respects Auto-send", async () => {
+  for (const automatic of [true, false]) {
+    const events = []
+    await converse({
+      manual: true, signal: AbortSignal.timeout(2000), ready: () => true,
+      audio: {
+        async listen(options) {
+          assert.equal(options.manual, true)
+          assert.equal(options.preview, undefined)
+          events.push("record")
+          return Buffer.alloc(640)
+        },
+        play() { events.push("reply") },
+        close() { events.push("close") },
+      },
+      show() {},
+      speech: { transcribe: () => "Check the project.", reply: text => text },
+      insert: automatic ? undefined : () => events.push("draft"),
+      send() { events.push("send"); return "receipt" },
+      answer: () => "Everything is ready.",
+    })
+    assert.deepEqual(events, automatic ? ["record", "send", "reply", "close"] : ["record", "draft", "close"])
+  }
+})

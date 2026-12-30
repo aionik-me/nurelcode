@@ -26,7 +26,7 @@ export async function macReply(voice, text, signal) {
   try {
     const file = path.join(folder, "sample.wav")
     await new Promise((resolve, reject) => {
-      const child = spawn("/usr/bin/say", ["-v", voice, "-o", file, "--file-format=WAVE", "--data-format=LEI16@24000"],
+      const child = spawn("/usr/bin/say", [...(voice ? ["-v", voice] : []), "-o", file, "--file-format=WAVE", "--data-format=LEI16@24000"],
         { stdio: ["pipe", "ignore", "ignore"], timeout: 15000, killSignal: "SIGKILL" })
       const stop = () => child.kill("SIGKILL")
       signal.addEventListener("abort", stop, { once: true })
@@ -46,5 +46,80 @@ export async function macReply(voice, text, signal) {
     return bytes
   } finally {
     await rm(folder, { recursive: true, force: true })
+  }
+}
+
+// Only inspect the right Option flag (NX_DEVICERALTKEYMASK). No event tap,
+// typed characters or global shortcut registration. Require a fresh press
+// after arming, and cancel when the foreground application changes.
+const optionScript = `
+ObjC.import("AppKit")
+ObjC.import("CoreGraphics")
+const front = () => $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier
+const down = () => Boolean(Number($.CGEventSourceFlagsState(0)) & 0x40)
+const report = text => $.NSFileHandle.fileHandleWithStandardOutput.writeData($(text + "\\n").dataUsingEncoding($.NSUTF8StringEncoding))
+const app = front()
+let released = !down()
+let recording = false
+report("ready")
+while (front() === app) {
+  if (!down()) {
+    if (recording) {
+      report("up")
+      break
+    }
+    released = true
+  } else if (released && !recording) {
+    report("down")
+    recording = true
+  }
+  delay(0.025)
+}
+`
+
+export async function holdOption(signal, show, record) {
+  const { createInterface } = await import("node:readline")
+  signal.throwIfAborted()
+  const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", "-e", optionScript],
+    { stdio: ["ignore", "pipe", "ignore"], signal, timeout: 150000, killSignal: "SIGKILL" })
+  child.on("error", () => {})
+  const events = createInterface({ input: child.stdout })
+  try {
+    return await optionTurn(events, signal, show, record)
+  } finally {
+    events.close()
+    if (child.exitCode === null) child.kill("SIGKILL")
+  }
+}
+
+export async function optionTurn(events, signal, show, record) {
+  const controller = new AbortController()
+  let finish
+  let recording
+  try {
+    for await (const event of events) {
+      signal.throwIfAborted()
+      if (event === "ready") show?.("Hold right Option to talk")
+      if (event === "down" && !recording) {
+        show?.("Opening microphone")
+        recording = record(AbortSignal.any([signal, controller.signal]), (phase, done) => {
+          if (done) finish = done
+          show?.(done ? "Recording · release right Option" : phase)
+        })
+        // Wake the reader on permission failure or recording timeout.
+        recording.catch(() => events.close?.())
+      }
+      if (event === "up" && recording) {
+        if (!finish) throw new Error("Released before the microphone was ready. Nothing sent.")
+        finish()
+        return await recording
+      }
+    }
+    signal.throwIfAborted()
+    controller.abort()
+    if (recording) await recording
+    throw new Error("Right Option stopped or timed out. Nothing sent. Try the button in /voice.")
+  } finally {
+    controller.abort()
   }
 }

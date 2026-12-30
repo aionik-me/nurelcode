@@ -58,7 +58,7 @@ test("voice needs fresh terminal input and Mac approval and belongs only to the 
   assert.equal(opened[0].confirm, true)
   assert.equal(opened[0].destination, "box.example")
   await assert.rejects(stranger.link.request("talk.open", { talkID: otherID }), /current conversation/)
-  for (const op of ["listen", "play", "interrupt", "close"]) {
+  for (const op of ["listen", "finish", "play", "interrupt", "close"]) {
     await assert.rejects(stranger.link.request("talk." + op, { talkID }), /closed/)
   }
   await assert.rejects(owner.link.request("talk.listen", { talkID: otherID }), /closed/)
@@ -179,6 +179,79 @@ test("Talk delivers recorder feedback across SSH without restarting capture", { 
   audio.close()
 })
 
+test("manual Talk can finish an active SSH listen only once and releases the mic before playback", { timeout: 5000 }, async t => {
+  const events = []
+  const server = await companion(t, { openAudio: async () => ({
+    bargeIn: true,
+    async listen({ manual, show }) {
+      assert.equal(manual, true)
+      const recording = Promise.withResolvers()
+      const finish = () => {
+        events.push("finish")
+        recording.resolve(wav)
+      }
+      show("Listening", finish)
+      return recording.promise.finally(() => events.push("released"))
+    },
+    releaseMic: true,
+    pause() { assert.fail("Manual recording already released the microphone") },
+    play(bytes, options) {
+      assert.deepEqual(bytes, wav)
+      assert.equal(options.interruptible, false)
+      events.push("played")
+    },
+    close() {},
+  }) })
+  const owner = await server.client()
+  const stranger = await server.client()
+  const signal = new AbortController().signal
+  const audio = await remoteAudio(owner.link, talkID, signal)
+  const ready = Promise.withResolvers()
+  const recording = audio.listen({ manual: true, show(phase, finish) {
+    assert.equal(phase, "Listening")
+    ready.resolve(finish)
+  } })
+  const finish = await ready.promise
+  await assert.rejects(stranger.link.request("talk.finish", { talkID }), /closed/)
+  await assert.rejects(owner.link.request("talk.finish", { talkID: otherID }), /closed/)
+  assert.deepEqual(events, [])
+  finish()
+  finish()
+  assert.deepEqual(await recording, wav)
+  await audio.play(wav, { signal, interruptible: true })
+  assert.deepEqual(events, ["finish", "released", "played"])
+  audio.close()
+})
+
+test("manual Talk reports a failed finish request and closes the recording", { timeout: 5000 }, async t => {
+  const closed = Promise.withResolvers()
+  const server = await companion(t, { openAudio: async () => ({
+    async listen({ signal, show }) {
+      show("Speech detected", () => { throw new Error("Cannot finish recording") })
+      await once(signal, "abort")
+    },
+    close() { closed.resolve() },
+  }) })
+  const client = await server.client()
+  const audio = await remoteAudio(client.link, talkID, new AbortController().signal)
+  await assert.rejects(audio.listen({ manual: true, show(phase, finish) {
+    assert.equal(phase, "Speech detected")
+    finish()
+  } }), /Cannot finish recording/)
+  await closed.promise
+})
+
+test("a legacy companion cannot start a manual turn as an automatic recording", async () => {
+  const calls = []
+  const audio = await remoteAudio({ async request(op) {
+    calls.push(op)
+    return { renew: true }
+  } }, talkID, new AbortController().signal)
+  await assert.rejects(audio.listen({ manual: true }), /Update NurelCode on your Mac/)
+  audio.close()
+  assert.deepEqual(calls, ["talk.open", "talk.close"])
+})
+
 test("submitting an SSH draft gets one reply after mic release on the same socket only", { timeout: 5000 }, async (t) => {
   const events = []
   const server = await companion(t, {
@@ -204,4 +277,32 @@ test("submitting an SSH draft gets one reply after mic release on the same socke
   await audio.draftPlayer.play(wav, { signal })
   await assert.rejects(audio.draftPlayer.play(wav, { signal }), /closed/)
   assert.deepEqual(events, ["closed", "played"])
+})
+
+test("right Option stays on the Mac and the SSH peer cannot manufacture a release", async t => {
+  const pressed = Promise.withResolvers()
+  const released = Promise.withResolvers()
+  const server = await companion(t, { openAudio: async options => {
+    assert.equal(options.hold, true)
+    assert.equal(options.confirm, true)
+    return {
+      listen({ manual, show }) {
+        assert.equal(manual, true)
+        show("Recording · release right Option")
+        return released.promise
+      },
+      close() {},
+    }
+  } })
+  const owner = await server.client()
+  const audio = await remoteAudio(owner.link, talkID, AbortSignal.timeout(4000), true, true)
+  const result = audio.listen({ manual: true, show(phase, finish) {
+    assert.equal(finish, undefined)
+    pressed.resolve(phase)
+  } })
+  assert.equal(await pressed.promise, "Recording · release right Option")
+  await assert.rejects(owner.link.request("talk.finish", { talkID }), /No manual recording/)
+  released.resolve(wav)
+  assert.deepEqual(await result, wav)
+  audio.close()
 })

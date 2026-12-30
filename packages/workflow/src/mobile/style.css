@@ -277,10 +277,12 @@ body:has(#app[data-page=chat] #draft:focus) header{min-height:24px}
 .voice-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .voice-actions button{border-color:transparent;padding:6px 9px;color:var(--muted);font-size:14px;gap:6px;background:transparent}
 .voice-actions svg{width:18px;height:18px}
-#read-replies[aria-pressed=true],#voice-headphones[aria-pressed=true]{background:var(--element);color:var(--primary)}
+#read-replies[aria-pressed=true]{background:var(--element);color:var(--primary)}
 #dictate[aria-pressed=true],#voice-stop{color:var(--error)}
 #dictate[aria-pressed=true]{background:color-mix(in srgb,var(--error) 10%,var(--panel))}
 #voice-stop{margin-left:auto}
+#hold-to-talk{width:100%;touch-action:none;user-select:none;-webkit-touch-callout:none;color:var(--primary);background:var(--element)}
+#hold-to-talk[aria-pressed=true]{background:var(--primary);color:var(--panel)}
 #play-reply,#skip-reply{color:var(--primary)}
 #live-conversation[aria-pressed=true]{background:var(--primary);color:var(--panel)}
 #live-conversation[aria-pressed=true] svg{display:none}

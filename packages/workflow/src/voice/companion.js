@@ -45,7 +45,7 @@ export function companionAudio({ open, pressed, destination }) {
         try {
           await pressed("Start Talk from the active SSH terminal.")
           current.life.signal.throwIfAborted()
-          const audio = await open({ signal: current.life.signal, confirm: true, destination, captureOnly: message.captureOnly === true })
+          const audio = await open({ signal: current.life.signal, confirm: true, destination, ...(message.hold === true && { hold: true }), captureOnly: message.captureOnly === true })
           if (active !== current) {
             audio.close()
             throw new Error("Talk was cancelled.")
@@ -53,7 +53,7 @@ export function companionAudio({ open, pressed, destination }) {
           current.audio = audio
           current.timer = setTimeout(() => close(session), 35000)
           current.timer.unref?.()
-          return { renew: true, bargeIn: audio.bargeIn === true, ...(message.captureOnly && audio.draftPlayer && { draftReply: true }) }
+          return { renew: true, manual: true, hold: message.hold === true, bargeIn: audio.bargeIn === true, ...(message.captureOnly && audio.draftPlayer && { draftReply: true }) }
         } catch (error) {
           if (active === current) close(session)
           throw error
@@ -64,20 +64,26 @@ export function companionAudio({ open, pressed, destination }) {
       "talk.listen": (message, session) => use(message, session, async (audio, signal) => {
         const current = owner(message, session)
         if (current.replyOnly) throw new Error("The microphone is closed.")
+        const manual = message.manual === true
+        if (current.capture && current.capture.manual !== manual) throw new Error("Finish listening before changing modes.")
         if (!message.monitor) {
+          if (manual || current.capture) throw new Error("This recording requires a monitored connection.")
+          current.manual = false
           return { data: (await audio.listen({ signal: AbortSignal.any([signal, AbortSignal.timeout(55000)]) }))?.toString("base64") }
         }
-        const capture = current.capture ??= { update: Promise.withResolvers() }
+        current.manual = manual
+        const capture = current.capture ??= { manual, update: Promise.withResolvers() }
         if (!capture.result) {
-          const show = (phase) => {
+          const show = (phase, finish) => {
             capture.phase = phase
+            if (manual && typeof finish === "function") capture.finish = finish
             capture.update.resolve()
           }
           const preview = message.captions === true && audio.captions === true ? bytes => {
             capture.preview = bytes.toString("base64")
             capture.update.resolve()
           } : undefined
-          capture.result = audio.listen({ signal: current.life.signal, show, preview }).then(
+          capture.result = audio.listen({ signal: current.life.signal, show, preview, ...(manual && { manual: true }) }).then(
             (bytes) => {
               capture.done = true
               capture.data = bytes?.toString("base64")
@@ -88,17 +94,27 @@ export function companionAudio({ open, pressed, destination }) {
         const heartbeat = setTimeout(() => capture.update.resolve(), 20000)
         await capture.update.promise
         clearTimeout(heartbeat)
-        if (capture.error) throw capture.error
-        if (capture.done) {
-          if (audio.releaseMic) await audio.pause?.()
+        if (capture.done || capture.error) {
           current.capture = undefined
+          if (capture.error) throw capture.error
+          if (!manual && audio.releaseMic) await audio.pause?.()
           return { data: capture.data }
         }
         capture.update = Promise.withResolvers()
         const preview = capture.preview
         capture.preview = undefined
-        return { pending: true, phase: capture.phase, ...(preview && { preview }) }
+        return { pending: true, phase: capture.phase, ...(capture.finish && { canFinish: true }), ...(preview && { preview }) }
       }),
+      // The next listen request may already be waiting for this very turn
+      // to end. Finish the owned capture directly, outside the device queue.
+      "talk.finish": async (message, session) => {
+        const capture = owner(message, session).capture
+        if (!capture?.manual || !capture.finish || capture.done || capture.error) throw new Error("No manual recording to finish.")
+        const finish = capture.finish
+        capture.finish = undefined
+        await finish()
+        return {}
+      },
       "talk.wait": (message, session) => use(message, session, async () => {
         if (owner(message, session).capture) throw new Error("Finish listening before waiting.")
         return {}
@@ -111,7 +127,7 @@ export function companionAudio({ open, pressed, destination }) {
         signal.throwIfAborted()
         const current = owner(message, session)
         try {
-          await audio.play(bytes, { signal, interruptible: message.interruptible === true })
+          await audio.play(bytes, { signal, interruptible: !current.manual && message.interruptible === true })
           return {}
         } finally {
           // Consume the one-shot grant even if the player fails.
@@ -142,7 +158,7 @@ export function companionAudio({ open, pressed, destination }) {
   }
 }
 
-export async function remoteAudio(link, talkID, signal, captureOnly = false) {
+export async function remoteAudio(link, talkID, signal, captureOnly = false, hold = false) {
   const request = (op, data) => link.request("talk." + op, { talkID, ...data }, { timeout: 65000 })
   let closed = false
   let draftReply = false
@@ -154,7 +170,7 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false) {
   }
   signal.throwIfAborted()
   signal.addEventListener("abort", close, { once: true })
-  const opened = await request("open", { captureOnly }).catch((error) => { close(); throw error })
+  const opened = await request("open", { captureOnly, ...(hold && { hold }) }).catch((error) => { close(); throw error })
   signal.throwIfAborted()
   return {
     close,
@@ -168,13 +184,32 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false) {
       },
     },
     renew: opened?.renew ? () => request("wait") : undefined,
-    async listen({ show, preview } = {}) {
-      while (!closed) {
-        const reply = await request("listen", { monitor: true, captions: Boolean(preview) })
-        signal.throwIfAborted()
-        if (!reply.pending) return reply.data ? Buffer.from(reply.data, "base64") : undefined
-        if (reply.phase) show?.(reply.phase)
-        if (preview && typeof reply.preview === "string" && reply.preview.length <= 220000) preview(Buffer.from(reply.preview, "base64"))
+    async listen({ show, preview, manual = false } = {}) {
+      if (manual && opened?.manual !== true || hold && !opened?.hold) {
+        close()
+        throw new Error("Update NurelCode on your Mac to use manual recording over SSH.")
+      }
+      const failed = manual && Promise.withResolvers()
+      let active = true
+      const finish = () => {
+        if (!active || closed) return
+        active = false
+        void request("finish").catch(error => {
+          failed.reject(error)
+          close()
+        })
+      }
+      try {
+        while (!closed) {
+          const listening = request("listen", { monitor: true, captions: Boolean(preview), ...(manual && { manual: true }) })
+          const reply = await (manual ? Promise.race([listening, failed.promise]) : listening)
+          signal.throwIfAborted()
+          if (!reply.pending) return reply.data ? Buffer.from(reply.data, "base64") : undefined
+          if (reply.phase) show?.(reply.phase, manual && reply.canFinish ? finish : undefined)
+          if (preview && typeof reply.preview === "string" && reply.preview.length <= 220000) preview(Buffer.from(reply.preview, "base64"))
+        }
+      } finally {
+        active = false
       }
     },
     play,

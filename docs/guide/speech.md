@@ -1,6 +1,7 @@
 # Voice a scene with Connect
 
 For paired Chat dictation and concise replies, see [Talk to Main](../mobile/voice.md).
+For hands-free conversation and the proposed Connect streaming interface, see [Live Talk](live-speech.md).
 
 Nurel Studio can turn a cast and script into WAV files, subtitles and mouth movement cues. This example requires a Studio installation and a Connect gateway with speech enabled. For terminal dictation and reading a reply aloud, open [Voice](../../packages/workflow/README.md#voice-in-a-terminal-session) with `/voice`. Studio handles scripted scene audio separately.
 

@@ -9,6 +9,7 @@ import { mobileClient } from "../src/mobile/client.js"
 import { voiceControls } from "../src/mobile/voice-controls.js"
 import { voiceTurns } from "../src/voice/turn.js"
 import { speechGate } from "../src/voice/speech-gate.js"
+import { echoCanceller, echoPeak } from "../src/voice/echo.js"
 import { liveVoice } from "../src/mobile/live-voice.js"
 import { testBrowser } from "./fixtures/browser.js"
 
@@ -27,7 +28,7 @@ async function phone(t, check) {
     if (url.pathname === "/style.css") return res.writeHead(200, { "Content-Type": "text/css" })
       .end(":root{--primary:navy;--bg:white;--text:black;--muted:gray;--panel:white;--sans:sans-serif;--mono:monospace;--radius:12px}\n" + css)
     if (url.pathname === "/client.js") return res.writeHead(200, { "Content-Type": "text/javascript" })
-      .end(`window.EventSource = undefined; (${mobileClient})(window, ${voiceControls}, (win, host) => (${liveVoice})(win, host, ${speechGate}), ${voiceTurns})`)
+      .end(`window.EventSource = undefined; (${mobileClient})(window, ${voiceControls}, (win, host) => (${liveVoice})(win, host, ${speechGate}, ${echoCanceller}, ${echoPeak}), ${voiceTurns})`)
     if (url.pathname === "/chat") {
       if (host.unchanged && req.headers["if-none-match"] === '"current"') {
         host.refreshed = true
@@ -95,31 +96,47 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
     assert.equal(await run("by('voice-stop').hidden"), true)
     await run(`window.confirm = () => true
       window.microphone = () => {
-        window.track = { enabled: false, getSettings: () => ({ echoCancellation: true }), stop() { this.stopped = true } }
+        window.track = { enabled: false, getSettings: () => ({ echoCancellation: false }), stop() { this.stopped = true } }
         return { getTracks: () => [track], getAudioTracks: () => [track] }
       }
       navigator.mediaDevices.getUserMedia = async () => microphone()
       window.AudioContext = class {
         currentTime = 0
-        sampleRate = 8000
+        sampleRate = 48000
         state = 'running'
         async resume() { window.clock = this }
         async close() {}
-        async decodeAudioData() { return {} }
+        async decodeAudioData() {
+          return new AudioBuffer({ length: 144000, sampleRate: this.sampleRate, numberOfChannels: 1 })
+        }
         createBufferSource() { return { connect() {}, disconnect() {}, stop() {}, start(_, offset) { this.offset = offset; window.playing = this } } }
         createMediaStreamSource() { return { connect() {} } }
-        createScriptProcessor() { return window.processor = { bufferSize: 800, connect() {}, disconnect() {} } }
+        createScriptProcessor() { return window.processor = { bufferSize: 4800, connect() {}, disconnect() {} } }
       }
       const nativeTimeout = window.setTimeout
       window.setTimeout = (callback, ms, ...args) => {
         if (ms === 22000) window.silence = callback
         return nativeTimeout(callback, ms, ...args)
       }
-      window.speak = (levels = [0.1, 0.05, 0.1, 0.08, 0.06]) => {
+      window.signalAt = (i, amplitude) => amplitude * (Math.cos(i * Math.PI / 120)
+        + (Math.floor(i / 960) % 2 ? 0.22 : 0.48) * Math.cos(i * Math.PI / 24))
+      window.speak = (levels = [0.1, 0.05, 0.1, 0.08, 0.06], echo = false) => {
+        let start = -1920
         for (const amplitude of [0, 0, ...levels, ...Array(12).fill(0)]) {
-          const signal = Float32Array.from({ length: 800 }, (_, i) => amplitude * (Math.cos(i * Math.PI / 20)
-            + (Math.floor(i / 160) % 2 ? 0.22 : 0.48) * Math.cos(i * Math.PI / 4)))
+          const reference = echo && !window.stopped ? playing.buffer.getChannelData(0) : []
+          const signal = Float32Array.from({ length: 4800 }, (_, i) => signalAt(i, amplitude) + 0.65 * (reference[start + i] ?? 0))
           processor.onaudioprocess?.({ inputBuffer: { getChannelData: () => signal } })
+          start += 4800
+        }
+      }
+      window.playWithEcho = () => {
+        window.stopped = false
+        playing.stop = () => window.stopped = true
+        const reference = playing.buffer.getChannelData(0)
+        for (let i = 0; i < reference.length; i++) {
+          const amplitude = [0.1, 0.05, 0.1, 0.08, 0.06][Math.floor(i / 4800) % 5]
+          reference[i] = amplitude * (Math.sin(i * Math.PI / 100)
+            + (Math.floor(i / 960) % 2 ? 0.18 : 0.42) * Math.sin(i * Math.PI / 20))
         }
       }
       by('live-conversation').click()`)
@@ -129,16 +146,22 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
     await wait("by('voice-note').textContent.includes('Waiting for Main')")
     assert.deepEqual(host.sent, [{ id: "one", text: "The new draft.", speak: true }])
     assert.equal(host.clips[0].type, "audio/wav")
-    assert.ok(host.clips[0].bytes > 44 && host.clips[0].bytes < 28000)
-    assert.equal(await run("track.enabled || Boolean(processor.onaudioprocess)"), false)
+    assert.ok(host.clips[0].bytes > 44 && host.clips[0].bytes < 56000)
+    assert.equal(await run("track.enabled && !processor.onaudioprocess"), true)
     assert.deepEqual(host.played, [])
     host.last = { answerTo: "turn-1" }
     await run("dispatchEvent(new Event('online'))")
     await wait("Boolean(window.playing) && !by('skip-reply').hidden")
-    assert.equal(await run("track.enabled"), false)
+    assert.equal(await run("track.enabled && Boolean(processor.onaudioprocess)"), true)
+    assert.match(await run("by('voice-note').textContent"), /Talk to interrupt/)
+    // The browser reports no native echo cancellation. Delayed, attenuated
+    // playback alone must not interrupt the reply or trigger an upload.
+    await run("playWithEcho(); speak([], true)")
+    assert.equal(await run("window.stopped"), false)
+    assert.equal(host.clips.length, 1)
     await run("by('skip-reply').click()")
     await wait("window.track.enabled && Boolean(window.processor?.onaudioprocess)")
-    await run("by('live-conversation').click(); by('voice-headphones').click(); by('live-conversation').click()")
+    await run("by('live-conversation').click(); by('live-conversation').click()")
     await wait("window.track.enabled && Boolean(window.processor?.onaudioprocess)")
     host.transcript = ""
     await run("speak()")
@@ -153,11 +176,11 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
     host.last = { answerTo: "turn-2", truncated: true, voiceComplete: true }
     await run("window.track.getSettings = () => ({echoCancellation:true}); window.playing = undefined; dispatchEvent(new Event('online'))")
     await wait("Boolean(window.playing) && !by('skip-reply').hidden")
-    assert.equal(await run("track.enabled && !by('voice-note').textContent.includes('Hello')"), true)
+    assert.equal(await run("track.enabled && by('voice-note').textContent.includes('Talk to interrupt')"), true)
     host.transcript = "Wait, one more thing."
-    await run("window.stopped = false; playing.stop = () => window.stopped = true; speak([0.1, 0.05, 0.1, 0.08, 0.06, 0.1, 0.06, 0.1, 0.05])")
+    await run("playWithEcho(); speak([0.1, 0.05, 0.1, 0.08, 0.06, 0.1, 0.06, 0.1, 0.05], true)")
     await wait("window.stopped && by('voice-note').textContent.includes('Waiting for Main')")
-    assert.equal(await run("track.enabled || Boolean(processor.onaudioprocess)"), false)
+    assert.equal(await run("track.enabled && !processor.onaudioprocess"), true)
     assert.deepEqual(host.sent[2], { id: "one", text: "Wait, one more thing.", speak: true })
     host.last = { answerTo: "turn-3" }
     await run("window.playing = undefined; dispatchEvent(new Event('online'))")
@@ -203,6 +226,87 @@ test("live voice sends bounded turns, waits for matching replies, skips audio an
     await wait("window.track.stopped && by('voice-stop').hidden")
     assert.equal(host.clips.length, 6)
     assert.deepEqual(host.played, ["turn-1", "turn-2", "turn-3"].map(receipt => ({ id: "one", receipt })))
+  })
+})
+
+test("hold to talk releases into a draft or sends one turn, and cancels on drag or lost touch", { skip: !browser }, async (t) => {
+  await phone(t, async ({ host, run, wait, page }) => {
+    await run(`window.ctx = new AudioContext()
+      window.makeStream = () => {
+        const destination = ctx.createMediaStreamDestination()
+        const source = ctx.createConstantSource()
+        source.offset.value = 0
+        source.connect(destination)
+        source.start()
+        window.track = destination.stream.getTracks()[0]
+        return destination.stream
+      }
+      navigator.mediaDevices.getUserMedia = async () => makeStream()
+      window.confirm = () => false
+      by("draft").value = "Keep this."`)
+    const press = async (status = "Recording") => {
+      const point = await run(`(() => {
+        const rect = by('hold-to-talk').getBoundingClientRect()
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+      })()`)
+      await page("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 })
+      await wait(`by('voice-note').textContent.includes('${status}')`)
+      return point
+    }
+    const release = point => page("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 })
+    const first = await press()
+    await sleep(180)
+    assert.deepEqual(host.clips, [])
+    await release(first)
+    await wait("by('draft').value === 'Keep this. The new draft.'")
+    assert.deepEqual(host.sent, [])
+    assert.equal(await run("track.readyState"), "ended")
+    await run("navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {window.allow = resolve})")
+    await release(await press("Waiting for microphone"))
+    await run("allow(makeStream()); navigator.mediaDevices.getUserMedia = async () => makeStream()")
+    await wait("track.readyState === 'ended'")
+    await run("by('auto-send').click()")
+    const drag = await press()
+    await page("Input.dispatchMouseEvent", { type: "mouseMoved", x: drag.x, y: drag.y - 100, buttons: 1 })
+    await release(drag)
+    await wait("track.readyState === 'ended'")
+    const cancelled = await press()
+    await run("by('hold-to-talk').dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }))")
+    await release(cancelled)
+    await wait("track.readyState === 'ended'")
+    const declined = await press()
+    await sleep(180)
+    await release(declined)
+    await wait("by('voice-note').textContent.includes('cancelled')")
+    assert.equal(host.clips.length, 1)
+    assert.deepEqual(host.sent, [])
+    await run("window.confirm = () => true")
+    host.includeSent = true
+    host.transcript = "Send this."
+    const second = await press()
+    await sleep(180)
+    await release(second)
+    await wait("by('voice-note').textContent.includes('Waiting for Main')")
+    assert.deepEqual(host.sent, [{ id: "one", text: "Send this.", speak: true }])
+    assert.equal(await run("by('draft').value"), "Keep this. The new draft.")
+    host.last = { answerTo: "turn-1" }
+    await run("dispatchEvent(new Event('online'))")
+    await wait("by('voice-note').textContent.includes('Speaking summary')")
+    assert.deepEqual(host.played, [{ id: "one", receipt: "turn-1" }])
+    await run("by('auto-send').click(); by('hold-to-talk').focus()")
+    assert.equal(await run("document.activeElement.id"), "hold-to-talk")
+    const tap = async () => {
+      await page("Input.dispatchKeyEvent", { type: "rawKeyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 })
+      await page("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 })
+    }
+    await tap()
+    await wait("by('hold-to-talk').textContent === 'Finish'")
+    await sleep(180)
+    await tap()
+    await wait("by('draft').value === 'Keep this. The new draft. Send this.'")
+    assert.equal(host.sent.length, 1)
+    assert.equal(host.clips.length, 3)
+    await run("ctx.close()")
   })
 })
 

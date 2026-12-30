@@ -1,6 +1,6 @@
 // Runs in both the terminal and the embedded phone client. Levels are RMS
 // fractions of full scale. Count samples, since browser block sizes vary.
-export function speechGate(rate, attack = 0.06, interrupting = false) {
+export function speechGate(rate, attack = 0.06, interrupting = false, aligned) {
   const candidate = []
   let gap = 0
   let floor = 0
@@ -16,6 +16,7 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
   let duration = 0
   let phrase = 0
   let afterPlayback
+  let tracked = false
   let continued = 0
   const tail = []
   // A typing burst can stay loud across frames. Look for repeated cycles
@@ -69,7 +70,7 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
       afterPlayback = 0
       continued = 0
     },
-    get confirmed() { return afterPlayback === undefined || continued >= rate * 0.12 },
+    get confirmed() { return afterPlayback === undefined || continued >= rate * (tracked ? 0.08 : 0.12) },
     push(level, samples, frame, mean = 0) {
       // Browser buffers can span several syllables. Use the same short
       // analysis windows as the terminal, retaining the original audio.
@@ -114,7 +115,8 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
             loud -= first.samples
             if (first.level) voiced -= first.samples
           }
-          if (!speech || frame && high < low * 1.16 || loud < 0.46 * rate || voiced < 0.22 * rate) return false
+          tracked = aligned?.() === true
+          if (!speech || frame && high < low * 1.16 || loud < (tracked ? 0.24 : 0.46) * rate || voiced < (tracked ? 0.15 : 0.22) * rate) return false
           const levels = candidate.map(item => item.level).filter(Boolean)
           peak = Math.max(...levels)
           if (peak < Math.min(...levels) * (peak < 0.035 ? 1.8 : 1.3)) return false
@@ -189,7 +191,7 @@ export function speechGate(rate, attack = 0.06, interrupting = false) {
       if (level > threshold && (!frame || periodic(frame, mean))) {
         // A fading loudspeaker can remain periodic after a pause. Require
         // new voiced frames above the echo tail before dropping the reply.
-        if (afterPlayback > rate * 0.14 && level > Math.min(0.025, peak * 0.18)) continued += samples
+        if (afterPlayback > rate * (tracked ? 0.08 : 0.14) && level > Math.min(0.025, peak * 0.18)) continued += samples
         phrase += samples
         loud += samples
         if (loud >= 0.04 * rate) {

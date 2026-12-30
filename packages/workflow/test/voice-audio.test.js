@@ -49,11 +49,6 @@ if (name === "ffmpeg" && args.includes("-list_devices")) {
   const inputs = JSON.parse(readFileSync(at("devices")))
   inputs.forEach((label, i) => console.error("[AVFoundation indev @ 1] [" + i + "] " + label))
   process.exit(251)
-} else if (name === "system_profiler" || name === "pactl") {
-  const output = process.env.NUREL_TEST_ROUTE || "headphones"
-  if (name === "system_profiler") console.log(JSON.stringify({ SPAudioDataType: [{ _items: [{ coreaudio_default_audio_output_device: "spaudio_yes", coreaudio_output_source: output }] }] }))
-  else if (args.includes("get-default-sink")) console.log("default")
-  else console.log(JSON.stringify([{ name: "default", active_port: output }]))
 } else if (name === "ffmpeg" && args.includes("-filters")) {
   console.log(" TS highpass A->A\\n TS afftdn A->A")
 } else if (name === "ffmpeg" && args.includes("-devices")) {
@@ -71,6 +66,7 @@ if (name === "ffmpeg" && args.includes("-list_devices")) {
   setInterval(() => {}, 1000)
 } else if (name === "ffplay") {
   log("stream")
+  process.on("SIGUSR1", () => process.exit(0))
   process.stdin.on("data", chunk => appendFileSync(at("streamed"), chunk))
   if (process.env.NUREL_AUDIO_TEST_BLOCK_PLAY === "yes") setInterval(() => {}, 1000)
 } else if (name === "osascript" && args.includes('use framework "AVFoundation"')) {
@@ -86,7 +82,7 @@ if (name === "ffmpeg" && args.includes("-list_devices")) {
   if (process.env.NUREL_AUDIO_TEST_BLOCK_PLAY === "yes") setInterval(() => {}, 1000)
 }
 `
-  for (const command of ["ffmpeg", "ffplay", "afplay", "paplay", "osascript", "system_profiler", "pactl"]) {
+  for (const command of ["ffmpeg", "ffplay", "afplay", "paplay", "osascript"]) {
     // The fixture code runs as a file with the command name for argv inspection.
     await writeFile(path.join(folder, command), `#!${process.execPath}\n` + program, { mode: 0o700 })
   }
@@ -334,7 +330,7 @@ test("Talk reuses the microphone, discards input between turns and releases it w
     const status = []
     const turn = audio.listen({ show: phase => status.push(phase) })
     assert.deepEqual(status, ["Listening"])
-    for (let i = 0; i < 25 * ${FRAME}; i += 2) next.writeInt16LE(vowel(i, i >= 640 && i < 1280 ? 1800 : 5000), i)
+    for (let i = 0; i < 25 * ${FRAME}; i += 2) next.writeInt16LE(vowel(i * 1.37, i >= 640 && i < 1280 ? 1800 : 5000), i)
     await writeFile(at("next"), Buffer.concat([Buffer.from([200]), next]))
     process.kill(pid, "SIGUSR2")
     const second = await turn
@@ -451,7 +447,7 @@ test("a pause inside a sentence and softer words stay in one turn", { skip: !sup
   `)
 })
 
-test("headset interruption stops playback, keeps the first syllable and never reopens the recorder", { skip: !supported }, async t => {
+test("speaker interruption stops playback, keeps the first syllable and never reopens the recorder", { skip: !supported }, async t => {
   const pcm = Buffer.alloc(FRAME * 112)
   for (let i = 0; i < FRAME * 48; i += 2) pcm.writeInt16LE(syllable(i), i)
   const device = await fixture(t, pcm)
@@ -464,9 +460,11 @@ test("headset interruption stops playback, keeps the first syllable and never re
     const events = async () => (await readFile(at("events"), "utf8")).trim().split("\\n").map(JSON.parse)
     try {
       const first = await audio.listen()
+      assert.equal(audio.bargeIn, true)
+      assert.equal(audio.releaseMic, false)
       const recorder = (await events()).find(call => call.op === "record")
       const next = await readFile(at("pcm"))
-      for (let i = 0; i < 48 * ${FRAME}; i += 2) next.writeInt16LE(vowel(i, i >= 640 && i < 1280 ? 1800 : 5500), i)
+      for (let i = 0; i < 48 * ${FRAME}; i += 2) next.writeInt16LE(vowel(i * 1.37, i >= 640 && i < 1280 ? 1800 : 5500), i)
       for (const op of ["play", "stream"]) {
         const options = { signal: AbortSignal.timeout(2500), interruptible: true }
         const played = op === "play" ? audio.play(first, options) : audio.playStream([Buffer.alloc(640)], 24000, options)
@@ -566,6 +564,8 @@ test("speaker bleed keeps playing and an unconfirmed interruption cannot preview
     const events = async () => (await readFile(at("events"), "utf8")).trim().split("\\n").map(JSON.parse)
     try {
       const first = await audio.listen()
+      assert.equal(audio.bargeIn, true)
+      assert.equal(audio.releaseMic, false)
       const recorder = (await events()).find(call => call.op === "record")
       let count = 0
       const inject = async bytes => {
@@ -583,7 +583,7 @@ test("speaker bleed keeps playing and an unconfirmed interruption cannot preview
       await inject(echo)
       assert.equal(finished, false)
       const burst = Buffer.alloc(${FRAME} * 23)
-      for (let i = 0; i < burst.length; i += 2) burst.writeInt16LE(vowel(i, 2800 + Math.floor(i / 640) * 500), i)
+      for (let i = 0; i < burst.length; i += 2) burst.writeInt16LE(vowel(i * 1.37, 2800 + Math.floor(i / 640) * 500), i)
       await inject(burst.subarray(0, 20 * 640))
       await inject(Buffer.alloc(640 * 30))
       await delay(520)
@@ -680,28 +680,92 @@ test("echo matching distinguishes room reflections from a different phrase with 
   assert.equal(reference.matches(frames(voice(64))), false)
 })
 
-test("speaker and unknown routes override a saved headset opt-in and drain before listening", { skip: !supported }, async t => {
+test("explicit Release mic still closes capture even with interruption saved", { skip: !supported }, async t => {
   const pcm = Buffer.alloc(FRAME * 90)
   for (let i = 0; i < FRAME * 25; i += 2) pcm.writeInt16LE(syllable(i), i)
   const device = await fixture(t, pcm)
-  for (const route of ["Built-in speakers", "USB output"]) {
-    await device.run(`
-      const { saveVoicePreferences } = await import(new URL("./preferences.js", ${JSON.stringify(audio)}))
-      await saveVoicePreferences({ bargeIn: true, autoSend: true })
-      const audio = await openAudio()
-      try {
-        assert.equal(audio.bargeIn, false)
-        assert.equal(audio.releaseMic, true)
-        const first = await audio.listen()
-        const pid = (await readFile(at("events"), "utf8")).trim().split("\\n").map(JSON.parse).findLast(event => event.op === "record").pid
-        await audio.pause()
-        assert.throws(() => process.kill(pid, 0), { code: "ESRCH" })
-        await audio.play(first, { interruptible: true })
-        const start = Date.now()
-        const second = await audio.listen()
-        assert.ok(Date.now() - start >= 390)
-        assert.deepEqual(first, second)
-      } finally { audio.close() }
-    `, { NUREL_TEST_ROUTE: route })
+  await device.run(`
+    const { saveVoicePreferences } = await import(new URL("./preferences.js", ${JSON.stringify(audio)}))
+    await saveVoicePreferences({ bargeIn: true, releaseMic: true })
+    const audio = await openAudio()
+    try {
+      assert.equal(audio.bargeIn, false)
+      assert.equal(audio.releaseMic, true)
+      await audio.listen()
+      const pid = (await readFile(at("events"), "utf8")).trim().split("\\n").map(JSON.parse).findLast(event => event.op === "record").pid
+      await audio.pause()
+      assert.throws(() => process.kill(pid, 0), { code: "ESRCH" })
+    } finally { audio.close() }
+  `)
+})
+
+test("a word starting just before playback ends survives the handoff to listening", { skip: !supported }, async t => {
+  const pcm = Buffer.alloc(FRAME * 112)
+  for (let i = 0; i < FRAME * 48; i += 2) pcm.writeInt16LE(syllable(i), i)
+  const device = await fixture(t, pcm)
+  await device.run(`
+    const { saveVoicePreferences } = await import(new URL("./preferences.js", ${JSON.stringify(audio)}))
+    await saveVoicePreferences({ bargeIn: true, autoSend: true })
+    const audio = await openAudio()
+    const events = async () => (await readFile(at("events"), "utf8")).trim().split("\\n").map(JSON.parse)
+    try {
+      await audio.listen()
+      const recorder = (await events()).find(call => call.op === "record")
+      const next = await readFile(at("pcm"))
+      const playback = audio.playStream([Buffer.alloc(64000)], 16000, { interruptible: true, signal: AbortSignal.timeout(3000) })
+      while (!(await events()).some(call => call.op === "stream")) await delay(5)
+      await writeFile(at("next"), next.subarray(0, 7 * 640))
+      process.kill(recorder.pid, "SIGUSR2")
+      while (!(await events()).some(call => call.op === "flushed")) await delay(5)
+      process.kill((await events()).find(call => call.op === "stream").pid, "SIGUSR1")
+      await playback
+      const turn = audio.listen({ signal: AbortSignal.timeout(1500) })
+      await writeFile(at("next"), next.subarray(7 * 640))
+      process.kill(recorder.pid, "SIGUSR2")
+      const reply = await turn
+      assert.deepEqual(reply.subarray(44, 44 + 48 * 640), next.subarray(0, 48 * 640))
+    } finally { audio.close() }
+  `, { NUREL_AUDIO_TEST_BLOCK_PLAY: "yes" })
+})
+
+test("manual recording waits across pauses, then closes the microphone before returning audio", { skip: !supported }, async t => {
+  const pcm = Buffer.alloc(FRAME * 115)
+  for (let i = 0; i < FRAME * 25; i += 2) pcm.writeInt16LE(syllable(i), i)
+  const device = await fixture(t, Buffer.concat([pcm, pcm]))
+  await device.run(`
+    const audio = await openAudio()
+    try {
+      let finish
+      let returned = false
+      const recording = audio.listen({ manual: true, signal: AbortSignal.timeout(3000),
+        show(phase, done) { if (phase === "Speech detected") finish = done },
+        preview() { assert.fail("manual recording uploaded a preview") }
+      }).then(bytes => { returned = true; return bytes })
+      while (!finish) await delay(5)
+      await delay(100)
+      assert.equal(returned, false)
+      finish()
+      const bytes = await recording
+      assert.ok(bytes.length > 140 * 640)
+      const pid = (await readFile(at("events"), "utf8")).trim().split("\\n").map(JSON.parse).find(event => event.op === "record").pid
+      assert.throws(() => process.kill(pid, 0), { code: "ESRCH" })
+    } finally { audio.close() }
+  `)
+})
+
+test("right Option only returns audio on release and discards a focus loss", async () => {
+  const { optionTurn } = await import("../src/voice/mac.js")
+  const bytes = Buffer.from("voice")
+  for (const release of [true, false]) {
+    const phases = []
+    const events = release ? ["ready", "down", "down", "up"] : ["ready", "down"]
+    const recording = optionTurn(events, new AbortController().signal, phase => phases.push(phase),
+      (signal, show) => new Promise((resolve, reject) => {
+        show("Listening", () => resolve(bytes))
+        signal.addEventListener("abort", () => reject(signal.reason))
+      }))
+    if (release) assert.equal(await recording, bytes)
+    else await assert.rejects(recording, { name: "AbortError" })
+    assert.deepEqual(phases, ["Hold right Option to talk", "Opening microphone", "Recording · release right Option"])
   }
 })

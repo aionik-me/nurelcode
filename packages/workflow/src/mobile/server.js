@@ -21,6 +21,7 @@ import { mobileClient } from "./client.js"
 import { voiceControls } from "./voice-controls.js"
 import { voiceTurns } from "../voice/turn.js"
 import { speechGate } from "../voice/speech-gate.js"
+import { echoCanceller, echoPeak } from "../voice/echo.js"
 import { liveVoice } from "./live-voice.js"
 import { talkBrief } from "./voice.js"
 import { hostVoice, limitedBytes } from "./voice-connect.js"
@@ -46,7 +47,7 @@ export async function mobileServer({ record, port = 0, origin, phone, relay, cha
   const files = new Map([
     ["", ["text/html", page.replace("<!--main-->", avatarArt(look.team[0].idle.frames[0], "mascot")).replace("<!--finish-->", look.current.finish)]],
     ["style.css", ["text/css", `:root{${cssVars(look.current)}}\n${WEB_GROUNDS}\n${style}`]],
-    ["client.js", ["text/javascript", `(${mobileClient})(window, ${voiceControls}, (win, host) => (${liveVoice})(win, host, ${speechGate}), ${voiceTurns})`]],
+    ["client.js", ["text/javascript", `(${mobileClient})(window, ${voiceControls}, (win, host) => (${liveVoice})(win, host, ${speechGate}, ${echoCanceller}, ${echoPeak}), ${voiceTurns})`]],
   ])
   const thumbs = thumbnails()
   let listing

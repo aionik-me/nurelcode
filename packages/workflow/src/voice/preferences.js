@@ -9,6 +9,7 @@ export async function voicePreferences(env = process.env) {
   const file = path.join(nurelFolders(env).config, "voice.json")
   const saved = await readFile(file, "utf8").then(JSON.parse).catch(() => undefined)
   return {
+    ...(["button", "option"].includes(saved?.pushToTalk) && { pushToTalk: saved.pushToTalk }),
     ...(saved?.draftReplies === false && { draftReplies: false }),
     ...(saved?.autoSend === true && { autoSend: true }),
     acknowledgments: saved?.acknowledgments !== false,
@@ -22,13 +23,13 @@ export async function voicePreferences(env = process.env) {
   }
 }
 
-export async function saveVoicePreferences({ model, voice, macVoice, autoSend, draftReplies, acknowledgments, microphone, systemPlayer, captions, releaseMic, bargeIn }, env = process.env) {
+export async function saveVoicePreferences({ model, voice, macVoice, autoSend, draftReplies, acknowledgments, microphone, systemPlayer, captions, releaseMic, bargeIn, pushToTalk }, env = process.env) {
   const folder = nurelFolders(env).config
   await mkdir(folder, { recursive: true, mode: 0o700 })
   const file = path.join(folder, "voice.json")
   const temp = file + "." + randomUUID()
   try {
-    await writeFile(temp, JSON.stringify({ model, voice, macVoice, autoSend, draftReplies, acknowledgments, microphone, systemPlayer, captions, releaseMic, bargeIn }) + "\n", { mode: 0o600, flag: "wx" })
+    await writeFile(temp, JSON.stringify({ model, voice, macVoice, autoSend, draftReplies, acknowledgments, microphone, systemPlayer, captions, releaseMic, bargeIn, pushToTalk }) + "\n", { mode: 0o600, flag: "wx" })
     await rename(temp, file)
   } finally {
     await rm(temp, { force: true })

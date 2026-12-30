@@ -2,11 +2,13 @@
 
 In **Chat**, tap **Dictate**, speak, then tap **Finish**. Correct names and numbers in your draft before you press **Send**. **Cancel** discards the recording. You can type while transcription runs. Your edits stay in the draft.
 
+On a secure connection, press and hold **Hold to talk** while speaking. Release to add the words to your draft. With **Auto-send** on, confirm the prompt and release to send the words directly to Main and hear a summary of the reply. Your draft stays intact. Drag away from the button to cancel before release. With a keyboard, activate the button once to start and again to finish.
+
 Enable **Speak summary** before sending a message to hear a short summary of Main’s answer. The full reply stays in chat. Type `/voice` in NurelCode on the paired host to choose the Connect voice. The phone uses Auto if the selected voice is unavailable for phone playback. The speaker starts off. It only follows your next sends on this page. **Stop** interrupts playback. Recording also stops playback. If your browser blocks audio, tap **Play reply**. Changing chats, leaving Chat or hiding the page turns spoken replies off.
 
 On a secure connection, tap the **microphone beside Send**. Each pause appends a phrase to your draft. Review it and tap **Send**. The browser requests noise suppression and echo cancellation when available.
 
-For hands-free conversation, turn on **Auto-send** before starting the microphone and confirm the prompt. This is a separate choice on the phone. Switching chats or hiding the page resets it. After you pause, the browser sends your spoken turn to Main without editing your draft. The microphone pauses while Main works. If the browser confirms echo cancellation, **Talk to interrupt** lets you speak over a reply. Keep speaking for about half a second and continue after playback stops. Otherwise the microphone listens again after playback. Use **Skip reply** to interrupt playback and keep listening, or **Stop live** to turn off the microphone. Listening continues through silence. Moving to another chat, hiding the page or a request that needs your attention pauses the conversation. Tap the mic to resume.
+For hands-free conversation, turn on **Auto-send** before starting the microphone and confirm the prompt. This is a separate choice on the phone. Switching chats or hiding the page resets it. After you pause, the browser sends your spoken turn to Main without editing your draft. The microphone stays on through silence and during replies. **Talk to interrupt** lets you speak over a reply. Keep speaking for about half a second and continue after playback stops. If speech stops too soon, the reply resumes. Use **Skip reply** to interrupt playback and keep listening, or **Stop live** to turn off the microphone. Moving to another chat, hiding the page or a request that needs your attention pauses the conversation. Tap the mic to resume.
 
 For example, a page of test output might accompany “The fix is ready. Deployment is still blocked. Should I request approval?” You hear the outcome, the blocker and the question. The report stays in chat. The speaker does not grant approval.
 
@@ -23,7 +25,7 @@ For example, a page of test output might accompany “The fix is ready. Deployme
 | --- | --- |
 | Chat opened, restored or refreshed | Stay silent. No capability polling and no microphone request. |
 | Explicit recording or file selected | Send audio only after the recording ends or the user picks a file. Return a draft. Silence, cancellation and errors leave the original draft intact. |
-| Live conversation enabled | Detect speech boundaries on the device. Each bounded utterance transcribes through the paired host and uses the normal chat send with a reply claim. Muted capture during playback prevents the browser from sending its own audio. |
+| Live conversation enabled | Detect speech boundaries on the device. Each bounded utterance transcribes through the paired host and uses the normal chat send with a reply claim. Compare the microphone signal with the decoded reply to reduce echo during playback. |
 | Ordinary text send | Use the usual Main workflow. Do not start a voice job. |
 | Send with Speak summary enabled | The bridge records the root chat and the user message receipt returned by the host. A newer send supersedes it. |
 | Reasoning, tools, progress, retries, other agents or live text deltas | Keep them out of audio. An approval or tool prompt retains its usual interaction path. |

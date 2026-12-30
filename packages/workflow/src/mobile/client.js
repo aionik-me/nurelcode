@@ -10,7 +10,7 @@ export function mobileClient(window, voiceControls, liveVoice, voiceTurns) {
     ready: () => state.online && !state.locked && !state.stale && state.tab === "chat" && !document.hidden &&
       state.sending === "idle" && by("browse").getAttribute("aria-expanded") !== "true",
     idle: () => !state.working && !state.pending && !state.activity?.waiting,
-    send: (text) => submit("send", text),
+    send: (text, hold) => submit("send", text, hold),
     changed: controls,
     expired: () => lock("Session ended. Use /phone or restart host web to pair again."),
   }, liveVoice, voiceTurns)
@@ -664,13 +664,13 @@ export function mobileClient(window, voiceControls, liveVoice, voiceTurns) {
     voice?.snapshot(data, Boolean(state.live))
   }
 
-  async function submit(route, spoken) {
+  async function submit(route, spoken, hold) {
     if (state.stale || state.sending !== "idle" || !state.online) return
     const liveTurn = typeof spoken === "string"
     if (liveTurn && (state.working || state.pending || state.activity?.waiting)) return
     if (route === "new") voice?.reset()
     if (voice?.capturing) return
-    const ticket = route === "send" && voice?.sending(liveTurn)
+    const ticket = route === "send" && voice?.sending(liveTurn, hold)
     if (liveTurn && !ticket) return
     const stop = ticket?.controller?.signal
     // A radio handoff can leave this POST in flight after the user has

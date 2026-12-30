@@ -2438,9 +2438,9 @@ export default {
       </box>
     }
     function TalkButton() {
-      return <box flexShrink={0} onMouseUp={rt.input.click(() => openTalk())}>
+      return <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.manual && talk().finish ? talk().finish() : openTalk())}>
         <text bg={talk() ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
-          <b>{talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : " 🎙 Talk "}</b>
+          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : " 🎙 Talk "}</b>
         </text>
       </box>
     }
@@ -2476,7 +2476,7 @@ export default {
       const line = () => talk() ? `${talk().side && !talk().phase.includes("/btw") ? "/btw · " : ""}${talk().phase} · Esc ${talk().skip ? "skips audio" : "ends Talk only"}` : promptStatusLine({ queued: queued(), status: detail(), paste: pasteHints().prompt, sidebar: sidebarHint(), width: chatWidth() - 10 })
       return <box flexDirection="row" gap={1}>
         <TalkButton />
-        <Show when={talk()?.finish}>
+        <Show when={talk()?.finish && !talk()?.manual}>
           <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.finish?.())}>
             <text bg={rt.colors.primary} fg={rt.colors.background}><b>{talk()?.draft ? " Add now " : " Send now "}</b></text>
           </box>
@@ -3771,6 +3771,7 @@ export default {
       }
     }
     const beginTalk = async (previous, side = false) => {
+      let manual = false
       if (talk() || rt.route.sessionID() !== previous || lifecycle.disposed) return
       const stop = new AbortController()
       const signal = stop.signal
@@ -3779,7 +3780,7 @@ export default {
       const show = (phase, skip, finish, text) => {
         const caption = text?.replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim().slice(-320)
         const preview = side ? { caption } : { transcript: caption }
-        if (!signal.aborted) setTalk({ stop, phase, skip, finish, side, draft: draftMode, ...preview, owner: rt.route.sessionID(), mac: remote })
+        if (!signal.aborted) setTalk({ stop, phase, skip, finish, side, manual, draft: draftMode, ...preview, owner: rt.route.sessionID(), mac: remote })
       }
       try {
         if (!remote && (sshService || mac())) throw new Error("Update NurelCode on both machines, then reconnect with nurelcode ssh. For a private browser link, use /voice.")
@@ -3791,6 +3792,8 @@ export default {
         const [preference, settings] = await Promise.all([voicePreferences(), loadRegistry(filename, workspace)])
         if (resolveModel(settings, settings.main).provider.kind !== "nurel") throw new Error("Choose a Nurel Connect provider for Main before starting Talk.")
         draftMode = !preference.autoSend
+        manual = Boolean(preference.pushToTalk)
+        const hold = preference.pushToTalk === "option"
         const speech = connectVoice(settings, { preference })
         const capabilities = await speech.capabilities(signal)
         signal.throwIfAborted()
@@ -3820,9 +3823,9 @@ export default {
         signal.throwIfAborted()
         show(remote ? "Approve on your Mac" : "Opening microphone")
         const audio = remote
-          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draftMode)
-          : await (await import("./voice/audio.js")).openAudio({ signal, captureOnly: draftMode })
-        const ended = await converse({ signal, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
+          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draftMode, hold)
+          : await (await import("./voice/audio.js")).openAudio({ signal, hold, captureOnly: draftMode })
+        const ended = await converse({ signal, manual, hold, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
           insert: draftMode ? text => {
             const source = preference.draftReplies !== false && audio.draftPlayer
               ? { owner, mac: remote, speech, audio: audio.draftPlayer, readVoiceAnswer } : undefined
@@ -3938,6 +3941,7 @@ export default {
           ...(local && localWSL() ? [{ title: "Set up Windows audio", value: "wslAudio",
             description: "Check WSLg input and playback · confirm any package installation in Windows" }] : []),
           ...(local ? [{ title: "Microphone", value: "mic", description: preference.microphone?.replace(/^[^:]+:/, "") ?? "System default" }] : []),
+          { title: "Push to talk", value: "pushToTalk", description: preference.pushToTalk === "option" ? "Hold right Option" : preference.pushToTalk === "button" ? "Click to start and finish" : "Off · hands-free" },
           { title: "Auto-send", value: "autoSend", description: preference.autoSend ? "On · switch to editable drafts" : "Off · review before sending" },
           { title: "Spoken draft replies", value: "draftReplies", description: preference.draftReplies === false ? "Off · text only" : "On · hear the summary after sending a Talk draft" },
           { title: "Live captions", value: "captions", description: preference.captions === false ? "Off · enable speech previews on Connect" : "On · send short speech previews to Connect" },
@@ -3949,10 +3953,22 @@ export default {
           ...(local && (voices.length || device && preference.macVoice) ? [{ title: "Preview current voice", value: "preview",
             description: device && preference.macVoice || selected?.voice || "Auto" }] : []),
           ...(local ? [{ title: "Playback", value: "player", description: preference.systemPlayer ? "System player · switch to Auto" : "Auto · use system player instead" }] : []),
-          ...(local ? [{ title: "Speak to interrupt", value: "bargeIn", description: preference.bargeIn ? "On with detected headphones · turn off" : "Off · enable with headphones and keep mic open" }] : []),
+          ...(local ? [{ title: "Speak to interrupt", value: "bargeIn", description: preference.bargeIn ? "On · echo cancellation · turn off" : "Off · keep mic open during replies" }] : []),
           { title: "While Main works", value: "cue", description: preference.acknowledgments ? "One short acknowledgment · turn off" : "Silent · turn on" },
         ], onSelect: async (item) => {
           try {
+            if (item.value === "pushToTalk") {
+              return selectOnce({ title: "How to talk", current: preference.pushToTalk ?? "live", options: [
+                { title: "Hands-free", value: "live", description: "Pause to finish a phrase" },
+                { title: "Talk button", value: "button", description: "Click to record, click again to finish" },
+                ...(device || macOffers("talk.finish") ? [{ title: "Hold right Option", value: "option", description: "Mac · start Talk, then hold to record and release to finish" }] : []),
+              ], onSelect: async mode => {
+                await saveVoicePreferences({ ...preference, pushToTalk: mode.value === "live" ? undefined : mode.value }).then(() => {
+                  rt.dialog.close()
+                  notify("Voice", mode.title + " · click Talk to begin · " + (preference.autoSend ? "Auto-send on" : "Editable drafts"), "success")
+                }, error => notify("Voice", error.message, "error"))
+              } })
+            }
             if (item.value === "wslAudio") {
               await setupWindowsAudio()
               return notify("Talk", "Follow the audio check in the Windows terminal, then start /talk.")
@@ -3993,7 +4009,7 @@ export default {
               const bargeIn = !preference.bargeIn
               await saveVoicePreferences({ ...preference, bargeIn, ...(bargeIn && { releaseMic: false }) })
               rt.dialog.close()
-              notify(item.title, bargeIn ? "Requires detected headphones. On speakers, press Esc to skip and speak when Listening returns." : "Off · Esc still skips replies", "success")
+              notify(item.title, bargeIn ? "Speak over a reply to interrupt playback. Main keeps working." : "Off · Esc still skips replies", "success")
               return
             }
             if (item.value === "captions" || item.value === "releaseMic") {

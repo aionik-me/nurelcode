@@ -3448,6 +3448,12 @@ the editable prompt. Esc stops listening and keeps the draft. Press Enter
 to send and hear one short summary with the mic off. Esc skips playback.
 In /voice, turn off Spoken draft replies for silent drafts. Regular typing
 stays silent. Attachments and specialist chats use the regular prompt.
+Choose Push to talk in /voice, then start Talk. Talk button records until
+you click Send or Add draft. On a Mac, Hold right Option also works through
+nurelcode ssh. Hold the key, wait for Recording, speak and release. Esc
+discards the recording. Finish within 30 seconds. Manual turns skip previews.
+Auto-send sends the result to Main. Turn it off for editable drafts.
+Choose Hands-free to return to automatic pause detection.
 Enable Auto-send in /voice for hands-free conversation. If Main is busy
 in that mode, your message waits. Esc cancels the unsent message.
 Start with “BTW” or “by the way” to open a read-only
@@ -3479,12 +3485,11 @@ waits for a complete WAV and uses the local player. Auto streams when possible.
 While Main works controls a single, varied acknowledgment on longer waits.
 Quick answers skip it. It stops when Main starts writing.
 Talk gives longer sentences more time for a pause. By default, wait for
-Listening before replying. With headphones, enable Speak to interrupt
-in /voice on the recording machine. Speak for about half a second to pause
-a reply, then keep talking. If your voice stops with the player, Talk
-resumes the reply. Speaker and unknown outputs pause listening during
-playback even with this setting on. Press Esc to skip the audio immediately,
-then speak when Listening returns. Main keeps working.
+Listening before replying. Enable Speak to interrupt in /voice on the
+recording machine to keep listening during replies. Talk subtracts speaker
+echo locally. Speak for about half a second and continue after playback
+pauses. If the sound fades, the reply resumes. Nearby speech can also be
+sent. Esc skips playback immediately. Main keeps working.
 Talk skips likely noise, echoes and unexpected writing system changes.
 Restart Talk to switch writing systems or use Dictate to review before sending.
 Between turns → Release mic turns this feature off. Talk ignores input while
@@ -3502,7 +3507,7 @@ Approvals stay in the terminal.
 On a paired phone over private HTTPS, tap the mic beside Send in Chat.
 Use Dictate for editable drafts and Speak summary for short spoken answers.
 In live conversation, speak over a reply when the phone shows Talk to interrupt.
-This requires active browser echo cancellation. Skip also stops playback.
+Live auto-send uses local echo filtering. Skip also stops playback.
 
 Editable voice drafts
 Choose Dictate a draft in /voice. Your browser opens locally. Over SSH the Mac

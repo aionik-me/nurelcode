@@ -5797,6 +5797,7 @@ def check_companion():
     (mac / "typed").touch()
     command("/talk")
     step("Draft BTW waits for manual confirmation", lambda: any("a side question" in line and "/btw" in line for line in screen()))
+    dialog_ready()
     assert len(called("talk.reply")) == 1
     os.write(master, b"\r")
     step("Confirmed side draft plays its own answer", lambda: len(called("talk.reply")) == 2, 20)

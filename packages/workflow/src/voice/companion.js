@@ -2,7 +2,7 @@
 // a device, recording path, executable or the words in the consent dialog.
 export function companionAudio({ open, pressed, destination }) {
   let active
-  const shortcuts = new WeakSet()
+  const shortcuts = new WeakMap()
   const close = (session) => {
     if (!active || active.session !== session) return
     const current = active
@@ -46,20 +46,20 @@ export function companionAudio({ open, pressed, destination }) {
         const current = { session, id: message.talkID, life: new AbortController() }
         active = current
         try {
-          const approvedHold = message.hold === true && shortcuts.has(session)
+          const approvedHold = message.hold === true && shortcuts.get(session) === (message.keepManual === true)
           if (!approvedHold) await pressed("Start Talk from the active SSH terminal.")
           current.life.signal.throwIfAborted()
-          const audio = await open({ signal: current.life.signal, confirm: true, destination, ...(message.hold === true && { hold: true, approvedHold }), captureOnly: message.captureOnly === true })
+          const audio = await open({ signal: current.life.signal, confirm: true, destination, ...(message.keepManual === true && { keepManual: true }), ...(message.hold === true && { hold: true, approvedHold }), captureOnly: message.captureOnly === true })
           if (active !== current) {
             audio.close()
             throw new Error("Talk was cancelled.")
           }
-          if (message.hold === true) shortcuts.add(session)
+          if (message.hold === true) shortcuts.set(session, message.keepManual === true)
           current.audio = audio
           current.interruptHold = message.hold === true && audio.interruptHold === true
           current.timer = setTimeout(() => close(session), 35000)
           current.timer.unref?.()
-          return { renew: true, manual: true, ...(current.interruptHold && { interruptHold: true }), hold: message.hold === true, bargeIn: audio.bargeIn === true, ...(message.captureOnly && audio.draftPlayer && { draftReply: true }) }
+          return { renew: true, manual: true, ...(audio.warm && { warm: true }), ...(current.interruptHold && { interruptHold: true }), hold: message.hold === true, bargeIn: audio.bargeIn === true, ...(message.captureOnly && audio.draftPlayer && { draftReply: true }) }
         } catch (error) {
           if (active === current) close(session)
           throw error
@@ -71,6 +71,7 @@ export function companionAudio({ open, pressed, destination }) {
         const current = owner(message, session)
         if (current.replyOnly) throw new Error("The microphone is closed.")
         const manual = message.manual === true
+        if (audio.warm && !manual) throw new Error("This session requires push-to-talk.")
         if (current.capture && current.capture.manual !== manual) throw new Error("Finish listening before changing modes.")
         if (!message.monitor) {
           if (manual || current.capture) throw new Error("This recording requires a monitored connection.")
@@ -171,7 +172,7 @@ export function companionAudio({ open, pressed, destination }) {
   }
 }
 
-export async function remoteAudio(link, talkID, signal, captureOnly = false, hold = false) {
+export async function remoteAudio(link, talkID, signal, captureOnly = false, hold = false, keepManual = false) {
   const request = (op, data) => link.request("talk." + op, { talkID, ...data }, { timeout: 65000 })
   let closed = false
   let draftReply = false
@@ -183,10 +184,11 @@ export async function remoteAudio(link, talkID, signal, captureOnly = false, hol
   }
   signal.throwIfAborted()
   signal.addEventListener("abort", close, { once: true })
-  const opened = await request("open", { captureOnly, ...(hold && { hold }) }).catch((error) => { close(); throw error })
+  const opened = await request("open", { captureOnly, ...(keepManual && { keepManual }), ...(hold && { hold }) }).catch((error) => { close(); throw error })
   signal.throwIfAborted()
   return {
     close,
+    warm: keepManual && opened?.warm === true,
     interruptHold: hold && opened?.interruptHold === true,
     bargeIn: opened?.bargeIn === true,
     draftPlayer: opened?.draftReply && {

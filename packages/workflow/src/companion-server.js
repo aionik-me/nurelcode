@@ -438,11 +438,12 @@ async function readOwnFile(file, home) {
 export function fakeProvider(folder) {
   const log = (entry) => appendFile(path.join(folder, "calls.jsonl"), `${JSON.stringify(entry)}\n`)
   return {
-    ...existsSync(path.join(folder, "talk.wav")) && { openAudio: async ({ hold }) => {
+    ...existsSync(path.join(folder, "talk.wav")) && { openAudio: async ({ hold, keepManual }) => {
       await log({ op: "talk.open" })
       let turns = 0
       return {
         captions: true,
+        warm: keepManual,
         interruptHold: hold,
         draftPlayer: { play: (bytes) => log({ op: "talk.reply", size: bytes.length }) },
         async listen({ preview, manual, show, signal }) {
@@ -461,7 +462,13 @@ export function fakeProvider(folder) {
             const bytes = await readFile(path.join(folder, "talk.wav"))
             return existsSync(path.join(folder, "option-limit")) ? { bytes, draftOnly: "Two-minute limit reached" } : bytes
           }
-          if (manual) await new Promise(resolve => show("Listening", resolve))
+          if (manual) {
+            const done = Promise.withResolvers()
+            show("Listening", done.resolve)
+            if (preview && existsSync(path.join(folder, "draft.wav"))) preview(await readFile(path.join(folder, "draft.wav")))
+            await done.promise
+            return readFile(path.join(folder, "talk.wav"))
+          }
           if (!turns && preview && existsSync(path.join(folder, "draft.wav"))) {
             preview(await readFile(path.join(folder, "draft.wav")))
             await new Promise(resolve => setTimeout(resolve, 900))

@@ -2438,9 +2438,18 @@ export default {
       </box>
     }
     function TalkButton() {
+      const label = () => {
+        const current = talk()
+        if (current?.manual && current.finish) return current.draft ? " ■ Add draft " : " ■ Send "
+        if (current?.manual && current.skip && !current.side) return " 🎙 Interrupt "
+        if (current?.resume) return " 🎙 Talk "
+        if (current) return current.replyOnly ? " ■ Skip audio " : " ■ End Talk "
+        if (sideTalkTarget()) return " 🎙 Talk /btw "
+        return optionMode() ? shortcutHint() || (terminalVisible() ? " ⌥ Talk " : " ⌥ paused ") : " 🎙 Talk "
+      }
       return <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.manual && talk().finish ? talk().finish() : openTalk())}>
-        <text bg={talk() ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
-          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.manual && talk().skip && !talk().side ? " 🎙 Interrupt " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : optionMode() ? shortcutHint() || (terminalVisible() ? " ⌥ Talk " : " ⌥ paused ") : " 🎙 Talk "}</b>
+        <text bg={talk() && !talk().resume ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
+          <b>{label()}</b>
         </text>
       </box>
     }
@@ -2476,6 +2485,11 @@ export default {
       const line = () => talk() ? `${talk().side && !talk().phase.includes("/btw") ? "/btw · " : ""}${talk().phase} · Esc ${talk().skip ? "skips audio" : "ends Talk only"}` : promptStatusLine({ queued: queued(), status: detail(), paste: pasteHints().prompt, sidebar: sidebarHint(), width: chatWidth() - 10 })
       return <box flexDirection="row" gap={1}>
         <TalkButton />
+        <Show when={talk()?.resume}>
+          <box flexShrink={0} onMouseUp={rt.input.click(endTalk)}>
+            <text fg={rt.colors.textMuted}>End Talk</text>
+          </box>
+        </Show>
         <Show when={talk()?.finish && !talk()?.manual}>
           <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.finish?.())}>
             <text bg={rt.colors.primary} fg={rt.colors.background}><b>{talk()?.draft ? " Add now " : " Send now "}</b></text>
@@ -3808,10 +3822,10 @@ export default {
       const signal = stop.signal
       let draftMode = true
       const remote = macOffers("talk.open") && mac()
-      const show = (phase, skip, finish, text) => {
+      const show = (phase, skip, finish, text, resume) => {
         const caption = text?.replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim().slice(-320)
         const preview = side ? { caption } : { transcript: caption }
-        if (!signal.aborted) setTalk({ stop, phase, skip, finish, side, manual, draft: draftMode, ...preview, owner: rt.route.sessionID(), mac: remote })
+        if (!signal.aborted) setTalk({ stop, phase, skip, finish, resume, side, manual, draft: draftMode, ...preview, owner: rt.route.sessionID(), mac: remote })
       }
       try {
         if (!remote && (sshService || mac())) throw new Error("Update NurelCode on both machines, then reconnect with nurelcode ssh. For a private browser link, use /voice.")
@@ -3856,9 +3870,10 @@ export default {
         if (!ready()) throw new Error("Return to your chat and answer any open requests before starting Talk.")
         signal.throwIfAborted()
         if (!shortcut) show(remote ? "Approve on your Mac" : "Opening microphone")
+        const keepManual = manual && !side && !preference.releaseMic
         const audio = shortcut?.audio ?? (remote
-          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draftMode, hold)
-          : await (await import("./voice/audio.js")).openAudio({ signal, hold, captureOnly: draftMode }))
+          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draftMode, hold, keepManual)
+          : await (await import("./voice/audio.js")).openAudio({ signal, hold, keepManual, captureOnly: draftMode }))
         const ended = await converse({ signal, manual, hold, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
           recover: ({ text, bytes, reason }) => {
             if (signal.aborted || !ready()) return
@@ -4001,7 +4016,7 @@ export default {
           { title: "Auto-send", value: "autoSend", description: preference.autoSend ? "On · switch to editable drafts" : "Off · review before sending" },
           { title: "Spoken draft replies", value: "draftReplies", description: preference.draftReplies === false ? "Off · text only" : "On · hear the summary after sending a Talk draft" },
           { title: "Live captions", value: "captions", description: preference.captions === false ? "Off · enable speech previews on Connect" : "On · send short speech previews to Connect" },
-          ...(local ? [{ title: "Between turns", value: "releaseMic", description: preference.releaseMic ? "Release mic · switch to continuous" : "Keep mic open · switch to release" }] : []),
+          ...(local ? [{ title: "Between turns", value: "releaseMic", description: preference.releaseMic ? "Release mic · switch to continuous" : "Keep mic open · muted between manual turns" }] : []),
           { title: "Dictate a draft", value: "draft", description: "Open the private browser page to edit before sending" },
           { title: "Auto", value: "auto", description: voices.length ? "Prefer a fast interactive voice" : "No Connect voices available · check /connect" },
           ...(local ? [] : voices).map(item => ({ title: item.voice, value: "voice." + item.voice,
@@ -4031,7 +4046,7 @@ export default {
               const owner = rt.route.sessionID()
               return selectOnce({ title: "How to talk", current: preference.pushToTalk ?? "live", options: [
                 { title: "Hands-free", value: "live", description: "Pause to finish a phrase" },
-                { title: "Talk button", value: "button", description: "Click to record, click again to finish" },
+                { title: "Talk button", value: "button", description: "Click to record and finish · Esc ends Talk" },
                 ...(device || macOffers("talk.finish") ? [{ title: "Hold right Option", value: "option", description: "From chat, hold to record with live captions · release to " + (preference.autoSend ? "send" : "add to draft") }] : []),
               ], onSelect: async mode => {
                 await saveVoicePreferences({ ...preference, pushToTalk: mode.value === "live" ? undefined : mode.value }).then(() => {
@@ -4151,6 +4166,7 @@ export default {
       return beginTalk(owner, true)
     }
     const openTalk = () => {
+      if (talk()?.resume) return talk().resume()
       if (talk()?.manual && talk().skip && !talk().side) endTalk()
       if (talk()) return endTalk()
       if (sideTalkTarget()) return openBtwTalk()
@@ -4193,10 +4209,10 @@ export default {
         const draft = !preference.autoSend
         if (remote) shortcutApproval.pending = stop
         const audio = remote
-          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draft, true).finally(() => {
+          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draft, true, !preference.releaseMic).finally(() => {
             if (shortcutApproval.pending === stop) shortcutApproval.pending = undefined
           })
-          : await (await import("./voice/audio.js")).openAudio({ signal, hold: true, captureOnly: draft })
+          : await (await import("./voice/audio.js")).openAudio({ signal, hold: true, keepManual: !preference.releaseMic, captureOnly: draft })
         try {
           const input = await waitForSpeech(audio, signal, preference.captions !== false, phase => {
             if (!signal.aborted) setShortcutHint(phase.startsWith("Release") ? " Release ⌥ " : draft ? " Hold right ⌥ · draft " : " Hold right ⌥ · send ")
@@ -5911,7 +5927,7 @@ export default {
       ].join("\n")),
     }, {
       title: "Talk to Main", id: "nurel.talk", category: "Session", slash: "talk",
-      description: "Dictate into the prompt. Press Enter to send or enable Auto-send in /voice.", run: openTalk,
+      description: "Dictate into the prompt. Press Enter to send or enable Auto-send in /voice.", run: () => talk() ? endTalk() : openTalk(),
     }, {
       title: "Voice settings and dictation", id: "nurel.voice", category: "Session", slash: "voice",
       description: "Choose a response voice, adjust acknowledgments or dictate an editable draft.", run: openVoice,

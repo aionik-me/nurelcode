@@ -304,3 +304,9 @@ body:has(#app[data-page=chat] #draft:focus) header{min-height:24px}
 .voice-actions button{min-height:36px}
 #draft{max-height:18dvh}
 }
+/* Leave room for chat in landscape. Keep the hold target anchored as
+   the controls beside it change between muted and recording. */
+@media(min-width:620px) and (max-height:440px){
+#voice:not(.live):has(#hold-to-talk:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 32%;align-items:center;column-gap:6px}
+#voice:not(.live) #voice-note{grid-column:1/-1}
+}

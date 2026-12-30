@@ -41,6 +41,7 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
     signal.throwIfAborted()
     if (!ready()) throw new Error("Chat changed or needs your attention. Resume with /talk.")
   }
+  const button = manual && !hold && audio.warm && target === "Main"
   const turns = voiceTurns()
   let misses = 0
   let outages = 0
@@ -71,7 +72,7 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
           }).catch(() => {}).finally(() => { pendingPreview = false })
       } : undefined
       const recording = await Promise.resolve(input.listen({ signal, ...(manual && { manual }), preview, show: (phase, sendNow) => {
-        if (hold && phase === "Hold right Option to talk") return show(phase + (insert ? " · draft" : " · auto-send"))
+        if (hold && phase === "Hold right Option to talk") return show(phase + (insert ? " · draft" : " · auto-send") + (audio.warm ? " · muted" : ""))
         finish = sendNow
         if (manual && phase.includes("seconds left")) warning = phase
         if (warning) return show(warning, undefined, finish, caption)
@@ -82,9 +83,14 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
       } })).finally(() => draft.abort())
       check()
       const bytes = recording?.bytes ?? recording
+      if (!bytes && manual && audio.warm) {
+        notice("No speech detected. Nothing sent.")
+        if (button) await waitForButton(audio, signal, show)
+        continue
+      }
       if (!bytes && manual) return "No speech detected. Nothing sent."
       if (!bytes) return "Microphone closed. Start Talk again."
-      show("Transcribing", undefined, undefined, caption)
+      show(audio.warm ? "Muted · transcribing" : "Transcribing", undefined, undefined, caption)
       const text = await Promise.resolve().then(() => speech.transcribe({ bytes, mime: "audio/wav" }, signal, { allowSilence: true })).catch(error => {
         signal.throwIfAborted()
         if (manual && recover) return
@@ -123,7 +129,8 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
         // The draft path never requests a model turn or starts playback.
         show("Adding to draft")
         insert(message)
-        if (manual && !hold) return
+        if (button && target === "Main" && !signal.aborted) await waitForButton(audio, signal, show)
+        else if (manual && !hold) return
         continue
       }
       if (!manual && audio.releaseMic) await audio.pause?.()
@@ -138,17 +145,23 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
       // Interrupt only the reader. Main's generation has its own lifetime.
       const delivery = new AbortController()
       const interruptible = hold && audio.interruptHold && target === "Main"
+      const resume = button && target === "Main" ? () => delivery.abort() : undefined
       if (interruptible) {
         next = waitForSpeech(audio, signal, captions, () => {})
         next.then(() => delivery.abort(), () => delivery.abort())
       }
       try {
         await readVoiceAnswer({ receipt, answer, started, target, speech, audio,
-          signal: AbortSignal.any([signal, delivery.signal]), show, check, notice, acknowledgments, turns: manual ? undefined : turns })
+          signal: AbortSignal.any([signal, delivery.signal]), check, notice, acknowledgments, turns: manual ? undefined : turns,
+          show: resume ? (phase, skip) => show(phase, skip, undefined, undefined, resume) : show })
       } catch (error) {
         if (signal.aborted || !delivery.signal.aborted) throw error
       }
-      if (interruptible && !delivery.signal.aborted) show("Hold right Option to talk · auto-send")
+      if (interruptible && !delivery.signal.aborted) show("Hold right Option to talk · auto-send" + (audio.warm ? " · muted" : ""))
+      if (resume) {
+        if (!delivery.signal.aborted) await waitForButton(audio, signal, show)
+        continue
+      }
       if (manual && !hold) return
       // Give the output device a moment to drain before opening the mic again.
       if (!manual && !audio.bargeIn) await delay(100, undefined, { signal })
@@ -162,11 +175,27 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
   }
 }
 
+// No listen request exists while muted. Renew only the SSH device lease.
+async function waitForButton(audio, signal, show) {
+  signal.throwIfAborted()
+  const press = Promise.withResolvers()
+  const stop = () => press.reject(signal.reason)
+  signal.addEventListener("abort", stop, { once: true })
+  const timer = audio.renew && setInterval(() => audio.renew().catch(press.reject), 60000)
+  try {
+    show("Muted · mic ready", undefined, undefined, undefined, press.resolve)
+    await press.promise
+  } finally {
+    clearInterval(timer)
+    signal.removeEventListener("abort", stop)
+  }
+}
+
 // Both hands-free and manually submitted turns follow their own receipt.
 // Draft playback never opens a microphone. Held turns manage the key separately.
 export async function readVoiceAnswer({ receipt, answer, started, target, speech, audio, signal, show, check, notice, acknowledgments, turns }) {
   check()
-  const waiting = () => show(audio.interruptHold ? target + " working · hold right Option to interrupt" : turns ? `${target} working · mic paused` : `${target} working · mic off`)
+  const waiting = () => show(audio.interruptHold ? target + " working · hold right Option to interrupt" : audio.warm ? target + " working · muted" : turns ? `${target} working · mic paused` : `${target} working · mic off`)
   waiting()
   const start = Date.now()
   const pending = new AbortController()

@@ -499,3 +499,41 @@ test("right Option cuts a spoken reply and captures the very same press", async 
   assert.equal(signal.aborted, false)
   assert.deepEqual(messages, ["First task", "New direction"])
 })
+
+test("a muted Talk button waits for a press and can interrupt a spoken reply without closing capture", async () => {
+  const stop = new AbortController()
+  let presses = 0
+  const events = []
+  const end = converse({
+    manual: true, signal: stop.signal, ready: () => true,
+    audio: {
+      warm: true,
+      listen({ manual }) {
+        assert.equal(manual, true)
+        events.push("record")
+        return ++presses === 1 ? undefined : Buffer.alloc(640)
+      },
+      play(bytes, { signal }) {
+        events.push("play")
+        if (presses === 2) return new Promise((resolve, reject) => signal.addEventListener("abort", () => {
+          events.push("interrupt")
+          reject(signal.reason)
+        }, { once: true }))
+      },
+      close() { events.push("close") },
+    },
+    show(phase, skip, finish, text, resume) {
+      if (phase === "Muted · mic ready") {
+        events.push("mute")
+        if (presses === 1) setImmediate(resume)
+        else stop.abort()
+      }
+      if (phase === "Speaking" && presses === 2) setImmediate(resume)
+    },
+    speech: { transcribe: () => "Check task " + presses, reply: text => text },
+    send(text) { events.push(text); return "receipt" },
+    answer: () => "Everything is ready.",
+  })
+  await assert.rejects(end, { name: "AbortError" })
+  assert.deepEqual(events, ["record", "mute", "record", "Check task 2", "play", "interrupt", "record", "Check task 3", "play", "mute", "close"])
+})

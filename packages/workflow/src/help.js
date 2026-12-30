@@ -3452,6 +3452,10 @@ Choose Push to talk in /voice. Talk button records from a click on Talk until
 you click Send or Add draft. Select Hold right Option once on a Mac,
 including over nurelcode ssh. In the focused chat, hold right Option to
 record directly. Speak when Recording appears and release to finish.
+After the first press in Main, Talk keeps the mic open. While muted it
+discards input locally. The system mic indicator may stay on. Press again
+to record, or use End Talk to release the mic. To close after every turn,
+choose Between turns → Release mic on the recording machine.
 Live captions show your words as you talk when enabled. Esc discards the
 recording. Hold right Option during a spoken Main reply to interrupt playback
 and record the next turn. Main keeps working. Update both ends over SSH.
@@ -3491,7 +3495,7 @@ waits for a complete WAV and uses the local player. Auto streams when possible.
 While Main works controls a single, varied acknowledgment on longer waits.
 Quick answers skip it. It stops when Main starts writing.
 Talk gives longer sentences more time for a pause. By default, wait for
-Listening before replying. Enable Speak to interrupt in /voice on the
+Listening before replying. In hands-free mode, enable Speak to interrupt on the
 recording machine to keep listening during replies. Talk subtracts speaker
 echo locally. Speak for about half a second and continue after playback
 pauses. If the sound fades, the reply resumes. Nearby speech can also be

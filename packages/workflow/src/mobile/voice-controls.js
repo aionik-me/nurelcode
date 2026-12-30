@@ -26,6 +26,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   let approvedHold
   let turn
   let active
+  let muted
   const live = liveVoice?.(window, {
     autoSend: () => autoSend,
     ready: () => host.ready() && host.idle(), pause,
@@ -55,8 +56,8 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     by("voice").classList.toggle("live", Boolean(live?.running))
     play.hidden = active?.phase !== "blocked" && active?.phase !== "retry"
     play.textContent = active?.phase === "retry" ? "Retry to draft" : "Play reply"
-    stop.hidden = !active && !live?.running
-    stop.textContent = live?.running ? "Stop live" : capture ? "Cancel" : "Stop"
+    stop.hidden = !active && !live?.running && !muted
+    stop.textContent = live?.running ? "Stop live" : capture ? "Cancel" : muted ? "End Talk" : "Stop"
     conversation.hidden = !live
     conversation.setAttribute("aria-pressed", String(Boolean(live?.running)))
     automatic.hidden = (!live?.available && fileOnly) || Boolean(live?.running || capture)
@@ -66,7 +67,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     hold.hidden = fileOnly || Boolean(live?.running || capture && !active.hold)
     hold.disabled = !host.ready() || !host.idle() || Boolean(capture && !holding)
     hold.setAttribute("aria-pressed", String(Boolean(holding)))
-    hold.textContent = !holding ? "Hold to talk" : active.pointer === undefined ? "Finish" : autoSend ? "Release to send" : "Release to draft"
+    hold.textContent = !holding ? muted ? "Hold to talk · muted" : "Hold to talk" : active.pointer === undefined ? "Finish" : autoSend ? "Release to send" : "Release to draft"
     hold.title = autoSend ? "Hold to speak and release to send to Main" : "Hold to speak and release to add to draft"
     conversation.title = live?.running ? "Stop live conversation" : autoSend ? "Talk to Main · Auto-send" : "Dictate to draft"
     conversation.setAttribute("aria-label", conversation.title)
@@ -124,7 +125,13 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     pause()
   }
 
+  function releaseMic() {
+    muted?.getTracks().forEach(track => track.stop())
+    muted = undefined
+  }
+
   function pause(text) {
+    releaseMic()
     misses = 0
     turns = undefined
     live?.stop()
@@ -229,13 +236,15 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
   }
 
   async function record(push = false, pointer) {
-    const op = begin(true, "permission", "Waiting for microphone permission…", { hold: push, pointer })
+    if (!push || !muted?.active) releaseMic()
+    const op = begin(true, "permission", muted ? "" : "Waiting for microphone permission…", { hold: push, pointer })
     try {
-      const stream = await window.navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = muted ?? await window.navigator.mediaDevices.getUserMedia({ audio: true })
       if (!current(op)) {
         stream.getTracks().forEach((track) => track.stop())
         return
       }
+      muted = undefined
       op.stream = stream
       const recorder = new window.MediaRecorder(stream, { mimeType: mime })
       op.recorder = recorder
@@ -249,7 +258,6 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
       }
       recorder.onstop = () => {
         if (!current(op)) return
-        stream.getTracks().forEach((track) => track.stop())
         window.clearTimeout(op.timer)
         if (op.phase !== "finishing") return discard("Recording was interrupted. Try again or type below.")
         if (!op.draftOnly && op.hold && autoSend && approvedHold !== op.session) {
@@ -257,9 +265,13 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
           if (!current(op)) return
           approvedHold = op.session
         }
+        if (op.hold && stream.active && !window.document.hidden) muted = stream
+        else stream.getTracks().forEach(track => track.stop())
+        op.stream = undefined
         return transcribe(op, new window.Blob(parts, { type: recorder.mimeType || mime }))
       }
       recorder.onerror = () => { if (current(op)) discard("Recording failed. Try again or type below.") }
+      stream.getAudioTracks().forEach(track => { track.enabled = true })
       recorder.start(1000)
       op.phase = "recording"
       // Leave two seconds for the browser to flush the final encoded packet.
@@ -287,6 +299,8 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     if (op.phase !== "recording" || op.recorder.state !== "recording") return
     op.phase = "finishing"
     op.recorder.stop()
+    // Disable the track immediately, before encoding or any network activity.
+    if (op.hold) op.stream.getAudioTracks().forEach(track => { track.enabled = false })
     host.changed()
   }
 
@@ -372,6 +386,11 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     if (!active?.capture) void record(true)
   }
   window.addEventListener("blur", () => {
+    if (muted) {
+      releaseMic()
+      render()
+    }
+    if (active?.hold && active.phase === "finishing") active.stream?.getTracks().forEach(track => track.stop())
     if (active?.hold && ["permission", "recording"].includes(active.phase)) discard("Recording cancelled.")
   })
   speaker.onclick = () => {
@@ -395,6 +414,7 @@ export function voiceControls(window, host, liveVoice, voiceTurns) {
     if (!host.ready() || !host.idle()) return
     if (autoSend && approvedSession !== host.session() && !window.confirm("Live conversation automatically sends what you say to Main after a pause and speaks a summary of each reply. The mic stays on through silence and during replies so you can speak to interrupt. Nearby speech can also be sent. Start listening?")) return
     if (autoSend) approvedSession = host.session()
+    releaseMic()
     discard()
     turns = voiceTurns()
     void live.start()

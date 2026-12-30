@@ -1487,7 +1487,8 @@ request for speech. Over SSH, update both ends for draft playback.
 Choose **Push to talk** in `/voice` to set how Talk starts and finishes turns.
 
 - **Hands-free** starts when you click **Talk** and uses pauses to finish phrases.
-- **Talk button** records one turn. Click **Talk** to start, then **Add draft** or **Send** to finish.
+- **Talk button** starts a recording. Click **Add draft** or **Send** to finish.
+  Click **Talk** again to unmute, or **Interrupt** to stop a spoken reply and record.
 - Select **Hold right Option** once in **/voice → Push to talk** on a Mac.
   The shortcut returns in each chat, including over `nurelcode ssh` with the
   Mac companion. Hold right Option in the focused prompt to start. Speak
@@ -1500,8 +1501,13 @@ Choose **Push to talk** in `/voice` to set how Talk starts and finishes turns.
 **Auto-send** controls whether finishing a recording sends it or adds it to
 your draft. With live captions enabled, Connect transcribes short previews
 while you speak. Only the final transcript can be sent. Manual recordings
-allow pauses and close the mic before final transcription. Esc discards
-an unfinished recording.
+allow pauses. Esc discards an unfinished recording.
+
+After the first press in Main, the recorder stays open for the Talk session.
+While **Muted**, NurelCode discards mic input on the recording device.
+The system microphone indicator can stay on. **End Talk** or Esc while muted
+releases the device. To close it after each recording, choose
+**/voice → Between turns → Release mic** on the recording machine.
 
 - Hold right Option during Main’s spoken reply to stop playback and record
   your next turn with that same press. Main keeps working. For SSH, update
@@ -1566,7 +1572,7 @@ Talk in a suitable space. Anything requiring an approval stays in the terminal.
 - Talk waits longer for pauses in a sentence. Replies stay in chat and the
   status line shows the current action. By default, wait for **Listening**
   to return. Talk ignores mic input while Main works.
-- Enable **Speak to interrupt** in `/voice` on the machine recording your
+- For hands-free Talk, enable **Speak to interrupt** in `/voice` on the machine recording your
   voice. Talk keeps the mic open during replies and uses the playback audio
   to estimate and subtract speaker echo locally, including over SSH.
   Speak for about half a second and continue as playback pauses. If the

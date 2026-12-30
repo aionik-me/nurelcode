@@ -19,7 +19,7 @@ const FRAME_BYTES = RATE * 2 / 50
 const FRAME_LIMIT = 30 * 50
 const MANUAL_FRAMES = 120 * 50
 
-export async function openAudio({ confirm = false, approvedHold = false, signal, destination, hold = false, captureOnly = false } = {}) {
+export async function openAudio({ confirm = false, approvedHold = false, signal, destination, hold = false, keepManual = false, captureOnly = false } = {}) {
   signal?.throwIfAborted()
   const mac = process.platform === "darwin"
   if (!mac && (confirm || process.platform !== "linux")) throw new Error("Native voice needs a Mac or Linux audio session. SSH voice requires a Mac.")
@@ -38,14 +38,15 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
   const controller = new AbortController()
   const active = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal
   const filters = input.args.some(arg => arg.includes("highpass=f=100")) ? [100] : []
-  const bargeIn = !hold && !captureOnly && preference.bargeIn === true
+  const warm = keepManual && !preference.releaseMic
+  const bargeIn = !warm && !hold && !captureOnly && preference.bargeIn === true
   const state = { busy: false, resumeAt: 0 }
   const close = () => controller.abort()
 
   // A shortcut waiting for a key must never reserve the microphone.
   if (!hold) await ownMicrophone(active)
   try {
-    if (confirm && !(hold && approvedHold)) await approve(destination, active, input.label, bargeIn, hold)
+    if (confirm && !(hold && approvedHold)) await approve(destination, active, input.label, bargeIn, hold, warm)
     if (mac) state.prompt = confirm ? await microphonePermission(active) : permission
   } catch (error) {
     close()
@@ -96,11 +97,18 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
   }
 
   const audio = {
+    warm,
     bargeIn,
     releaseMic: preference.releaseMic === true,
     captions: preference.captions !== false,
     listen: ({ signal, show, preview, manual = false } = {}) => perform(async (current) => {
+      if (warm && !manual) throw new Error("End push-to-talk before switching to hands-free.")
       if (!manual && state.resumeAt > Date.now()) await delay(state.resumeAt - Date.now(), undefined, { signal: current })
+      // A device can disappear while muted. Reopen only on an explicit press.
+      if (state.capture?.closed) {
+        state.capture = undefined
+        state.reopen = true
+      }
       if (!state.capture) {
         // Device indices can change while the microphone is released.
         if (state.reopen && preference.microphone) {
@@ -112,7 +120,9 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
         current.throwIfAborted()
         state.capture = capture(input, active, state.prompt && !state.reopen)
       }
-      if (!manual) return state.capture.listen(current, show, preview)
+      // finish() detaches the turn synchronously. The same pipe drains to
+      // discard until the next press installs a fresh detector and callbacks.
+      if (!manual || warm) return state.capture.listen(current, show, preview, manual)
       try {
         return await state.capture.listen(current, show, preview, true)
       } finally {
@@ -150,12 +160,17 @@ export async function openAudio({ confirm = false, approvedHold = false, signal,
   return {
     ...audio,
     interruptHold: true,
-    listen: ({ signal, show, preview }) => holdOption(signal ? AbortSignal.any([signal, active]) : active, show,
+    listen: ({ signal, show, preview }) => holdOption(signal ? AbortSignal.any([signal, active]) : active,
+      phase => show?.(phase === "Opening microphone" && state.capture && !state.capture.closed ? "Unmuting" : phase),
       async (signal, show) => {
         // Stop the speaker on this Mac without waiting for a network round trip.
         const playback = state.playback
         playback?.stop()
-        await Promise.all([ownMicrophone(signal), playback?.playing.catch(() => {})])
+        // Acquire on the first key-down, never while waiting in idle chat.
+        // A warm recorder and its exclusive lock have the same lifetime.
+        const lock = warm ? (state.lock ??= ownMicrophone(active)) : ownMicrophone(signal)
+        await Promise.all([lock, playback?.playing.catch(() => {})])
+        signal.throwIfAborted()
         return audio.listen({ signal, show, manual: true, preview })
       }),
   }
@@ -273,11 +288,11 @@ async function recorder(mac, signal, microphone) {
   throw new Error(mac ? "Voice capture needs FFmpeg with AVFoundation support on your Mac." : "Voice capture needs FFmpeg with PulseAudio support, parec on a PulseAudio session, or arecord. For browser dictation use /voice.")
 }
 
-async function approve(destination, signal, microphone, bargeIn, hold) {
+async function approve(destination, signal, microphone, bargeIn, hold, warm) {
   const osascript = await executable(["osascript"])
   if (!osascript) throw new Error("Voice on your Mac needs osascript to ask for local approval.")
   const host = typeof destination === "string" && destination.slice(0, 120).replace(/[^A-Za-z0-9_.@:\[\]-]+/g, " ").trim()
-  const message = hold ? `Allow push-to-talk for ${host || "this SSH connection"}? Until this SSH client disconnects, NurelCode checks the right Option modifier in the foreground terminal. Hold to record. Live captions can send short previews to Nurel Connect before release. Auto-send can send the result to Main.` : `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and read replies aloud. In draft mode, one reply can play after you stop the mic and send your draft. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn." : ""}`
+  const message = hold || warm ? `Allow push-to-talk for ${host || "this SSH connection"}? Until this SSH client disconnects, ${hold ? "hold right Option in the foreground terminal to record." : "use the Talk button to start and finish each recording."}${warm ? " The microphone stays open while Talk is active. Between turns input is discarded on this Mac." : ""} Live captions can send short previews to Nurel Connect before release. Auto-send can send the result to Main.` : `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and read replies aloud. In draft mode, one reply can play after you stop the mic and send your draft. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn." : ""}`
   const script = [
     "on run argv",
     'set choice to display dialog (item 1 of argv) with title "NurelCode Voice" buttons {"Cancel", "Start Voice"} default button "Cancel" cancel button "Cancel" giving up after 45',
@@ -427,7 +442,7 @@ function capture(input, active, prompt) {
     if (state.ready) show?.("Listening", turn.finish)
     else if (prompt) show?.("Allow microphone on your Mac")
   })
-  return { listen, monitor(cut, reference) {
+  return { listen, get closed() { return Boolean(state.error) }, monitor(cut, reference) {
     // Pause only our own player. If the sound fades with the speakers,
     // resume the same process and discard the entire candidate locally.
     const monitor = { signal: active, vad: detector(true, reference), check }

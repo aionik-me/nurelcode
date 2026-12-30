@@ -687,6 +687,9 @@ test("explicit Release mic still closes capture even with interruption saved", {
   await device.run(`
     const { saveVoicePreferences } = await import(new URL("./preferences.js", ${JSON.stringify(audio)}))
     await saveVoicePreferences({ bargeIn: true, releaseMic: true })
+    const manual = await openAudio({ keepManual: true })
+    assert.equal(manual.warm, false)
+    manual.close()
     const audio = await openAudio()
     try {
       assert.equal(audio.bargeIn, false)
@@ -800,4 +803,57 @@ test("a held key returns the timed-out draft without waiting for key-up", async 
   keys.write("ready\ndown\n")
   assert.equal(await capture, cutoff)
   keys.end()
+})
+
+test("warm push-to-talk drops muted audio across twenty presses on one recorder", { skip: !supported }, async t => {
+  const pcm = Buffer.alloc(FRAME * 40)
+  for (let i = 0; i < pcm.length; i += 2) pcm.writeInt16LE(syllable(i), i)
+  const device = await fixture(t, pcm)
+  await device.run(`
+    const audio = await openAudio({ keepManual: true })
+    const events = async () => (await readFile(at("events"), "utf8")).trim().split("\\n").map(JSON.parse)
+    const samples = await readFile(at("pcm"))
+    let pid
+    let previews = 0
+    let writes = 0
+    async function feed(data) {
+      await writeFile(at("next"), data)
+      process.kill(pid, "SIGUSR2")
+      writes++
+      while ((await events()).filter(call => call.op === "flushed").length < writes) await delay(5)
+      await delay(10)
+    }
+    try {
+      assert.equal(audio.warm, true)
+      await assert.rejects(audio.listen(), /push-to-talk/)
+      for (let i = 0; i < 20; i++) {
+        const ready = Promise.withResolvers()
+        const press = new AbortController()
+        let finish
+        const turn = audio.listen({ signal: press.signal, manual: true,
+          show(phase, stop) { if (stop) finish = stop },
+          preview() { previews++; ready.resolve() },
+        })
+        if (i) {
+          assert.equal(typeof finish, "function")
+          await feed(Buffer.concat([Buffer.from([255]), samples]))
+        }
+        await ready.promise
+        finish()
+        const result = await turn
+        press.abort()
+        assert.deepEqual(result.subarray(44), samples)
+        pid ??= (await events()).find(call => call.op === "record").pid
+        const before = previews
+        await feed(Buffer.concat([Buffer.from(samples).map(byte => 255 - byte), Buffer.from([1])]))
+        assert.equal(previews, before)
+      }
+      assert.equal((await events()).filter(call => call.op === "record").length, 1)
+    } finally { audio.close() }
+    for (let tries = 0; tries < 80; tries++) {
+      try { process.kill(pid, 0) } catch { break }
+      await delay(10)
+    }
+    assert.throws(() => process.kill(pid, 0), { code: "ESRCH" })
+  `)
 })

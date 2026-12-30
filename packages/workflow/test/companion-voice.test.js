@@ -315,11 +315,11 @@ test("shortcut approval belongs only to the same Mac connection and never author
   } })
   const owner = await server.client()
   const other = await server.client()
-  for (const [client, hold] of [[owner, true], [owner, true], [owner, false], [other, true]]) {
-    await client.link.request("talk.open", { talkID, hold, approvedHold: true })
+  for (const [client, hold, keepManual] of [[owner, true], [owner, true], [owner, true, true], [owner, true, true], [owner, false], [other, true]]) {
+    await client.link.request("talk.open", { talkID, hold, keepManual, approvedHold: true })
     await client.link.request("talk.close", { talkID })
   }
-  assert.deepEqual(approvals, [false, true, undefined, false])
+  assert.deepEqual(approvals, [false, true, false, true, undefined, false])
 })
 
 test("SSH right Option can interrupt playback without cancelling the next recording", async t => {
@@ -354,4 +354,31 @@ test("SSH right Option can interrupt playback without cancelling the next record
   assert.deepEqual(await input, { bytes: wav, draftOnly: "Two-minute limit reached" })
   assert.equal(signal.aborted, false)
   audio.close()
+})
+
+test("a warm SSH mic accepts only explicit manual turns and reuses its lease", async t => {
+  const events = []
+  const server = await companion(t, { openAudio: async options => {
+    assert.equal(options.keepManual, true)
+    events.push("open")
+    return {
+      warm: true,
+      async listen({ manual }) {
+        assert.equal(manual, true)
+        events.push("record")
+        return wav
+      },
+      close() { events.push("close") },
+    }
+  } })
+  const owner = await server.client()
+  const audio = await remoteAudio(owner.link, talkID, AbortSignal.timeout(5000), true, false, true)
+  assert.equal(audio.warm, true)
+  await assert.rejects(audio.listen(), /requires push-to-talk/)
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await audio.listen({ manual: true }), wav)
+    await audio.renew()
+  }
+  await owner.link.request("talk.close", { talkID })
+  assert.deepEqual(events, ["open", "record", "record", "close"])
 })

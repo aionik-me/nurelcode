@@ -4,6 +4,8 @@ In **Chat**, tap **Dictate**, speak, then tap **Finish**. Correct names and numb
 
 On a secure connection, press and hold **Hold to talk** while speaking. Release to add the words to your draft. With **Auto-send** on, confirm the prompt and release to send the words directly to Main and hear a summary of the reply. Your draft stays intact. Drag away from the button to cancel before release. With a keyboard, activate the button once to start and again to finish.
 
+Between presses the phone keeps the mic track open and disabled. **Hold to talk · muted** means no recording is running. The browser may still show a microphone indicator. Tap **End Talk** to release the device. Switching chats or hiding the page also releases it.
+
 Enable **Speak summary** before sending a message to hear a short summary of Main’s answer. The full reply stays in chat. Type `/voice` in NurelCode on the paired host to choose the Connect voice. The phone uses Auto if the selected voice is unavailable for phone playback. The speaker starts off. It only follows your next sends on this page. **Stop** interrupts playback. Recording also stops playback. If your browser blocks audio, tap **Play reply**. Changing chats, leaving Chat or hiding the page turns spoken replies off.
 
 On a secure connection, tap the **microphone beside Send**. Each pause appends a phrase to your draft. Review it and tap **Send**. The browser requests noise suppression and echo cancellation when available.

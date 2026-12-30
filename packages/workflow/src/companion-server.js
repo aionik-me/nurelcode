@@ -448,8 +448,16 @@ export function fakeProvider(folder) {
           await log({ op: "talk.listen" })
           if (hold) {
             show("Hold right Option to talk")
-            await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }))
-            return
+            const wait = async key => {
+              while (!signal.aborted && !existsSync(path.join(folder, key))) await new Promise(resolve => setTimeout(resolve, 35))
+              signal.throwIfAborted()
+            }
+            await wait("option-down")
+            show("Opening microphone")
+            show("Recording · release right Option")
+            preview?.(await readFile(path.join(folder, "draft.wav")))
+            await wait("option-up")
+            return readFile(path.join(folder, "talk.wav"))
           }
           if (manual) await new Promise(resolve => show("Listening", resolve))
           if (!turns && preview && existsSync(path.join(folder, "draft.wav"))) {

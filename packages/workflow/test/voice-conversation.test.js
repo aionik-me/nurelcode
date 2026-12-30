@@ -390,7 +390,7 @@ test("push-to-talk records exactly one turn and respects Auto-send", async () =>
       audio: {
         async listen(options) {
           assert.equal(options.manual, true)
-          assert.equal(options.preview, undefined)
+          assert.equal(typeof options.preview, "function")
           events.push("record")
           return Buffer.alloc(640)
         },
@@ -404,5 +404,43 @@ test("push-to-talk records exactly one turn and respects Auto-send", async () =>
       answer: () => "Everything is ready.",
     })
     assert.deepEqual(events, automatic ? ["record", "send", "reply", "close"] : ["record", "draft", "close"])
+  }
+})
+
+test("holding Option buffers the latest caption during setup and only release can submit", async () => {
+  const { waitForSpeech } = await import("../src/voice/shortcut.js")
+  for (const automatic of [true, false]) {
+    const signal = AbortSignal.timeout(3000)
+    const release = Promise.withResolvers()
+    const caption = Promise.withResolvers()
+    const events = []
+    let capture
+    const pending = waitForSpeech({
+      async listen(options) {
+        if (capture) return
+        capture = options
+        options.show("Hold right Option to talk")
+        return release.promise
+      },
+      play() { events.push("reply") },
+      close() {},
+    }, signal, true, phase => events.push(phase))
+    assert.deepEqual(events, ["Hold right Option to talk"])
+    capture.show("Opening microphone")
+    capture.preview(Buffer.from("early"))
+    capture.preview(Buffer.from("The harbor"))
+    const turn = converse({
+      audio: await pending, signal, ready: () => true, manual: true, hold: true,
+      show(phase, skip, finish, text) { if (text) caption.resolve(text) },
+      speech: { transcribe: async ({ bytes }) => bytes.toString(), reply: text => text },
+      insert: automatic ? undefined : text => events.push("draft " + text),
+      send(text) { events.push("send " + text); return "receipt" },
+      answer: () => "All done.",
+    })
+    assert.equal(await caption.promise, "The harbor")
+    assert.equal(events.length, 1)
+    release.resolve(Buffer.from("The harbor is ready."))
+    await turn
+    assert.deepEqual(events.slice(1), automatic ? ["send The harbor is ready.", "reply"] : ["draft The harbor is ready."])
   }
 })

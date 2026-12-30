@@ -1488,18 +1488,17 @@ Choose **Push to talk** in `/voice` to set how Talk starts and finishes turns.
 
 - **Hands-free** starts when you click **Talk** and uses pauses to finish phrases.
 - **Talk button** records one turn. Click **Talk** to start, then **Add draft** or **Send** to finish.
-- Selecting **Hold right Option** immediately arms Talk on a Mac, including
-  through the Mac companion with `nurelcode ssh`. On a new session or after
-  stopping, click **Arm ⌥ Talk** first. When the prompt says **Hold right
-  Option to talk**, hold right Option, wait for **Recording**,
-  speak and release. Wait for the next **Hold right Option** prompt before
-  starting another turn. The helper checks the right Option key only while
-  armed. Switching away cancels recording. Use **Talk button** if the key
-  is unavailable or remapped.
+- Select **Hold right Option** once in **/voice → Push to talk** on a Mac.
+  The shortcut returns in each chat, including over `nurelcode ssh` with the
+  Mac companion. Hold right Option in the focused prompt to start. Speak
+  when **Recording** appears and release to finish. No click is needed.
+  Switching away cancels recording. Use **Talk button** if the key is remapped.
 
 **Auto-send** controls whether finishing a recording sends it or adds it to
-your draft. Manual recordings allow pauses, skip live captions and close the mic
-before transcription. Esc discards an unfinished turn. The terminal discards
+your draft. With live captions enabled, Connect transcribes short previews
+while you speak. Only the final transcript can be sent. Manual recordings
+allow pauses and close the mic
+before final transcription. Esc discards an unfinished turn. The terminal discards
 recordings that reach 30 seconds. On a [paired phone](../../docs/mobile/voice.md),
 hold **Hold to talk** and release to finish, or drag away to cancel.
 

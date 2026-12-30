@@ -2,6 +2,7 @@
 // a device, recording path, executable or the words in the consent dialog.
 export function companionAudio({ open, pressed, destination }) {
   let active
+  const shortcuts = new WeakSet()
   const close = (session) => {
     if (!active || active.session !== session) return
     const current = active
@@ -43,13 +44,15 @@ export function companionAudio({ open, pressed, destination }) {
         const current = { session, id: message.talkID, life: new AbortController() }
         active = current
         try {
-          await pressed("Start Talk from the active SSH terminal.")
+          const approvedHold = message.hold === true && shortcuts.has(session)
+          if (!approvedHold) await pressed("Start Talk from the active SSH terminal.")
           current.life.signal.throwIfAborted()
-          const audio = await open({ signal: current.life.signal, confirm: true, destination, ...(message.hold === true && { hold: true }), captureOnly: message.captureOnly === true })
+          const audio = await open({ signal: current.life.signal, confirm: true, destination, ...(message.hold === true && { hold: true, approvedHold }), captureOnly: message.captureOnly === true })
           if (active !== current) {
             audio.close()
             throw new Error("Talk was cancelled.")
           }
+          if (message.hold === true) shortcuts.add(session)
           current.audio = audio
           current.timer = setTimeout(() => close(session), 35000)
           current.timer.unref?.()

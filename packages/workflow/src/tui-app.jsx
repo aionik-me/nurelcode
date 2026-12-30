@@ -2440,7 +2440,7 @@ export default {
     function TalkButton() {
       return <box flexShrink={0} onMouseUp={rt.input.click(() => talk()?.manual && talk().finish ? talk().finish() : openTalk())}>
         <text bg={talk() ? rt.colors.error : rt.colors.primary} fg={rt.colors.background}>
-          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : optionMode() ? " Arm ⌥ Talk " : " 🎙 Talk "}</b>
+          <b>{talk()?.manual && talk().finish ? talk().draft ? " ■ Add draft " : " ■ Send " : talk()?.replyOnly ? " ■ Skip audio " : talk() ? " ■ End Talk " : sideTalkTarget() ? " 🎙 Talk /btw " : optionMode() ? shortcutHint() || " ⌥ Talk " : " 🎙 Talk "}</b>
         </text>
       </box>
     }
@@ -3657,6 +3657,8 @@ export default {
     const sshService = process.env.SSH_CONNECTION || process.env.NURELCODE_SSH_HOST ? sshTarget(process.env, userInfo().username) : undefined
     const [mac, setMac] = createSignal()
     const terminalFocus = { focused: false }
+    const shortcutApproval = {}
+    const [terminalVisible, setTerminalVisible] = createSignal(true)
     const link = companionLink({
       onChange: (info) => { if (!lifecycle.disposed) setMac(info) },
       hello: () => ({ pid: process.pid, host: hostname(), user: userInfo().username, project: services.root(), focused: terminalFocus.focused }),
@@ -3667,6 +3669,8 @@ export default {
     rt.lifecycle.onDispose(() => link.close())
     rt.lifecycle.onDispose(rt.input.onTerminalFocus((focused) => {
       terminalFocus.focused = focused
+      // The Mac consent dialog takes focus while the SSH shortcut opens.
+      if (focused || !shortcutApproval.pending) setTerminalVisible(focused)
       if (!focused) forgetSpokenDraft()
       if (!focused && talk() && !["Approve on your Mac", "Allow microphone on your Mac"].includes(talk().phase)) endTalk()
       link.notify("session.focus", { focused })
@@ -3683,8 +3687,7 @@ export default {
     // lives on the keyboard side of SSH. Input between turns is discarded.
     const [talk, setTalk] = createSignal()
     const [optionMode, setOptionMode] = createSignal(false)
-    // Multiple terminals share preferences. Only the one where the user
-    // arms Talk should own the Option listener and microphone.
+    const [shortcutHint, setShortcutHint] = createSignal("")
     if (process.platform === "darwin" || sshService) {
       void import("./voice/preferences.js").then(module => module.voicePreferences()).then(preference => {
         if (!lifecycle.disposed) setOptionMode(preference.pushToTalk === "option")
@@ -3778,10 +3781,10 @@ export default {
         return false
       }
     }
-    const beginTalk = async (previous, side = false) => {
+    const beginTalk = async (previous, side = false, shortcut) => {
       let manual = false
       if (talk() || rt.route.sessionID() !== previous || lifecycle.disposed) return
-      const stop = new AbortController()
+      const stop = shortcut?.stop ?? new AbortController()
       const signal = stop.signal
       let draftMode = true
       const remote = macOffers("talk.open") && mac()
@@ -3793,7 +3796,8 @@ export default {
       try {
         if (!remote && (sshService || mac())) throw new Error("Update NurelCode on both machines, then reconnect with nurelcode ssh. For a private browser link, use /voice.")
         stopVoice()
-        show("Connecting")
+        if (shortcut) shortcut.audio.opening(show)
+        else show("Connecting")
         const { connectVoice } = await import("./voice-connect.js")
         const { converse, readVoiceAnswer, sendVoiceTurn } = await import("./voice/conversation.js")
         const { voicePreferences } = await import("./voice/preferences.js")
@@ -3801,8 +3805,9 @@ export default {
         if (resolveModel(settings, settings.main).provider.kind !== "nurel") throw new Error("Choose a Nurel Connect provider for Main before starting Talk.")
         draftMode = !preference.autoSend
         manual = Boolean(preference.pushToTalk)
-        const hold = preference.pushToTalk === "option"
-        setOptionMode(hold)
+        const hold = Boolean(shortcut)
+        setOptionMode(preference.pushToTalk === "option")
+        if (shortcut && (!manual || preference.pushToTalk !== "option" || draftMode !== shortcut.draft)) return
         const speech = connectVoice(settings, { preference })
         const capabilities = await speech.capabilities(signal)
         signal.throwIfAborted()
@@ -3830,10 +3835,10 @@ export default {
           && (side ? btw()?.focused : !panelHeld() && !missionWaiting(missionView().current))
         if (!ready()) throw new Error("Return to your chat and answer any open requests before starting Talk.")
         signal.throwIfAborted()
-        show(remote ? "Approve on your Mac" : "Opening microphone")
-        const audio = remote
+        if (!shortcut) show(remote ? "Approve on your Mac" : "Opening microphone")
+        const audio = shortcut?.audio ?? (remote
           ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draftMode, hold)
-          : await (await import("./voice/audio.js")).openAudio({ signal, hold, captureOnly: draftMode })
+          : await (await import("./voice/audio.js")).openAudio({ signal, hold, captureOnly: draftMode }))
         const ended = await converse({ signal, manual, hold, speech, audio, show, ready, notice: text => notify("Talk", text, "warning"), target: side ? "/btw" : "Main", captions: preference.captions !== false, acknowledgments: preference.acknowledgments,
           insert: draftMode ? text => {
             const source = preference.draftReplies !== false && audio.draftPlayer
@@ -3878,8 +3883,10 @@ export default {
         })
         if (ended && !signal.aborted) notify("Talk", ended, "info")
       } catch (error) {
-        if (!signal.aborted) showInformation("Talk · unable to continue", error.message || "Check your input and Nurel Connect.")
+        if (!signal.aborted && shortcut) notify("Voice", error.message || "Recording cancelled.", "warning")
+        if (!signal.aborted && !shortcut) showInformation("Talk · unable to continue", error.message || "Check your input and Nurel Connect.")
       } finally {
+        shortcut?.audio.close()
         if (talk()?.stop === stop) endTalk()
       }
     }
@@ -3971,18 +3978,13 @@ export default {
               return selectOnce({ title: "How to talk", current: preference.pushToTalk ?? "live", options: [
                 { title: "Hands-free", value: "live", description: "Pause to finish a phrase" },
                 { title: "Talk button", value: "button", description: "Click to record, click again to finish" },
-                ...(device || macOffers("talk.finish") ? [{ title: "Hold right Option", value: "option", description: "Arm now · hold to record · release to " + (preference.autoSend ? "send" : "add to draft") }] : []),
+                ...(device || macOffers("talk.finish") ? [{ title: "Hold right Option", value: "option", description: "From chat, hold to record with live captions · release to " + (preference.autoSend ? "send" : "add to draft") }] : []),
               ], onSelect: async mode => {
                 await saveVoicePreferences({ ...preference, pushToTalk: mode.value === "live" ? undefined : mode.value }).then(() => {
                   if (lifecycle.disposed || owner !== rt.route.sessionID() || !rt.dialog.depth()) return
                   setOptionMode(mode.value === "option")
                   rt.dialog.close()
-                  if (mode.value === "option") {
-                    queueMicrotask(() => {
-                      if (!rt.dialog.depth() && !screen() && !asking() && !panelHeld()) void beginTalk(owner)
-                    })
-                    return
-                  }
+                  if (mode.value === "option") return
                   notify("Voice", mode.title + " · click Talk to begin · " + (preference.autoSend ? "Auto-send on" : "Editable drafts"), "success")
                 }, error => notify("Voice", error.message, "error"))
               } })
@@ -4020,7 +4022,7 @@ export default {
               const autoSend = !preference.autoSend
               await saveVoicePreferences({ ...preference, autoSend })
               rt.dialog.close()
-              notify(item.title, autoSend ? "On · Talk sends after a pause. Nearby speech can be sent too." : "Off · review your draft before sending.", "success")
+              notify(item.title, autoSend ? preference.pushToTalk ? "On · finishing a recording sends it to Main." : "On · Talk sends after a pause. Nearby speech can be sent too." : "Off · review your draft before sending.", "success")
               return
             }
             if (item.value === "bargeIn") {
@@ -4107,6 +4109,53 @@ export default {
     createEffect(() => {
       const session = rt.route.sessionID()
       if (voice.current && voice.current.owner !== session) stopVoice()
+    })
+    // The prompt owns the shortcut. Waiting does not open a microphone,
+    // create a session, contact inference or steal Esc from the editor.
+    createEffect(() => {
+      const owner = rt.route.sessionID()
+      const remote = mac()
+      if (!optionMode() || !terminalVisible() || talk() || termDock().focused || btw()?.focused || screen() || panelHeld() || asking()
+        || rt.dialog.depth() || !promptEditor() || owner && rt.sessions.parent(owner)) return
+      if (remote ? !macOffers("talk.finish") : sshService || process.platform !== "darwin") return
+      const stop = new AbortController()
+      const signal = stop.signal
+      let transferred = false
+      onCleanup(() => {
+        if (!transferred) stop.abort()
+        setShortcutHint("")
+      })
+      const start = async () => {
+        const { voicePreferences } = await import("./voice/preferences.js")
+        const { waitForSpeech } = await import("./voice/shortcut.js")
+        const preference = await voicePreferences()
+        if (signal.aborted || preference.pushToTalk !== "option") return
+        const draft = !preference.autoSend
+        if (remote) shortcutApproval.pending = stop
+        const audio = remote
+          ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, draft, true).finally(() => {
+            if (shortcutApproval.pending === stop) shortcutApproval.pending = undefined
+          })
+          : await (await import("./voice/audio.js")).openAudio({ signal, hold: true, captureOnly: draft })
+        try {
+          const input = await waitForSpeech(audio, signal, preference.captions !== false, phase => {
+            if (!signal.aborted) setShortcutHint(phase.startsWith("Release") ? " Release ⌥ " : draft ? " Hold right ⌥ · draft " : " Hold right ⌥ · send ")
+          })
+          signal.throwIfAborted()
+          if (rt.input.focused() !== promptEditor() || rt.route.sessionID() !== owner || lifecycle.disposed || talk()
+            || rt.dialog.depth() || screen() || panelHeld() || asking()) return
+          transferred = true
+          await beginTalk(owner, false, { stop, audio: input, draft })
+        } finally {
+          if (!transferred) audio.close()
+        }
+      }
+      void start().catch(error => {
+        if (!signal.aborted) {
+          setShortcutHint(" ⌥ unavailable ")
+          notify("Voice", error.message, "warning")
+        }
+      })
     })
     const openDictation = async () => {
       endTalk()

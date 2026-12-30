@@ -19,7 +19,7 @@ const FRAME_BYTES = RATE * 2 / 50
 const CAPTURE_MS = 30000
 const FRAME_LIMIT = CAPTURE_MS / 20
 
-export async function openAudio({ confirm = false, signal, destination, hold = false, captureOnly = false } = {}) {
+export async function openAudio({ confirm = false, approvedHold = false, signal, destination, hold = false, captureOnly = false } = {}) {
   signal?.throwIfAborted()
   const mac = process.platform === "darwin"
   if (!mac && (confirm || process.platform !== "linux")) throw new Error("Native voice needs a Mac or Linux audio session. SSH voice requires a Mac.")
@@ -42,22 +42,10 @@ export async function openAudio({ confirm = false, signal, destination, hold = f
   const state = { busy: false, resumeAt: 0 }
   const close = () => controller.abort()
 
-  // Separate SSH connections can own different helper processes. Claim one
-  // device per local account before asking for consent or opening any stream.
-  const claimed = Promise.withResolvers()
-  const folder = rendezvousFolder()
-  await mkdir(folder, { recursive: true, mode: 0o700 })
-  void withLock(path.join(folder, "voice"), async () => {
-    claimed.resolve()
-    if (!active.aborted) await new Promise((resolve) => active.addEventListener("abort", resolve, { once: true }))
-  }, { timeoutMs: 350 }).catch(() => {
-    close()
-    claimed.reject(new Error("Voice is in use or unavailable. Close any other voice session and try again."))
-  })
-  await claimed.promise
-  active.throwIfAborted()
+  // A shortcut waiting for a key must never reserve the microphone.
+  if (!hold) await ownMicrophone(active)
   try {
-    if (confirm) await approve(destination, active, input.label, bargeIn, hold)
+    if (confirm && !(hold && approvedHold)) await approve(destination, active, input.label, bargeIn, hold)
     if (mac) state.prompt = confirm ? await microphonePermission(active) : permission
   } catch (error) {
     close()
@@ -119,7 +107,7 @@ export async function openAudio({ confirm = false, signal, destination, hold = f
       }
       if (!manual) return state.capture.listen(current, show, preview)
       try {
-        return await state.capture.listen(current, show, undefined, true)
+        return await state.capture.listen(current, show, preview, true)
       } finally {
         await state.capture.release()
         state.capture = undefined
@@ -154,9 +142,26 @@ export async function openAudio({ confirm = false, signal, destination, hold = f
   const { holdOption } = await import("./mac.js")
   return {
     ...audio,
-    listen: ({ signal, show }) => holdOption(signal ? AbortSignal.any([signal, active]) : active, show,
-      (signal, show) => audio.listen({ signal, show, manual: true })),
+    listen: ({ signal, show, preview }) => holdOption(signal ? AbortSignal.any([signal, active]) : active, show,
+      async (signal, show) => {
+        await ownMicrophone(signal)
+        return audio.listen({ signal, show, manual: true, preview })
+      }),
   }
+}
+
+async function ownMicrophone(signal) {
+  const claimed = Promise.withResolvers()
+  const folder = rendezvousFolder()
+  await mkdir(folder, { recursive: true, mode: 0o700 })
+  void withLock(path.join(folder, "voice"), async () => {
+    claimed.resolve()
+    if (!signal.aborted) await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }))
+  }, { timeoutMs: 350 }).catch(() => {
+    claimed.reject(new Error("Voice is in use or unavailable. Close any other voice session and try again."))
+  })
+  await claimed.promise
+  signal.throwIfAborted()
 }
 
 // Never send a spoken answer through process arguments or to a second service.
@@ -261,7 +266,7 @@ async function approve(destination, signal, microphone, bargeIn, hold) {
   const osascript = await executable(["osascript"])
   if (!osascript) throw new Error("Voice on your Mac needs osascript to ask for local approval.")
   const host = typeof destination === "string" && destination.slice(0, 120).replace(/[^A-Za-z0-9_.@:\[\]-]+/g, " ").trim()
-  const message = hold ? `Allow push-to-talk for ${host || "this SSH connection"}? NurelCode checks only the right Option modifier. Hold to record, release to transcribe through Nurel Connect. Auto-send can send the result to Main.` : `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and read replies aloud. In draft mode, one reply can play after you stop the mic and send your draft. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn." : ""}`
+  const message = hold ? `Allow push-to-talk for ${host || "this SSH connection"}? Until this SSH client disconnects, NurelCode checks the right Option modifier in the foreground terminal. Hold to record. Live captions can send short previews to Nurel Connect before release. Auto-send can send the result to Main.` : `Allow live voice for ${host || "this SSH connection"}? NurelCode will use this Mac’s microphone (${microphone || "system default"}), send speech through this connection to Nurel Connect and read replies aloud. In draft mode, one reply can play after you stop the mic and send your draft. Live captions can send short speech previews before you finish. Listening continues through silence until you stop Talk or leave this chat.${bargeIn ? " Speaking during replies can interrupt playback and send another turn." : ""}`
   const script = [
     "on run argv",
     'set choice to display dialog (item 1 of argv) with title "NurelCode Voice" buttons {"Cancel", "Start Voice"} default button "Cancel" cancel button "Cancel" giving up after 45',
@@ -345,10 +350,10 @@ function capture(input, active, prompt) {
         if (!done) finish(turn)
       })
     }
-    if (!done && state.turn === turn && turn.preview && turn.vad.frames >= turn.next && !turn.vad.paused) {
+    if (!done && state.turn === turn && turn.preview && turn.vad.frames >= turn.next && (!turn.vad.paused || turn.finish && turn.next === 25)) {
       // Bound preview work even for continuous speech. The final transcription
       // always receives the whole utterance, including its beginning.
-      turn.next = turn.vad.frames + 80
+      turn.next = turn.vad.frames + (turn.finish ? 35 : 80)
       turn.preview(turn.vad.audio(250))
     }
     if (done) finish(turn)
@@ -392,7 +397,7 @@ function capture(input, active, prompt) {
     if (state.error) return reject(state.error)
     const pending = !manual ? state.monitor : undefined
     state.monitor = undefined
-    const turn = { signal, show, preview, next: 60, resolve, reject,
+    const turn = { signal, show, preview, next: manual ? 25 : 60, resolve, reject,
       aligned: pending?.aligned, done: pending?.done, vad: pending?.vad ?? detector(false, undefined, manual) }
     if (manual) turn.finish = () => finish(turn)
     state.turn = turn

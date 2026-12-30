@@ -61,12 +61,22 @@ const parent = $.getppid()
 // Some keyboards expose the virtual key without the device-specific flag.
 const down = () => Boolean(Number($.CGEventSourceFlagsState(0)) & 0x40) || Boolean($.CGEventSourceKeyState(0, 61))
 const report = text => $.NSFileHandle.fileHandleWithStandardOutput.writeData($(text + "\\n").dataUsingEncoding($.NSUTF8StringEncoding))
-const app = front()
-let released = !down()
+const owners = TERMINAL_PIDS
+let released = false
+let focused = false
 let recording = false
-report(released ? "ready" : "held")
-while ($.getppid() === parent && front() === app) {
-  if (!down()) {
+while ($.getppid() === parent) {
+  if (owners.indexOf(Number(front())) === -1) {
+    if (recording) break
+    focused = false
+    released = false
+    delay(0.15)
+    continue
+  }
+  const pressed = down()
+  if (!focused && pressed) report("held")
+  focused = true
+  if (!pressed) {
     if (recording) {
       report("up")
       break
@@ -84,7 +94,12 @@ while ($.getppid() === parent && front() === app) {
 export async function holdOption(signal, show, record) {
   const { createInterface } = await import("node:readline")
   signal.throwIfAborted()
-  const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", "-e", optionScript],
+  // Binding to whoever was frontmost at startup could capture in another app.
+  const { stdout } = await promisify(execFile)("/bin/ps", ["-axo", "pid=,ppid="], { signal })
+  const parents = new Map(stdout.trim().split("\n").map(line => line.trim().split(/\s+/).map(Number)))
+  const owners = []
+  for (let pid = process.pid; pid > 1 && !owners.includes(pid); pid = parents.get(pid)) owners.push(pid)
+  const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", "-e", optionScript.replace("TERMINAL_PIDS", JSON.stringify(owners))],
     { stdio: ["ignore", "pipe", "ignore"], signal, killSignal: "SIGKILL" })
   child.on("error", () => {})
   const events = createInterface({ input: child.stdout })
@@ -123,7 +138,7 @@ export async function optionTurn(events, signal, show, record) {
     signal.throwIfAborted()
     controller.abort()
     if (recording) await recording
-    throw new Error("Right Option stopped. Nothing sent. Click Arm ⌥ Talk to retry.")
+    throw new Error("Right Option stopped. Nothing sent. Check Push to talk in /voice.")
   } finally {
     controller.abort()
   }

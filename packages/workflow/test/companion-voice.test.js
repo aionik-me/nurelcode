@@ -306,3 +306,18 @@ test("right Option stays on the Mac and the SSH peer cannot manufacture a releas
   assert.deepEqual(await result, wav)
   audio.close()
 })
+
+test("shortcut approval belongs only to the same Mac connection and never authorizes open listening", async t => {
+  const approvals = []
+  const server = await companion(t, { openAudio: async options => {
+    approvals.push(options.approvedHold)
+    return { close() {} }
+  } })
+  const owner = await server.client()
+  const other = await server.client()
+  for (const [client, hold] of [[owner, true], [owner, true], [owner, false], [other, true]]) {
+    await client.link.request("talk.open", { talkID, hold, approvedHold: true })
+    await client.link.request("talk.close", { talkID })
+  }
+  assert.deepEqual(approvals, [false, true, undefined, false])
+})

@@ -3449,11 +3449,11 @@ to send and hear one short summary with the mic off. Esc skips playback.
 In /voice, turn off Spoken draft replies for silent drafts. Regular typing
 stays silent. Attachments and specialist chats use the regular prompt.
 Choose Push to talk in /voice. Talk button records from a click on Talk until
-you click Send or Add draft. Choosing Hold right Option arms Talk immediately
-on a Mac, including over nurelcode ssh. After stopping or starting a new
-session, click Arm ⌥ Talk. Wait for Hold right Option to talk, then hold
-the key, wait for Recording, speak and release. Esc
-discards the recording. Finish within 30 seconds. Manual turns skip previews.
+you click Send or Add draft. Select Hold right Option once on a Mac,
+including over nurelcode ssh. In the focused chat, hold right Option to
+record directly. Speak when Recording appears and release to finish.
+Live captions show your words as you talk when enabled. Esc discards the
+recording. Finish within 30 seconds.
 Auto-send sends the result to Main. Turn it off for editable drafts.
 Choose Hands-free to return to automatic pause detection.
 Enable Auto-send in /voice for hands-free conversation. If Main is busy

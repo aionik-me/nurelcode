@@ -44,14 +44,14 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
   let misses = 0
   let outages = 0
   try {
-    show("Opening microphone")
+    if (!hold) show("Opening microphone")
     while (!signal.aborted) {
       check()
       const draft = new AbortController()
       let finish
       let pendingPreview = false
       let caption
-      const preview = !manual && captions && audio.captions !== false ? bytes => {
+      const preview = captions && audio.captions !== false ? bytes => {
         if (pendingPreview || draft.signal.aborted || signal.aborted) return
         pendingPreview = true
         const current = AbortSignal.any([signal, draft.signal, AbortSignal.timeout(1800)])
@@ -61,13 +61,13 @@ export async function converse({ signal, manual = false, hold = false, audio, sp
           .then(text => {
             if (current.aborted || !ready() || !turns.accepts(text, true)) return
             caption = text
-            show("You · draft", undefined, finish, caption)
+            show(hold ? "Recording · release right Option" : manual ? "Recording" : "You · draft", undefined, finish, caption)
           }).catch(() => {}).finally(() => { pendingPreview = false })
       } : undefined
       const bytes = await Promise.resolve(audio.listen({ signal, ...(manual && { manual }), preview, show: (phase, sendNow) => {
         if (hold && phase === "Hold right Option to talk") return show(phase + (insert ? " · draft" : " · auto-send"))
-        if (manual && sendNow) return show(insert ? "Recording · draft" : "Recording · auto-send", undefined, sendNow)
         finish = sendNow
+        if (manual && sendNow) return show(insert ? "Recording · draft" : "Recording · auto-send", undefined, finish, caption)
         if (caption) return
         if (phase !== "Listening") return show(insert ? phase.replace("pause to send", "pause to add") : phase, undefined, finish)
         show(misses ? "No clear words · listening again" : insert ? "Listening · draft only" : "Listening · auto-send")

@@ -737,13 +737,15 @@ test("manual recording waits across pauses, then closes the microphone before re
     try {
       let finish
       let returned = false
+      let previews = 0
       const recording = audio.listen({ manual: true, signal: AbortSignal.timeout(3000),
         show(phase, done) { if (phase === "Speech detected") finish = done },
-        preview() { assert.fail("manual recording uploaded a preview") }
+        preview(bytes) { assert.ok(bytes.length > 44); previews++ }
       }).then(bytes => { returned = true; return bytes })
       while (!finish) await delay(5)
       await delay(100)
       assert.equal(returned, false)
+      assert.ok(previews)
       finish()
       const bytes = await recording
       assert.ok(bytes.length > 140 * 640)

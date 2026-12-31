@@ -406,3 +406,19 @@ test("terminal voice trial sends English only on selected routes and never uploa
   assert.deepEqual(state.requests.filter(item => item.method === "POST").map(item =>
     item.body.toString().includes('name="language"\r\n\r\nen\r\n')), [false, true, true, false])
 })
+
+test("Talk remembers the host recognition choice while Advisor stays automatic", async t => {
+  const { voicePreferences, saveVoicePreferences, talkRecognition, recognitionChoices } = await import("../src/voice/preferences.js")
+  const env = { XDG_CONFIG_HOME: await mkdtemp(path.join(tmpdir(), "nc-voice-settings-")) }
+  t.after(() => rm(env.XDG_CONFIG_HOME, { recursive: true, force: true }))
+  assert.equal(talkRecognition(await voicePreferences(env), false, env), undefined)
+  for (const recognition of [...recognitionChoices.map(item => item.value), "unknown"]) {
+    await saveVoicePreferences({ recognition, pushToTalk: "option", autoSend: true }, env)
+    const saved = await voicePreferences(env)
+    assert.equal(saved.pushToTalk, "option")
+    assert.equal(saved.autoSend, true)
+    assert.equal(talkRecognition(saved, false, env), ["auto", "unknown"].includes(recognition) ? undefined : recognition)
+    assert.equal(talkRecognition(saved, true, env), undefined)
+    assert.equal(talkRecognition(saved, true, { NURELCODE_VOICE_TRIAL: "connect-en" }), "connect-en")
+  }
+})

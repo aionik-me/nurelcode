@@ -1,10 +1,10 @@
 # Terminal voice trial
 
-This experiment covers Talk and Meeting Advisor on the host running NurelCode. It does not change the phone client or persist a preference. Leave `NURELCODE_VOICE_TRIAL` unset for the existing behavior. Test in a fresh terminal process with a Connect project, and use draft mode first.
+This experiment covers Talk and Meeting Advisor on the host running NurelCode. It does not change the phone client or persist a preference. Choose **Talk recognition** in `/voice` to save a Talk setting on the host. Meeting Advisor stays on Connect with automatic language detection. For a one-process test of both Talk and Advisor, set `NURELCODE_VOICE_TRIAL` to one of the explicit modes below. Test in a fresh terminal process with a Connect project, and use draft mode first.
 
 | Process setting | Draft captions | Finished utterance |
 | --- | --- | --- |
-| Unset | Connect, automatic language | Connect, automatic language |
+| Unset | Saved choice or Connect Auto | Saved choice or Connect Auto |
 | `connect-en` | Connect, English | Connect, English |
 | `hybrid-en` | Local | Connect, English |
 | `tiny-en` | Local | Local |
@@ -43,4 +43,4 @@ node acceptance/voice/replay.js /path/to/known-speech.wav
 
 The offline replay checks one draft per supplied spoken WAV, races a preview against release and prints transcripts and timings to stdout. It accelerates capture. Inspect the text against the reference, especially short negatives, corrections and quantities. It does not score semantic correctness or use the microphone.
 
-From the trial checkout, start a new process with `NURELCODE_VOICE_TRIAL=tiny-en bin/nurelcode` from the repository root. For a different project, use the absolute path to this branch's launcher. Verify the trial notification on Talk startup. Restart without the variable to return to normal. Keep auto-send off while evaluating. Assess room echo, simultaneous speakers, false activations, dropped words, excessive segmentation and long-turn recovery on the target device before considering a default change.
+From the trial checkout, start a new process with `NURELCODE_VOICE_TRIAL=tiny-en bin/nurelcode` from the repository root. For a different project, use the absolute path to this branch's launcher. Verify the trial notification on Talk startup. Restart without the variable to use the saved preference. Choose Connect · Auto to restore the original mode. Keep auto-send off while evaluating. Assess room echo, simultaneous speakers, false activations, dropped words, excessive segmentation and long-turn recovery on the target device before considering a default change.

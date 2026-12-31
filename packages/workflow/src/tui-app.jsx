@@ -3856,7 +3856,7 @@ export default {
         else show("Connecting")
         const { connectVoice } = await import("./voice-connect.js")
         const { converse, readVoiceAnswer, sendVoiceTurn } = await import("./voice/conversation.js")
-        const { voicePreferences } = await import("./voice/preferences.js")
+        const { voicePreferences, talkRecognition } = await import("./voice/preferences.js")
         const [preference, settings] = await Promise.all([voicePreferences(), loadRegistry(filename, workspace)])
         if (resolveModel(settings, settings.main).provider.kind !== "nurel") throw new Error("Choose a Nurel Connect provider for Main before starting Talk.")
         draftMode = advisor || !preference.autoSend
@@ -3865,19 +3865,21 @@ export default {
         setOptionMode(preference.pushToTalk === "option")
         if (shortcut && (!manual || preference.pushToTalk !== "option" || draftMode !== shortcut.draft)) return
         const connect = connectVoice(settings, { preference })
-        const trial = process.env.NURELCODE_VOICE_TRIAL
+        const trial = talkRecognition(preference, advisor)
         const speech = trial ? (await import("./voice/trial.js")).trialVoice(connect, trial) : connect
         if (trial) {
           signal.throwIfAborted()
           signal.addEventListener("abort", speech.close, { once: true })
           await speech.check()
-          notify("Voice trial", speech.label, "info")
+          if (!shortcut) notify("Talk", speech.label, "info")
         }
-        const capabilities = await speech.capabilities(signal)
-        signal.throwIfAborted()
         const macVoice = !remote && process.platform === "darwin" && preference.macVoice
-        if (!capabilities.transcription?.formats.includes("audio/wav") || !draftMode && !macVoice && !capabilities.speech?.voices?.length)
-          throw new Error(draftMode ? "Talk needs Connect transcription. Check /connect." : "Auto-send needs Connect transcription and a playback voice. Check /connect or use /voice.")
+        const capabilities = trial === "tiny-en" && (draftMode || macVoice) ? {} : await speech.capabilities(signal)
+        signal.throwIfAborted()
+        if (trial !== "tiny-en" && !capabilities.transcription?.formats.includes("audio/wav"))
+          throw new Error("Talk needs Connect transcription. Check /connect or choose local recognition in /voice.")
+        if (!draftMode && !macVoice && !capabilities.speech?.voices?.length)
+          throw new Error("Auto-send needs a playback voice. Check /connect or use /voice.")
         if (macVoice && !advisor) {
           const { macReply } = await import("./voice/mac.js")
           speech.reply = (text, current) => macReply(macVoice, text, current)
@@ -4022,7 +4024,7 @@ export default {
       endTalk()
       try {
         const { connectVoice } = await import("./voice-connect.js")
-        const { voicePreferences, saveVoicePreferences } = await import("./voice/preferences.js")
+        const { voicePreferences, saveVoicePreferences, recognitionChoices, talkRecognition } = await import("./voice/preferences.js")
         const [preference, settings] = await Promise.all([voicePreferences(), loadRegistry(filename, workspace).catch(() => undefined)])
         const speech = connectVoice(settings, { preference })
         const voices = settings?.providers?.[settings.main?.split("/")[0]]?.kind === "nurel"
@@ -4078,8 +4080,11 @@ export default {
             onSelect: item => audition(list.findIndex(voice => voice.voice === item.value)),
           })
         }
+        const recognition = recognitionChoices.find(item => item.value === talkRecognition(preference)) ?? recognitionChoices[0]
+        const localCaptions = ["tiny-en", "hybrid-en"].includes(recognition.value)
         const recoverable = Array.from(recoveries).reverse()
         selectOnce({ title: "Voice · settings and dictation", current, onClose: () => preview.abort(), options: [
+          { title: "Talk recognition", value: "recognition", description: recognition.title + " · terminal only" },
           { title: "Meeting Advisor", value: "advisor", description: "Listen continuously · silent answers, risks and a live brief" },
           ...recoverable.map((item, index) => ({
             title: "Recover recording" + (index ? " · earlier " + index : ""),
@@ -4095,7 +4100,7 @@ export default {
           { title: "Push to talk", value: "pushToTalk", description: preference.pushToTalk === "option" ? "Hold right Option" : preference.pushToTalk === "button" ? "Click to start and finish" : "Off · hands-free" },
           { title: "Auto-send", value: "autoSend", description: preference.autoSend ? "On · switch to editable drafts" : "Off · review before sending" },
           { title: "Spoken draft replies", value: "draftReplies", description: preference.draftReplies === false ? "Off · text only" : "On · hear the summary after sending a Talk draft" },
-          { title: "Live captions", value: "captions", description: preference.captions === false ? "Off · enable speech previews on Connect" : "On · send short speech previews to Connect" },
+          { title: "Live captions", value: "captions", description: preference.captions === false ? "Off · enable speech previews" : localCaptions ? "On · local speech previews" : "On · send short speech previews to Connect" },
           ...(local ? [{ title: "Between turns", value: "releaseMic", description: preference.releaseMic ? "Release mic · switch to continuous" : "Keep mic open · muted between manual turns" }] : []),
           { title: "Dictate a draft", value: "draft", description: "Open the private browser page to edit before sending" },
           { title: "Auto", value: "auto", description: voices.length ? "Prefer a fast interactive voice" : "No Connect voices available · check /connect" },
@@ -4108,6 +4113,26 @@ export default {
           { title: "While Main works", value: "cue", description: preference.acknowledgments ? "One short acknowledgment · turn off" : "Silent · turn on" },
         ], onSelect: async (item) => {
           try {
+            if (item.value === "recognition") {
+              if (process.env.NURELCODE_VOICE_TRIAL) return notify("Voice", "Restart without NURELCODE_VOICE_TRIAL to change recognition.", "info")
+              return selectOnce({ title: "Talk recognition · Advisor and phone unchanged", current: recognition.value, options: recognitionChoices,
+                onSelect: async choice => {
+                  try {
+                    const recognition = choice.value === "auto" ? undefined : choice.value
+                    if (recognition) {
+                      const { trialVoice } = await import("./voice/trial.js")
+                      await trialVoice(speech, recognition).check()
+                    }
+                    if (lifecycle.disposed || !rt.dialog.depth()) return
+                    await saveVoicePreferences({ ...preference, recognition })
+                    rt.dialog.close()
+                    notify("Talk", choice.title + (preference.autoSend ? " · Auto-send on" : " · Editable drafts"), "success")
+                  } catch (error) {
+                    notify("Voice", error.message, "error")
+                  }
+                },
+              })
+            }
             if (item.value === "advisor") return openAdvisor()
             if (item.value.startsWith("recover.")) {
               const entry = recoverable[Number(item.value.slice(8))]
@@ -4283,7 +4308,7 @@ export default {
         setShortcutHint("")
       })
       const start = async () => {
-        const { voicePreferences } = await import("./voice/preferences.js")
+        const { voicePreferences, talkRecognition } = await import("./voice/preferences.js")
         const { waitForSpeech } = await import("./voice/shortcut.js")
         const preference = await voicePreferences()
         if (signal.aborted || preference.pushToTalk !== "option") return
@@ -4293,7 +4318,7 @@ export default {
           ? await (await import("./voice/companion.js")).remoteAudio(link, randomBytes(16).toString("hex"), signal, { captureOnly: draft, hold: true, keepManual: !preference.releaseMic }).finally(() => {
             if (shortcutApproval.pending === stop) shortcutApproval.pending = undefined
           })
-          : await (await import("./voice/audio.js")).openAudio({ signal, hold: true, keepManual: !preference.releaseMic, localTrial: process.env.NURELCODE_VOICE_TRIAL === "tiny-en", captureOnly: draft })
+          : await (await import("./voice/audio.js")).openAudio({ signal, hold: true, keepManual: !preference.releaseMic, localTrial: talkRecognition(preference) === "tiny-en", captureOnly: draft })
         try {
           const input = await waitForSpeech(audio, signal, preference.captions !== false, phase => {
             if (!signal.aborted) setShortcutHint(phase.startsWith("Release") ? " Release ⌥ " : draft ? " Hold right ⌥ · draft " : " Hold right ⌥ · send ")

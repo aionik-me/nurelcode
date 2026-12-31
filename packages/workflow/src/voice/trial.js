@@ -29,7 +29,7 @@ export function trialVoice(connect, mode, env = process.env) {
       if (mode === "connect-en") return
       await Promise.all([access(binary, constants.X_OK), access(path.join(folder, "model"), constants.R_OK),
         access(path.join(folder, "vad"), constants.R_OK)]).catch(() => {
-        throw new Error("Install the local voice trial helper and models or unset NURELCODE_VOICE_TRIAL.")
+        throw new Error("Local English recognition needs the TinyASR helper on this host. See nurelcode help voice or choose Connect in /voice.")
       })
     },
     async transcribe(input, signal, options = {}) {

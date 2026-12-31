@@ -3510,11 +3510,19 @@ FFmpeg reduces background noise when its filters are available.
 In a local terminal, Add now finishes a phrase. Auto-send uses Send now.
 Local playback streams with ffplay and a compatible Connect voice.
 If you see No clear words, try again or check your default microphone.
-Live captions send short audio previews to Connect as you speak. Your words
-appear in the prompt above any typed draft. Side captions stay in /btw.
+In /voice → Talk recognition, choose Connect · Auto for language detection
+or Connect · English. Both send captions and finished audio to Connect.
+Local · English uses TinyASR on this host for both. Hybrid · English
+keeps previews local and sends the completed recording to Connect.
+Local and Hybrid require the helper on the NurelCode host. For setup see
+packages/workflow/acceptance/voice/README.md in the checkout.
+Over SSH, the helper on your Mac forwards audio to that host.
+This setting persists across restarts. Advisor and phone keep their own
+recognition paths. Auto-send still sends the transcript to Main.
+Live captions appear above your typed draft. Side captions stay in /btw.
 Only the final transcript is added. With Auto-send, nearby speech can
 also be sent. Turn off Live captions in /voice to
-send audio only after you finish a turn. Replies appear once in chat.
+disable previews. Replies appear once in chat.
 Main speaks a short answer and can point to a section of a longer reply.
 Talk filters brief clicks before transcription. If Connect playback fails
 temporarily before speech starts, local Mac Talk can use the system voice.
@@ -3542,7 +3550,7 @@ Esc interrupts playback and listens again. At other times Esc stops Talk.
 End Talk or /talk closes the mic and stops playback at any time.
 Main keeps working on requests already sent.
 
-Choose Main on Connect with WAV transcription and playback. Use FFmpeg with
+Choose Main on Connect. Connect recognition requires WAV support. Use FFmpeg with
 AVFoundation on macOS, or PulseAudio FFmpeg or arecord on Linux with paplay,
 aplay or ffplay. Over SSH, update both ends and reconnect with nurelcode ssh.
 Allow your terminal in System Settings → Privacy & Security → Microphone.

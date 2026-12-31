@@ -49,6 +49,12 @@ if (record) {
       { eventNames: 1, toolNames: 1, runtimePaths: 3, partWrites: 2, idMinting: 2 })
   })
 
+  test("Git search and a credential pattern do not mask runtime calls on the same line", () => {
+    const source = 'spawn("git", ["--no-pager", "grep", "--no-textconv", "-n"]); const pattern = /api[_ -]?key/i'
+    assert.deepEqual(measure(source), {})
+    assert.deepEqual(measure(source + '; tool("grep"); api[key]; api.theme'), { tuiReads: 2, toolNames: 1 })
+  })
+
   test("media arguments are distinct from identically named runtime tools and events", () => {
     const media = [
       'path.join(name, "project.godot"); diagnostic("/usr/bin/pactl", ["list", "short", "sources"], env)',
@@ -84,16 +90,21 @@ function measure(source) {
     (text, literal) => literal ?? text.replace(/[^\n]/g, " "))
   return Object.fromEntries(Object.entries(RULES).map(([kind, pattern]) => {
     const matches = [...code.matchAll(pattern)]
-    return [kind, kind === "eventNames" || kind === "toolNames" ? matches.filter((match) => !mediaArgument(match)).length : matches.length]
+    if (kind === "tuiReads") {
+      // A trailing binary minus without a right operand cannot be a computed property.
+      return [kind, matches.filter(match => !match[0].endsWith(" -]")).length]
+    }
+    return [kind, kind === "eventNames" || kind === "toolNames" ? matches.filter((match) => !externalArgument(match)).length : matches.length]
   }).filter(([, count]) => count))
 }
 
-// The media protocols reuse runtime vocabulary. Require the surrounding argument
+// External programs reuse runtime vocabulary. Require the surrounding argument
 // syntax and still inspect every other name, including those on the same line.
-function mediaArgument(match) {
+function externalArgument(match) {
   const before = match.input.slice(Math.max(0, match.index - 80), match.index)
   const after = match.input.slice(match.index + match[0].length, match.index + match[0].length + 80)
   switch (match[0].slice(1, -1)) {
+    case "grep": return /spawn\("git",\s*\["--no-pager",\s*$/.test(before) && /^,\s*"--no-textconv"/.test(after)
     case "list": return /execute\(\[settings\.entry,\s*$/.test(before) && /^\], vars\)/.test(after)
       || /diagnostic\("\/usr\/bin\/pactl",\s*\[$/.test(before) && /^,\s*"short",\s*"(?:sources|sinks)"\]/.test(after)
       || /run\(program,\s*\["-f",\s*"json",\s*$/.test(before) && /^,\s*"sources"\]/.test(after)

@@ -196,6 +196,8 @@ test("each candidate adds its models to the index, a merge removes none, and an 
     frozen.permission.taskPaths = ["src/**"]
     return store.createTask({ coordinator, snapshot: frozen, title, prompt, baseCommit: "a".repeat(40), baseTree: "b".repeat(40) })
   }
+  // History only includes strictly older tasks. Fast stores can create both in the same millisecond.
+  t.mock.timers.enable({ apis: ["Date"], now: previous.createdAt + 1 })
   const wheels = await followup("history-followup", "Biplane wheels", "Give the biplane wheels.")
   assert.deepEqual(await assetStatus(store, wheels), {})
   const model = await store.transition(previous.id, { revision: previous.revision, state: previous.state, candidate: { files: ["public/models/biplane.glb"] } })

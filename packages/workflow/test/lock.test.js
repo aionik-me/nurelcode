@@ -713,7 +713,8 @@ test("a call its caller awaits while holding the same lock times out saying why;
 
 test("the temporaries of a lock's records a crash left behind go once they are old; a writer's current one stays", async (t) => {
   const folder = await directory(t)
-  const old = new Date(Date.now() - 3600000)
+  // Cleanup checks age only once and requires strictly more than one hour.
+  const old = new Date(Date.now() - 3600000 - 1000)
   const left = ["x.lock.3.0f2b5e0a-crash.tmp", "x.lock.timeout.0f2b5e0a-crash.tmp"]
   const fresh = "x.lock.4.0f2b5e0a-writing.tmp"
   const others = "y.lock.3.0f2b5e0a-crash.tmp"
